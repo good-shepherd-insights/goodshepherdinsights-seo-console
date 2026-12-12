@@ -1,12 +1,6 @@
 import { useMemo } from "react";
-import {
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-  type QueryKey,
-  type UseQueryResult,
-} from "@tanstack/react-query";
-import { isNotSaved, paidHeaders } from "@/client/components/SavedResult";
+import { useQuery, type QueryKey } from "@tanstack/react-query";
+import { paidHeaders } from "@/client/components/SavedResult";
 import type {
   BacklinksPageProps,
   BacklinksSearchState,
@@ -24,6 +18,7 @@ import {
 import {
   BACKLINKS_DEFAULT_SORT,
   backlinksRowsSortFieldSchema,
+  sliceBacklinksPage,
   referringDomainsSortFieldSchema,
   topPagesSortFieldSchema,
   type BacklinksSortOrder,
@@ -84,28 +79,6 @@ function toSort<T extends string>(
   return { field, order: orderParam ?? "desc" };
 }
 
-/**
- * A tab's rows to show: its own result, or, when this page or page size was
- * never bought (NOT_SAVED), the newest rows loaded for the same tab and
- * target, so the table stays while the page offers Run.
- */
-function shownTabData<T>(
-  queryClient: QueryClient,
-  query: Pick<UseQueryResult<T>, "data" | "error">,
-  tabKey: QueryKey,
-): T | undefined {
-  if (query.data !== undefined || !isNotSaved(query.error)) return query.data;
-  let newest: { at: number; data: T } | undefined;
-  for (const [key, data] of queryClient.getQueriesData<T>({
-    queryKey: tabKey,
-  })) {
-    const at = queryClient.getQueryState(key)?.dataUpdatedAt ?? 0;
-    if (data !== undefined && (!newest || at > newest.at))
-      newest = { at, data };
-  }
-  return newest?.data;
-}
-
 export function useBacklinksPageData({
   projectId,
   searchState,
@@ -119,12 +92,15 @@ export function useBacklinksPageData({
     [searchState.scope, searchState.target],
   );
 
-  const queryClient = useQueryClient();
   const { target, scope, tab, page, pageSize, sort, order, view } = searchState;
   const rowsMode = view === "all" ? "as_is" : "one_per_domain";
   const targetReady = Boolean(target);
   const baseQueryKeyParts = [projectId, scope, target] as const;
-  const pageInputBase = { projectId, target, scope, page, pageSize };
+  // A tab's query is one saved run of the first rows; page and page size only
+  // slice it, so they stay out of the query key and the request.
+  const pageInputBase = { projectId, target, scope };
+  const toPage = <R, T extends object>(fetched: T & { rows: R[] }) =>
+    sliceBacklinksPage(fetched, page, pageSize);
   // Keep the current table on screen while paging, sorting or filtering the
   // same target. A new target shows the loading state instead. Each tab has
   // its own query, so switching tabs never shows another tab's rows.
@@ -169,8 +145,6 @@ export function useBacklinksPageData({
     queryKey: [
       "backlinksRows",
       ...baseQueryKeyParts,
-      page,
-      pageSize,
       rowsSort.field,
       rowsSort.order,
       rowsFilters,
@@ -180,6 +154,7 @@ export function useBacklinksPageData({
     enabled: targetReady && tab === "backlinks" && !rowsFilterError,
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     ...BILLED_QUERY,
+    select: toPage,
     // Over-budget filters never run the query, so no rows (and no export) may
     // stand in for them.
     placeholderData: rowsFilterError ? undefined : keepSameTarget,
@@ -211,8 +186,6 @@ export function useBacklinksPageData({
     queryKey: [
       "backlinksReferringDomains",
       ...baseQueryKeyParts,
-      page,
-      pageSize,
       domainsSort.field,
       domainsSort.order,
       domainsFilters,
@@ -220,6 +193,7 @@ export function useBacklinksPageData({
     enabled: targetReady && tab === "domains",
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     ...BILLED_QUERY,
+    select: toPage,
     placeholderData: keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksReferringDomains({
@@ -247,8 +221,6 @@ export function useBacklinksPageData({
     queryKey: [
       "backlinksTopPages",
       ...baseQueryKeyParts,
-      page,
-      pageSize,
       pagesSort.field,
       pagesSort.order,
       pagesFilters,
@@ -256,6 +228,7 @@ export function useBacklinksPageData({
     enabled: targetReady && tab === "pages",
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     ...BILLED_QUERY,
+    select: toPage,
     placeholderData: keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksTopPages({
@@ -279,43 +252,20 @@ export function useBacklinksPageData({
       : tab === "domains"
         ? referringDomainsQuery
         : topPagesQuery;
-  const rowsData = shownTabData(queryClient, rowsQuery, [
-    "backlinksRows",
-    ...baseQueryKeyParts,
-  ]);
-  const referringDomainsData = shownTabData(
-    queryClient,
-    referringDomainsQuery,
-    ["backlinksReferringDomains", ...baseQueryKeyParts],
-  );
-  const topPagesData = shownTabData(queryClient, topPagesQuery, [
-    "backlinksTopPages",
-    ...baseQueryKeyParts,
-  ]);
-  const activeTabData =
-    tab === "backlinks"
-      ? rowsData
-      : tab === "domains"
-        ? referringDomainsData
-        : topPagesData;
   const activeTabFilterError = tab === "backlinks" ? rowsFilterError : null;
   const activeTabErrorMessage =
     activeTabFilterError ??
     getBacklinksErrorMessage(activeTabQuery.error, "Could not load this tab.");
 
   return {
-    activeTabData,
     activeTabErrorMessage,
     activeTabFilterError,
     activeTabQuery,
     overviewErrorMessage,
     overviewQuery,
-    referringDomainsData,
     referringDomainsQuery,
-    rowsData,
     rowsQuery,
     searchCardInitialValues,
-    topPagesData,
     topPagesQuery,
   };
 }

@@ -23,6 +23,11 @@ export async function savedResult<T extends object>(input: {
    */
   request: Record<string, unknown> | string;
   fetch: () => Promise<T>;
+  /**
+   * Requests this result was saved under before its key changed: read when
+   * nothing newer is saved, never written.
+   */
+  legacyRequests?: Array<Record<string, unknown>>;
   /** False for a result that must not be kept, such as "not connected". */
   keep?: (result: T) => boolean;
   /** The market sent, when `request` is a ready key that doesn't show it. */
@@ -33,22 +38,29 @@ export async function savedResult<T extends object>(input: {
   };
 }): Promise<T & { savedAt: string; savedArea: SavedArea }> {
   const { projectId, organizationId } = input.context;
+  // Rows are found by project too, so the key needs no projectId.
+  const keyOf = (request: Record<string, unknown>) =>
+    buildCacheKey(`saved:${input.kind}`, {
+      ...request,
+      projectId: undefined,
+      organizationId,
+    });
   const requestKey =
     typeof input.request === "string"
       ? input.request
-      : // Rows are found by project too, so the key needs no projectId.
-        await buildCacheKey(`saved:${input.kind}`, {
-          ...input.request,
-          projectId: undefined,
-          organizationId,
-        });
+      : await keyOf(input.request);
+  const readKeys = [
+    requestKey,
+    ...(await Promise.all((input.legacyRequests ?? []).map(keyOf))),
+  ];
   const headers = getRequest().headers;
   const refresh = headers.has(REFRESH_HEADER);
 
   if (!refresh) {
-    const saved = await SavedResultRepository.getNewest(projectId, [
-      requestKey,
-    ]).catch((error: unknown) => {
+    const saved = await SavedResultRepository.getNewest(
+      projectId,
+      readKeys,
+    ).catch((error: unknown) => {
       console.error("saved-result.read failed:", error);
       return null;
     });

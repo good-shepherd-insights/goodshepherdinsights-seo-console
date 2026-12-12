@@ -1,5 +1,5 @@
 import { prices, SERP_ANALYSIS_DEPTH } from "@/shared/prices";
-import { DEFAULT_BACKLINKS_PAGE_SIZE } from "@/types/schemas/backlinks";
+import { BACKLINKS_FETCH_LIMIT } from "@/types/schemas/backlinks";
 
 // The "~N credits" quotes in tool descriptions, from the same estimators and
 // markup the metering seam charges with, so a price or markup change moves
@@ -60,7 +60,8 @@ export const DATAFORSEO_QUOTES = {
     ...domainQuery,
     limit: 100,
   }),
-  backlinksRowsPage: prices.backlinks.credits({
-    limit: DEFAULT_BACKLINKS_PAGE_SIZE,
+  // get_backlinks_profile fetches once and slices every page from it.
+  backlinksRowsFetch: prices.backlinks.credits({
+    limit: BACKLINKS_FETCH_LIMIT,
   }),
 } as const;

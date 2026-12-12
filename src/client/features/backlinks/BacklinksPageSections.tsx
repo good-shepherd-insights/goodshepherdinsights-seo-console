@@ -20,13 +20,15 @@ import type { BacklinksDomainExpansion } from "./useBacklinksDomainExpansion";
 import type { BacklinksFiltersState } from "./useBacklinksFilters";
 import { useAhrefsDomainRatings } from "./useAhrefsDomainRatings";
 import { TablePagination } from "@/client/components/table/TablePagination";
-import { BACKLINKS_PAGE_SIZES } from "@/types/schemas/backlinks";
+import {
+  BACKLINKS_FETCH_LIMIT,
+  BACKLINKS_PAGE_SIZES,
+} from "@/types/schemas/backlinks";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
+import { prices } from "@/shared/prices";
 import type { ResearchScope } from "@/shared/researchScope";
 import { ExportMenu } from "@/client/components/ExportMenu";
 import { QueryError } from "@/client/components/QueryState";
-import { isNotSaved, RunButton } from "@/client/components/SavedResult";
-import { isHostedClientAuthMode } from "@/lib/auth-mode";
-import { prices } from "@/shared/prices";
 import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import type { DataTableFrameProps } from "@/client/components/table/DataTable";
 import {
@@ -38,26 +40,32 @@ import { TabsTrigger } from "@/client/components/ui/tabs";
 import { exportRows } from "@/client/lib/exportRows";
 import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
-// Each tab's page is one DataForSEO call of `pageSize` rows.
-const TAB_PRICES = {
-  backlinks: prices.backlinks,
-  domains: prices.referringDomains,
-  pages: prices.backlinkPages,
-} as const;
-
-const BACKLINKS_RUN_KEYS = (projectId: string) => [
-  ["backlinksRows", projectId],
-  ["backlinksReferringDomains", projectId],
-  ["backlinksTopPages", projectId],
-];
-
 const BACKLINKS_RESULTS_TABS: Array<{
   tab: BacklinksSearchState["tab"];
   label: string;
+  /** What a row is, for "Showing the first 1,000 of 4,320 …". */
+  rowName: string;
+  /** One run: a single call of BACKLINKS_FETCH_LIMIT rows. */
+  price: { credits: (input: { limit: number }) => number };
 }> = [
-  { tab: "backlinks", label: "Backlinks" },
-  { tab: "domains", label: "Referring Domains" },
-  { tab: "pages", label: "Top Pages" },
+  {
+    tab: "backlinks",
+    label: "Backlinks",
+    rowName: "backlinks",
+    price: prices.backlinks,
+  },
+  {
+    tab: "domains",
+    label: "Referring Domains",
+    rowName: "referring domains",
+    price: prices.referringDomains,
+  },
+  {
+    tab: "pages",
+    label: "Top Pages",
+    rowName: "pages",
+    price: prices.backlinkPages,
+  },
 ];
 
 export function BacklinksResultsCard({
@@ -107,7 +115,10 @@ export function BacklinksResultsCard({
   pagination: {
     page: number;
     pageSize: number;
+    /** Rows the saved run holds; pages are sliced from them. */
     totalCount: number | null;
+    /** DataForSEO's total, which can be more than one run fetches. */
+    providerTotalCount: number | null;
     hasNextPage: boolean;
     isFetching: boolean;
   };
@@ -117,9 +128,10 @@ export function BacklinksResultsCard({
   onTabChange: (tab: BacklinksSearchState["tab"]) => void;
   onViewChange: (view: "all" | undefined) => void;
 }) {
-  const tabLabel =
-    BACKLINKS_RESULTS_TABS.find(({ tab }) => tab === activeTab)?.label ??
-    "Backlinks";
+  const tabInfo =
+    BACKLINKS_RESULTS_TABS.find(({ tab }) => tab === activeTab) ??
+    BACKLINKS_RESULTS_TABS[0];
+  const tabLabel = tabInfo.label;
   const analyze = useAnalyzeWithSam(`${tabLabel} table for ${exportTarget}`);
   const {
     ratings: domainRatings,
@@ -150,9 +162,6 @@ export function BacklinksResultsCard({
   }, [domainRatings, ratableDomains, loadRatings]);
 
   const filterState = filters[activeTab];
-  const runCost = isHostedClientAuthMode()
-    ? ` · ~${TAB_PRICES[activeTab].credits({ limit: pagination.pageSize })} credits`
-    : "";
   const frame: DataTableFrameProps = {
     isLoading: isTabLoading,
     isRefreshing: isTabRefreshing,
@@ -161,29 +170,24 @@ export function BacklinksResultsCard({
       filterState.reset();
       onPageChange(1);
     },
-    // A page or page size never bought keeps the rows on screen and offers
-    // its own Run; nothing is bought until it is clicked.
-    error: !tabErrorMessage ? null : isNotSaved(tabError) ? (
-      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-        <span>
-          {showTable
-            ? "Showing your last saved rows. This view isn't saved yet."
-            : "This view isn't saved yet."}
-        </span>
-        <RunButton
-          queryKeys={BACKLINKS_RUN_KEYS(projectId)}
-          label={`Get ${pagination.pageSize} rows${runCost}`}
-        />
-      </div>
-    ) : (
+    error: tabErrorMessage ? (
       <QueryError
         cause={tabError}
         fallback={tabErrorMessage}
-        runKeys={BACKLINKS_RUN_KEYS(projectId)}
+        runCredits={
+          isHostedClientAuthMode()
+            ? tabInfo.price.credits({ limit: BACKLINKS_FETCH_LIMIT })
+            : undefined
+        }
+        runKeys={[
+          ["backlinksRows", projectId],
+          ["backlinksReferringDomains", projectId],
+          ["backlinksTopPages", projectId],
+        ]}
         onRetry={onRetryTab}
         isRetrying={isTabRetrying}
       />
-    ),
+    ) : null,
     toolbar: (
       <>
         <DataTableTabs
@@ -285,16 +289,26 @@ export function BacklinksResultsCard({
     ),
     // Kept visible on tab errors so a failing page still offers a way back.
     footer: (
-      <TablePagination
-        page={pagination.page}
-        pageSize={pagination.pageSize}
-        pageSizes={BACKLINKS_PAGE_SIZES}
-        totalCount={pagination.totalCount}
-        hasNextPage={pagination.hasNextPage}
-        isLoading={pagination.isFetching}
-        onPageChange={onPageChange}
-        onPageSizeChange={onPageSizeChange}
-      />
+      <>
+        {pagination.totalCount != null &&
+        pagination.providerTotalCount != null &&
+        pagination.providerTotalCount > pagination.totalCount ? (
+          <p className="px-4 py-2 text-sm text-muted-foreground">
+            Showing the first {pagination.totalCount.toLocaleString()} of{" "}
+            {pagination.providerTotalCount.toLocaleString()} {tabInfo.rowName}
+          </p>
+        ) : null}
+        <TablePagination
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          pageSizes={BACKLINKS_PAGE_SIZES}
+          totalCount={pagination.totalCount}
+          hasNextPage={pagination.hasNextPage}
+          isLoading={pagination.isFetching}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+        />
+      </>
     ),
   };
 

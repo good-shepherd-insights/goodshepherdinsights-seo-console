@@ -70,18 +70,15 @@ function useRun(queryKeys: QueryKey[]) {
 export function RunButton({
   queryKeys,
   credits,
-  label,
 }: {
   queryKeys: QueryKey[];
   /** The page's own estimate, when it has one. */
   credits?: number;
-  /** The page's own wording, in place of Run. */
-  label?: string;
 }) {
   const run = useRun(queryKeys);
   return (
     <Button disabled={run.isPending} onClick={() => run.mutate()}>
-      {label ?? (credits === undefined ? "Run" : `Run for ${credits} credits`)}
+      {credits === undefined ? "Run" : `Run for ${credits} credits`}
     </Button>
   );
 }

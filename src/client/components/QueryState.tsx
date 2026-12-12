@@ -23,6 +23,7 @@ export function QueryError({
   variant,
   title,
   runKeys,
+  runCredits,
 }: {
   /** Omit to always show `fallback`, for errors the page words itself. */
   error?: unknown;
@@ -39,9 +40,11 @@ export function QueryError({
   title?: string;
   /** A paid result's query keys: with no saved copy, Run fetches it. */
   runKeys?: QueryKey[];
+  /** The Run's credit estimate, when the page has one. */
+  runCredits?: number;
 }) {
   if (runKeys && isNotSaved(error ?? cause))
-    return <RunButton queryKeys={runKeys} />;
+    return <RunButton queryKeys={runKeys} credits={runCredits} />;
   if (getErrorCode(error ?? cause) === "INSUFFICIENT_CREDITS") {
     return <InsufficientCreditsError variant={variant} title={title} />;
   }

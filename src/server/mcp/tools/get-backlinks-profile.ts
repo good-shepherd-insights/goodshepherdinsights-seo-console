@@ -16,6 +16,7 @@ import {
 import { projectIdSchema } from "@/server/mcp/schemas";
 import {
   BACKLINKS_DEFAULT_SORT,
+  BACKLINKS_FETCH_LIMIT,
   BACKLINKS_PAGE_SIZES,
   BACKLINKS_SCOPE_DESCRIPTION,
   DEFAULT_BACKLINKS_PAGE_SIZE,
@@ -25,6 +26,7 @@ import {
   backlinksScopeWithLegacySchema,
   backlinksSortOrderSchema,
   resolveBacklinksScope,
+  sliceBacklinksPage,
 } from "@/types/schemas/backlinks";
 import { researchScopeSchema } from "@/shared/researchScope";
 import { normalizeBacklinksTarget } from "@/server/lib/dataforseoBacklinksTarget";
@@ -125,7 +127,7 @@ export const getBacklinksProfileTool = {
   name: "get_backlinks_profile",
   config: {
     title: "Get backlinks profile",
-    description: `List the individual backlinks of a domain or page: linking and target URLs, anchors, dofollow or nofollow, authority and spam signals, and lost or broken status. Supports filters, sorting, pagination, and a mode of one_per_domain (the default) or as_is. Costs ~${quote.backlinksRowsPage} credits per page of ${DEFAULT_BACKLINKS_PAGE_SIZE} rows. Self-hosted deployments need the Backlinks API enabled on their DataForSEO account. For totals and top referring domains, use get_backlinks_overview.`,
+    description: `List the individual backlinks of a domain or page: linking and target URLs, anchors, dofollow or nofollow, authority and spam signals, and lost or broken status. Supports filters, sorting, pagination, and a mode of one_per_domain (the default) or as_is. The first call fetches the first ${BACKLINKS_FETCH_LIMIT.toLocaleString("en-US")} rows for ~${quote.backlinksRowsFetch} credits; later pages and page sizes of the same request (target, scope, sort, filters, mode, hideSpam) are sliced from that fetch for 6 hours at no charge. Rows past the first ${BACKLINKS_FETCH_LIMIT.toLocaleString("en-US")} are not available. Self-hosted deployments need the Backlinks API enabled on their DataForSEO account. For totals and top referring domains, use get_backlinks_overview.`,
     inputSchema,
     outputSchema: z.looseObject({
       target: z.string(),
@@ -141,12 +143,13 @@ export const getBacklinksProfileTool = {
   },
   handler: withMcpProjectAuth(async (args: Args, context) => {
     // The MCP SDK already validated args against inputSchema (which mirrors
-    // backlinksRowsPageRequestSchema), so pass them straight through.
+    // backlinksRowsPageRequestSchema). One fetch of the first rows serves
+    // every page, so paging never charges again.
     const request = {
       target: args.target,
       scope: args.scope ? resolveBacklinksScope(args.scope) : undefined,
-      page: args.page,
-      pageSize: args.pageSize,
+      page: 1,
+      pageSize: BACKLINKS_FETCH_LIMIT,
       sortField: args.sortField,
       sortOrder: args.sortOrder,
       filters: args.filters,
@@ -158,10 +161,12 @@ export const getBacklinksProfileTool = {
     const target = normalizeBacklinksTarget(request.target, {
       scope: request.scope,
     });
-    const backlinks = await BacklinksService.profileBacklinksPage(
-      request,
-      context.billing,
-      { hideSpam: args.hideSpam ?? true },
+    const backlinks = sliceBacklinksPage(
+      await BacklinksService.profileBacklinksPage(request, context.billing, {
+        hideSpam: args.hideSpam ?? true,
+      }),
+      args.page,
+      args.pageSize,
     );
     const text = [
       `Backlinks profile for ${target.displayTarget} (scope: ${target.scope}):`,
@@ -169,6 +174,7 @@ export const getBacklinksProfileTool = {
       `- page size: ${backlinks.pageSize}`,
       `- rows returned: ${backlinks.rows.length}`,
       `- total backlinks: ${formatMcpCell(backlinks.totalCount)}`,
+      `- rows fetched: ${backlinks.fetchedCount}`,
       `- has more: ${backlinks.hasMore ? "yes" : "no"}`,
       "",
       backlinks.rows.length === 0

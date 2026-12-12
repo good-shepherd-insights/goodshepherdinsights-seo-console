@@ -148,7 +148,7 @@ function renderLinks(
 ): ReactNode {
   const { data, overview } = screen;
   if (!overview) return undefined;
-  const page = data.activeTabData;
+  const page = data.activeTabQuery.data;
   const filterError = data.activeTabFilterError;
   return (
     <BacklinksResultsCard
@@ -177,7 +177,8 @@ function renderLinks(
       pagination={{
         page: searchState.page,
         pageSize: searchState.pageSize,
-        totalCount: page?.totalCount ?? null,
+        totalCount: page?.fetchedCount ?? null,
+        providerTotalCount: page?.totalCount ?? null,
         hasNextPage: page?.hasMore ?? false,
         isFetching: data.activeTabQuery.isFetching,
       }}

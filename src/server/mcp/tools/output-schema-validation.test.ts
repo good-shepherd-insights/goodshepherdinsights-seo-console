@@ -140,8 +140,12 @@ describe("MCP output schemas with expected missing fields", () => {
 });
 
 describe("get_backlinks_profile MCP tool", () => {
-  it("returns paginated backlink rows and honors filters, sorting, and mode", async () => {
-    mocks.profileBacklinksPage.mockResolvedValue(backlinkPage);
+  it("slices pages from one full fetch and honors filters, sorting, and mode", async () => {
+    const fetched = {
+      ...backlinkPage,
+      rows: Array.from({ length: 120 }, () => backlinkPage.rows[0]),
+    };
+    mocks.profileBacklinksPage.mockResolvedValue(fetched);
 
     const result = await getBacklinksProfileTool.handler(
       {
@@ -167,8 +171,8 @@ describe("get_backlinks_profile MCP tool", () => {
       {
         target: "example.com",
         scope: "domain",
-        page: 2,
-        pageSize: 50,
+        page: 1,
+        pageSize: 1000,
         sortField: "spamScore",
         sortOrder: "asc",
         filters: {
@@ -186,7 +190,13 @@ describe("get_backlinks_profile MCP tool", () => {
       },
       { hideSpam: false },
     );
-    expect(result.structuredContent?.backlinks).toEqual(backlinkPage);
+    expect(result.structuredContent?.backlinks).toMatchObject({
+      page: 2,
+      pageSize: 50,
+      totalCount: 450,
+      fetchedCount: 120,
+    });
+    expect(result.structuredContent?.backlinks.rows).toHaveLength(50);
     const first = result.content[0];
     expect(first.type === "text" && first.text).toContain("- has more: yes");
   });

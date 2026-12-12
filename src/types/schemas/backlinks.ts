@@ -61,6 +61,29 @@ export const backlinksOverviewInputSchema = backlinksLookupSchema.extend({
 
 export const BACKLINKS_PAGE_SIZES = [50, 100, 200] as const;
 export const DEFAULT_BACKLINKS_PAGE_SIZE = 50;
+/**
+ * Rows one run fetches, at offset 0: DataForSEO's maximum `limit` for
+ * backlinks, referring_domains and domain_pages. Pages are sliced from it.
+ */
+export const BACKLINKS_FETCH_LIMIT = 1000;
+
+/** One page of a fetched result; paging never calls the provider. */
+export function sliceBacklinksPage<R, T extends object>(
+  fetched: T & { rows: R[] },
+  page: number,
+  pageSize: number,
+) {
+  const start = (page - 1) * pageSize;
+  return {
+    ...fetched,
+    rows: fetched.rows.slice(start, start + pageSize),
+    page,
+    pageSize,
+    hasMore: start + pageSize < fetched.rows.length,
+    /** Rows the run fetched; totalCount is the provider's total. */
+    fetchedCount: fetched.rows.length,
+  };
+}
 
 const optionalNumber = z
   .union([

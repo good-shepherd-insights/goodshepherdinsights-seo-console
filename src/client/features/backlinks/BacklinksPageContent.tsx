@@ -212,7 +212,8 @@ export function BacklinksBody({
             pagination={{
               page: searchState.page,
               pageSize: searchState.pageSize,
-              totalCount: activeTabPage?.totalCount ?? null,
+              totalCount: activeTabPage?.fetchedCount ?? null,
+              providerTotalCount: activeTabPage?.totalCount ?? null,
               hasNextPage: activeTabPage?.hasMore ?? false,
               isFetching: data.activeTabQuery.isFetching,
             }}

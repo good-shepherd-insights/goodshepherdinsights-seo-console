@@ -4,6 +4,8 @@ import { requireProjectContext } from "@/serverFunctions/middleware";
 import { DashboardToolRunService } from "@/server/features/dashboard/services/DashboardToolRunService";
 import { savedResult } from "@/server/features/saved-results/savedResult";
 import {
+  BACKLINKS_FETCH_LIMIT,
+  BACKLINKS_PAGE_SIZES,
   backlinksOverviewInputSchema,
   backlinksRowsPageRequestSchema,
   referringDomainsPageRequestSchema,
@@ -12,6 +14,27 @@ import {
 
 // Referring-domain scores aggregate multiple links and retain their own filters.
 const WEB_SPAM_OPTIONS = { hideSpam: false };
+
+/**
+ * A table tab is one saved run of the first BACKLINKS_FETCH_LIMIT rows; the
+ * client pages through it, so page and page size are kept out of the saved
+ * key and the provider call. Copies saved per page before this still open.
+ */
+function savedTab<T extends { page: number; pageSize: number }>(
+  data: T,
+  limit = BACKLINKS_FETCH_LIMIT,
+) {
+  const { page: _page, pageSize: _pageSize, ...request } = data;
+  return {
+    request,
+    legacyRequests: BACKLINKS_PAGE_SIZES.map((pageSize) => ({
+      ...request,
+      page: 1,
+      pageSize,
+    })),
+    fetchInput: { ...data, page: 1, pageSize: limit },
+  };
+}
 
 export const getBacklinksOverview = createServerFn({
   method: "POST",
@@ -45,13 +68,19 @@ export const getBacklinksRows = createServerFn({
   .middleware(requireProjectContext)
   .validator(backlinksRowsPageRequestSchema)
   .handler(async ({ data, context }) => {
+    // Expanding one referring domain is its own click, capped at its pageSize.
+    const tab = savedTab(
+      data,
+      data.filters.domainFrom ? data.pageSize : BACKLINKS_FETCH_LIMIT,
+    );
     return savedResult({
       kind: "backlinks",
       context,
       target: data.target,
-      request: data,
+      request: tab.request,
+      legacyRequests: tab.legacyRequests,
       fetch: () =>
-        BacklinksService.profileBacklinksPage(data, context, {
+        BacklinksService.profileBacklinksPage(tab.fetchInput, context, {
           hideSpam: data.hideSpam ?? true,
         }),
     });
@@ -63,19 +92,20 @@ export const getBacklinksReferringDomains = createServerFn({
   .middleware(requireProjectContext)
   .validator(referringDomainsPageRequestSchema)
   .handler(async ({ data, context }) => {
-    const page = await savedResult({
+    const tab = savedTab(data);
+    return savedResult({
       kind: "referring_domains",
       context,
       target: data.target,
-      request: data,
+      request: tab.request,
+      legacyRequests: tab.legacyRequests,
       fetch: () =>
         BacklinksService.profileReferringDomainsPage(
-          data,
+          tab.fetchInput,
           context,
           WEB_SPAM_OPTIONS,
         ),
     });
-    return page;
   });
 
 export const getBacklinksTopPages = createServerFn({
@@ -84,11 +114,14 @@ export const getBacklinksTopPages = createServerFn({
   .middleware(requireProjectContext)
   .validator(topPagesPageRequestSchema)
   .handler(async ({ data, context }) => {
+    const tab = savedTab(data);
     return savedResult({
       kind: "top_pages",
       context,
       target: data.target,
-      request: data,
-      fetch: () => BacklinksService.profileTopPagesPage(data, context),
+      request: tab.request,
+      legacyRequests: tab.legacyRequests,
+      fetch: () =>
+        BacklinksService.profileTopPagesPage(tab.fetchInput, context),
     });
   });
