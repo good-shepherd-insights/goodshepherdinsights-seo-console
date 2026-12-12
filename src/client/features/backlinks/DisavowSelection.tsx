@@ -8,7 +8,11 @@ import {
 } from "@/client/components/table/TableBulkActionBar";
 import { Button } from "@/client/components/ui/button";
 import { downloadFile } from "@/client/lib/download";
-import { DISAVOW_LINKS_TOOL_URL, buildDisavowFile } from "@/shared/disavow";
+import {
+  DISAVOW_LINKS_TOOL_URL,
+  buildDisavowFile,
+  disavowPropertyNote,
+} from "@/shared/disavow";
 import { DEFAULT_BACKLINKS_SPAM_THRESHOLD } from "@/types/schemas/backlinks";
 import { formatDecimal, formatNumber } from "./backlinksPageUtils";
 
@@ -217,6 +221,9 @@ function DisavowFile({
             Open Google&apos;s Disavow links tool
             <ExternalLink />
           </Button>
+          <p className="max-w-xs text-sm text-muted-foreground">
+            {disavowPropertyNote(target)}
+          </p>
         </div>
       </div>
     </section>

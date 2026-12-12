@@ -13,6 +13,7 @@ import {
   DISAVOW_CHECK_NOTE,
   DISAVOW_LINKS_TOOL_URL,
   buildDisavowFile,
+  disavowPropertyNote,
 } from "@/shared/disavow";
 import { researchScopeSchema } from "@/shared/researchScope";
 import {
@@ -88,6 +89,7 @@ export const buildDisavowFileTool = {
           ]
         : []),
       `- upload at: ${DISAVOW_LINKS_TOOL_URL}`,
+      disavowPropertyNote(target.displayTarget),
       "",
       DISAVOW_CHECK_NOTE,
       "",

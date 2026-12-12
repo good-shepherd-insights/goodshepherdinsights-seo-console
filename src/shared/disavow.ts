@@ -8,6 +8,19 @@ export const DISAVOW_CHECK_NOTE =
   "Check that these links are really bad before disavowing them. Google says most sites don't need to disavow anything, and disavowing good links can hurt rankings. A spam score is a heuristic, not a verdict.";
 
 /**
+ * Google's disavow tool rejects Domain (sc-domain:) properties, so name the
+ * URL-prefix property to upload to. `target` may be a host, a host/path, or a
+ * full page URL; only its host is used.
+ */
+export function disavowPropertyNote(target: string): string {
+  const host = target
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .split("/")[0];
+  return `Google only accepts disavow files on URL-prefix properties. If your Search Console uses a Domain property, add https://${host}/ as a URL-prefix property and upload there.`;
+}
+
+/**
  * The rows whose spam score is at or above the backlinks spam threshold, one
  * per domain (the first seen), with the domain lowercased. Unknown scores are
  * left out. Order is kept.
