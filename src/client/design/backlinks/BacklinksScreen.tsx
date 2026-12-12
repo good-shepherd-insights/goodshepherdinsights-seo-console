@@ -148,7 +148,7 @@ function renderLinks(
 ): ReactNode {
   const { data, overview } = screen;
   if (!overview) return undefined;
-  const page = data.activeTabQuery.data;
+  const page = data.activeTabData;
   const filterError = data.activeTabFilterError;
   return (
     <BacklinksResultsCard

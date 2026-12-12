@@ -62,7 +62,7 @@ export function useBacklinksScreen({
   const domainExpansion = useBacklinksDomainExpansion({
     projectId,
     searchState,
-    rows: data.activeTabErrorMessage ? [] : (data.rowsQuery.data?.rows ?? []),
+    rows: data.rowsData?.rows ?? [],
   });
   const history = useBacklinksSearchHistory(projectId);
 
@@ -114,15 +114,11 @@ export function useBacklinksScreen({
   const stats = useMemo(() => buildSummaryStats(overview), [overview]);
   const tabRows = useMemo(
     () => ({
-      backlinks: data.rowsQuery.data?.rows ?? [],
-      referringDomains: data.referringDomainsQuery.data?.rows ?? [],
-      topPages: data.topPagesQuery.data?.rows ?? [],
+      backlinks: data.rowsData?.rows ?? [],
+      referringDomains: data.referringDomainsData?.rows ?? [],
+      topPages: data.topPagesData?.rows ?? [],
     }),
-    [
-      data.rowsQuery.data,
-      data.referringDomainsQuery.data,
-      data.topPagesQuery.data,
-    ],
+    [data.rowsData, data.referringDomainsData, data.topPagesData],
   );
 
   return {

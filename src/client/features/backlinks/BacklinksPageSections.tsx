@@ -24,6 +24,9 @@ import { BACKLINKS_PAGE_SIZES } from "@/types/schemas/backlinks";
 import type { ResearchScope } from "@/shared/researchScope";
 import { ExportMenu } from "@/client/components/ExportMenu";
 import { QueryError } from "@/client/components/QueryState";
+import { isNotSaved, RunButton } from "@/client/components/SavedResult";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
+import { prices } from "@/shared/prices";
 import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import type { DataTableFrameProps } from "@/client/components/table/DataTable";
 import {
@@ -34,6 +37,19 @@ import {
 import { TabsTrigger } from "@/client/components/ui/tabs";
 import { exportRows } from "@/client/lib/exportRows";
 import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
+
+// Each tab's page is one DataForSEO call of `pageSize` rows.
+const TAB_PRICES = {
+  backlinks: prices.backlinks,
+  domains: prices.referringDomains,
+  pages: prices.backlinkPages,
+} as const;
+
+const BACKLINKS_RUN_KEYS = (projectId: string) => [
+  ["backlinksRows", projectId],
+  ["backlinksReferringDomains", projectId],
+  ["backlinksTopPages", projectId],
+];
 
 const BACKLINKS_RESULTS_TABS: Array<{
   tab: BacklinksSearchState["tab"];
@@ -134,6 +150,9 @@ export function BacklinksResultsCard({
   }, [domainRatings, ratableDomains, loadRatings]);
 
   const filterState = filters[activeTab];
+  const runCost = isHostedClientAuthMode()
+    ? ` · ~${TAB_PRICES[activeTab].credits({ limit: pagination.pageSize })} credits`
+    : "";
   const frame: DataTableFrameProps = {
     isLoading: isTabLoading,
     isRefreshing: isTabRefreshing,
@@ -142,19 +161,29 @@ export function BacklinksResultsCard({
       filterState.reset();
       onPageChange(1);
     },
-    error: tabErrorMessage ? (
+    // A page or page size never bought keeps the rows on screen and offers
+    // its own Run; nothing is bought until it is clicked.
+    error: !tabErrorMessage ? null : isNotSaved(tabError) ? (
+      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        <span>
+          {showTable
+            ? "Showing your last saved rows. This view isn't saved yet."
+            : "This view isn't saved yet."}
+        </span>
+        <RunButton
+          queryKeys={BACKLINKS_RUN_KEYS(projectId)}
+          label={`Get ${pagination.pageSize} rows${runCost}`}
+        />
+      </div>
+    ) : (
       <QueryError
         cause={tabError}
         fallback={tabErrorMessage}
-        runKeys={[
-          ["backlinksRows", projectId],
-          ["backlinksReferringDomains", projectId],
-          ["backlinksTopPages", projectId],
-        ]}
+        runKeys={BACKLINKS_RUN_KEYS(projectId)}
         onRetry={onRetryTab}
         isRetrying={isTabRetrying}
       />
-    ) : null,
+    ),
     toolbar: (
       <>
         <DataTableTabs
