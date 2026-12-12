@@ -1,51 +1,26 @@
-import type { CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { describeError, asAppError } from "@/server/lib/errors";
 import { statusForAppError } from "@/server/lib/http-errors";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { authenticateApiKey, getApiKey } from "@/server/mcp/api-key-auth";
-import { createMcpToolContext, type ToolContext } from "@/server/mcp/context";
+import { createMcpToolContext } from "@/server/mcp/context";
 import { textOf } from "@/server/mcp/formatters";
+import { isRecord } from "@/server/mcp/instrumentation";
+import { registerOpenSeoTools } from "@/server/mcp/server";
 import {
-  instrumentMcpToolHandler,
-  isRecord,
-} from "@/server/mcp/instrumentation";
-import { objectSchema } from "@/server/mcp/output-schemas";
-import {
-  registerOpenSeoTools,
-  type OpenSeoToolDefinition,
-  type ToolArgs,
-  type ToolSchema,
-} from "@/server/mcp/server";
+  callableTool,
+  MAX_TOOL_INPUT_ELEMENTS,
+} from "@/server/mcp/tool-definition";
 
 // The REST API (/api/v1/{tool}): every OpenSEO tool, as the MCP server and
 // the Every App gateway serve it, called with a JSON body and an API key. A
 // tool added to registerOpenSeoTools is served here with no change.
 
-type RestTool = {
+type RestTool = ReturnType<typeof callableTool> & {
   name: string;
   title?: string;
   description?: string;
-  input: z.ZodType;
-  output: z.ZodType | undefined;
-  run: (args: unknown, context: ToolContext) => Promise<CallToolResult>;
 };
-
-function restTool<Input extends ToolSchema>(
-  tool: OpenSeoToolDefinition<Input>,
-): RestTool {
-  const output = objectSchema(tool.config.outputSchema);
-  const handler = instrumentMcpToolHandler(tool.name, output, tool.handler);
-  return {
-    name: tool.name,
-    title: tool.config.title,
-    description: tool.config.description,
-    input: objectSchema(tool.config.inputSchema),
-    output,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- handleRestToolRequest validates args against this tool's own input schema first
-    run: async (args, context) => handler(args as ToolArgs<Input>, context),
-  };
-}
 
 let registry: Map<string, RestTool> | undefined;
 
@@ -54,11 +29,31 @@ export function restTools() {
   if (!registry) {
     const tools = new Map<string, RestTool>();
     registerOpenSeoTools((tool) => {
-      tools.set(tool.name, restTool(tool));
+      tools.set(tool.name, {
+        ...callableTool(tool),
+        name: tool.name,
+        title: tool.config.title,
+        description: tool.config.description,
+      });
     });
     registry = tools;
   }
   return registry;
+}
+
+/** Counts object keys and array items, as the MCP SDK does, up to `max`. */
+function overElementLimit(value: unknown, max: number) {
+  let count = 0;
+  const stack = [value];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!isRecord(node)) continue;
+    for (const child of Object.values(node)) {
+      if (++count > max) return true;
+      stack.push(child);
+    }
+  }
+  return false;
 }
 
 /** The one error shape, also used by the API key refusals. */
@@ -91,6 +86,13 @@ export async function handleRestToolRequest(
     const body: unknown = await request.json().catch(() => undefined);
     if (!isRecord(body)) {
       return restError(400, "invalid_request", "Send a JSON object body.");
+    }
+    if (overElementLimit(body, MAX_TOOL_INPUT_ELEMENTS)) {
+      return restError(
+        413,
+        "invalid_request",
+        `The body has more than ${MAX_TOOL_INPUT_ELEMENTS} values.`,
+      );
     }
     const args = tool.input.safeParse(body);
     if (!args.success) {

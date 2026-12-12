@@ -99,4 +99,13 @@ describe("handleRestToolRequest", () => {
       error: "insufficient_credits",
     });
   });
+
+  it("refuses a body over the agent path's element limit", async () => {
+    const response = await call("get_thing", {
+      projectId: "p",
+      keywords: Array.from({ length: 20_001 }, () => "k"),
+    });
+    expect(response.status).toBe(413);
+    expect(mocks.handler).not.toHaveBeenCalled();
+  });
 });

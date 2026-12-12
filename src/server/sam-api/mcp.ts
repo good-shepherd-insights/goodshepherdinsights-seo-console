@@ -6,25 +6,25 @@ import { z } from "zod";
 import { getHostedBaseUrl } from "@/lib/auth";
 import { MCP_SCOPE } from "@/lib/oauth-resource";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
-import { AppError } from "@/server/lib/errors";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import {
   createMcpToolContext,
   createWorkersOAuthMcpProps,
 } from "@/server/mcp/context";
-import { instrumentMcpToolHandler } from "@/server/mcp/instrumentation";
 import {
+  instrumentMcpToolHandler,
+  PUBLIC_LOOKUPS,
+} from "@/server/mcp/instrumentation";
+import { registerOpenSeoTools } from "@/server/mcp/server";
+import {
+  MAX_TOOL_INPUT_ELEMENTS,
   type OpenSeoToolDefinition,
-  registerOpenSeoTools,
   type ToolArgs,
   type ToolSchema,
-} from "@/server/mcp/server";
+} from "@/server/mcp/tool-definition";
 import { verifySamPass } from "@/server/sam-api/pass";
 
 // SAM asks the user once per run before calls not traced as free (FREE_TOOLS in SAM).
-const projectArgs = z.object({ projectId: z.string() });
-// Tools with no project that read no customer data: Google's location names.
-const PUBLIC_LOOKUPS = new Set(["search_serp_locations"]);
 
 export async function handleSamMcpRequest(request: Request): Promise<Response> {
   if (!(await isHostedServerAuthMode())) {
@@ -51,19 +51,21 @@ export async function handleSamMcpRequest(request: Request): Promise<Response> {
     // First-party: not an external MCP client (see isHostedMcpClient).
     clientId: null,
     scopes: [MCP_SCOPE],
+    // Every call is held to the chat's project (instrumentMcpToolHandler).
+    projectId: pass.projectId,
   });
 
   const server = new McpServer(
     { name: "sam-tools", version: "1.0.0" },
-    // Same bound as the main MCP server.
-    { maxToolInputElements: 20_000 },
+    { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS },
   );
   const register = <Input extends ToolSchema>(
     tool: OpenSeoToolDefinition<Input>,
   ) => {
     const { inputSchema: input, title, description, annotations } = tool.config;
     // Tools declare a raw shape or a full z.object (the GA4 tools). Only tools
-    // scoped to one project, held to it below, plus the public lookups.
+    // scoped to one project, held to it by the handler wrapper, plus the
+    // public lookups.
     if (input instanceof z.ZodType && !(input instanceof z.ZodObject)) return;
     const schema: z.ZodObject =
       input instanceof z.ZodObject ? input : z.object(input);
@@ -82,19 +84,12 @@ export async function handleSamMcpRequest(request: Request): Promise<Response> {
         annotations,
         inputSchema: schema,
       },
-      async (args, context) => {
-        if (
-          !publicLookup &&
-          projectArgs.parse(args).projectId !== pass.projectId
-        ) {
-          throw new AppError("FORBIDDEN");
-        }
-        return handler(
+      async (args, context) =>
+        handler(
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated against the tool's own inputSchema just above
           args as ToolArgs<Input>,
           createMcpToolContext(context, props),
-        );
-      },
+        ),
     );
   };
   registerOpenSeoTools(register);

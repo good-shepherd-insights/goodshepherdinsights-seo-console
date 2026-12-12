@@ -13,17 +13,13 @@ import { asAppError } from "@/server/lib/errors";
 import { serveEveryAppRequest } from "@/server/lib/gateway-attribution";
 import type { ToolContext } from "@/server/mcp/context";
 import { textOf } from "@/server/mcp/formatters";
+import { isRecord } from "@/server/mcp/instrumentation";
+import { registerOpenSeoTools } from "@/server/mcp/server";
 import {
-  instrumentMcpToolHandler,
-  isRecord,
-} from "@/server/mcp/instrumentation";
-import { objectSchema } from "@/server/mcp/output-schemas";
-import {
-  registerOpenSeoTools,
+  callableTool,
   type OpenSeoToolDefinition,
-  type ToolArgs,
   type ToolSchema,
-} from "@/server/mcp/server";
+} from "@/server/mcp/tool-definition";
 
 // OpenSEO's MCP tools, served by the Every App gateway: its one MCP
 // connector lists them as `openseo_<tool>` beside every other app's, and this
@@ -67,8 +63,7 @@ function toolContext(user: EveryAppUser, request: Request) {
 function everyAppTool<Input extends ToolSchema>(
   tool: OpenSeoToolDefinition<Input>,
 ): ToolDefinition {
-  const output = objectSchema(tool.config.outputSchema);
-  const handler = instrumentMcpToolHandler(tool.name, output, tool.handler);
+  const { input, output, run } = callableTool(tool);
   return {
     title: tool.config.title,
     description: tool.config.description ?? tool.name,
@@ -76,7 +71,7 @@ function everyAppTool<Input extends ToolSchema>(
     risk: riskOf(tool as unknown as OpenSeoToolDefinition<ToolSchema>),
     idempotent: tool.config.annotations?.idempotentHint,
     openWorld: tool.config.annotations?.openWorldHint,
-    input: objectSchema(tool.config.inputSchema),
+    input,
     output,
     handler: async (args, { user, request }) => {
       let result: CallToolResult;
@@ -84,12 +79,8 @@ function everyAppTool<Input extends ToolSchema>(
         // The tool's gateway calls forward the call's identity
         // (gateway-attribution.ts).
         result = await serveEveryAppRequest(request, user, async () => {
-          const context = await toolContext(user, request);
-          return handler(
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK validated args against this tool's own inputSchema before calling
-            args as ToolArgs<Input>,
-            context,
-          );
+          // The SDK validated args against `input` before calling.
+          return run(args, await toolContext(user, request));
         });
       } catch (error) {
         // What OpenSEO's MCP server shows an agent; anything else stays a
