@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one card per tool, colocated */
 import { useState } from "react";
 import { areaLabel } from "@/client/features/keywords/page/KeywordAreaField";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -164,8 +165,8 @@ export function KeywordResearchCard({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {run.rows.map((row) => (
-              <TableRow key={row.position}>
+            {run.rows.map((row, position) => (
+              <TableRow key={position}>
                 <TableCell className="font-medium">{row.label}</TableCell>
                 <TableCell className={numberCell}>
                   {formatNumber(row.searchVolume)}
@@ -269,8 +270,8 @@ export function DomainOverviewCard({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {run.rows.map((row) => (
-                    <TableRow key={row.position}>
+                  {run.rows.map((row, position) => (
+                    <TableRow key={position}>
                       <TableCell className="font-medium">{row.label}</TableCell>
                       <TableCell className={numberCell}>
                         {row.rank ?? "-"}
@@ -483,8 +484,8 @@ export function BacklinksCard({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {run.rows.map((row) => (
-                    <TableRow key={row.position}>
+                  {run.rows.map((row, position) => (
+                    <TableRow key={position}>
                       <TableCell className="font-medium">{row.label}</TableCell>
                       <TableCell className={numberCell}>
                         {formatNumber(row.backlinks)}

@@ -74,7 +74,10 @@ async function readSites(ctx: ReportContext): Promise<Site[] | null> {
 }
 
 function base(sites: Site[]): Resolved {
-  const dates = sites.flatMap((s) => (s.at ? [s.at] : [])).sort();
+  const dates = sortBy(
+    sites.flatMap((s) => (s.at ? [s.at] : [])),
+    (at) => at,
+  );
   const newest = dates.at(-1) ?? null;
   return {
     state: "ready",
@@ -100,7 +103,7 @@ export async function competitorsTable(_block: ReportBlock, ctx: ReportContext):
     title: "You and your competitors",
     caption: "Estimates from Google results",
     body: (
-      <Table
+      <Table<Site>
         rows={sortBy(sites, [(s) => s.visits ?? -1, "desc"])}
         me={(s) => s.me}
         columns={[

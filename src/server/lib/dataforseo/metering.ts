@@ -4,7 +4,10 @@ import {
   AUTUMN_SEO_DATA_CREDITS_PER_USD,
   creditsForProviderUsd,
 } from "@/shared/billing";
-import { AgentWalletRepository } from "@/server/features/agent-wallets/AgentWalletRepository";
+import {
+  addAgentWalletSpend,
+  assertAgentWalletCap,
+} from "@/server/features/agent-wallets/agentWalletCap";
 import {
   getOrCreateOrganizationCustomer,
   reserveUsageCredits,
@@ -95,25 +98,11 @@ export async function meterDataforseoCalls<T>(
     );
   }
 
-  if (customer.agentWalletId) {
-    const wallet = await AgentWalletRepository.getById(customer.agentWalletId);
-    const estimateUsd =
-      callCredits.reduce((sum, credits) => sum + credits, 0) /
-      AUTUMN_SEO_DATA_CREDITS_PER_USD;
-    // shortcut: concurrent calls each read the same total and can pass the cap
-    // by one batch; make it an atomic conditional update if caps get large.
-    // The cap covers these per-call lookups only: research tools, audits and
-    // rank tracking bill the org's credits without it (Settings says so).
-    if (
-      wallet?.spendCapUsd != null &&
-      wallet.spentUsd + estimateUsd > wallet.spendCapUsd
-    ) {
-      throw new AppError(
-        "PLAN_LIMIT_REACHED",
-        "This agent wallet has reached the spending cap set in Settings.",
-      );
-    }
-  }
+  await assertAgentWalletCap(
+    customer,
+    callCredits.reduce((sum, credits) => sum + credits, 0) /
+      AUTUMN_SEO_DATA_CREDITS_PER_USD,
+  );
   if (customer.payer) {
     return meterPaidCalls(customer, customer.payer, executes, callCredits);
   }
@@ -232,13 +221,9 @@ async function recordAgentSpend(
   customer: BillingCustomerContext,
   costs: DataforseoApiCallCost[],
 ) {
-  if (!customer.agentWalletId || costs.length === 0) return;
-  const usd = costs.reduce(
-    (sum, cost) => sum + applyBillingMarkupUsd(cost.costUsd),
-    0,
-  );
-  await AgentWalletRepository.addSpent(customer.agentWalletId, usd).catch(
-    (error: unknown) => console.error("agent-wallet.spend failed:", error),
+  await addAgentWalletSpend(
+    customer,
+    costs.reduce((sum, cost) => sum + applyBillingMarkupUsd(cost.costUsd), 0),
   );
 }
 

@@ -6,9 +6,11 @@ import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import { recordMcpAuthorized } from "@/server/features/activation/mcpActivation";
 import {
   createWorkersOAuthMcpProps,
+  MCP_AUTH_CONTEXT_PROP,
   MCP_ROUTE,
   type McpProps,
 } from "@/server/mcp/context";
+import { X402_MAX_USD } from "@/server/x402/config";
 
 // Stamped server-side at creation by the /api-key/create before hook in
 // lib/auth.ts (and backfilled for older keys by migration), never by the
@@ -116,7 +118,65 @@ export async function handleMcpApiKeyRequest(
     if (props instanceof Response) return props;
     const { handleAuthenticatedOpenSeoMcpRequest } =
       await import("@/server/mcp/transport");
-    return await handleAuthenticatedOpenSeoMcpRequest(request, props, env, ctx);
+    const paymentHeader = request.headers.get("PAYMENT-SIGNATURE");
+    // Lazy: keeps the x402 client off unpaid calls.
+    const x402 = paymentHeader
+      ? await import("@/server/x402/payments")
+      : undefined;
+    if (!paymentHeader || !x402?.isPayAsYouGoEnabled()) {
+      return await handleAuthenticatedOpenSeoMcpRequest(
+        request,
+        props,
+        env,
+        ctx,
+      );
+    }
+    // Pay-as-you-go, as /api/v1 does it (rest-api/restTools.ts). A tool that
+    // runs out of credits answers in-band as a JSON-RPC tool error (200), so
+    // /mcp sends no 402 quote for it.
+    const payment = await x402.verifyPayment(request, paymentHeader);
+    if (payment instanceof Response) return payment;
+    // The tool context keeps this very object, and metering adds to it.
+    const payer = { maxUsd: X402_MAX_USD, usedUsd: 0 };
+    props[MCP_AUTH_CONTEXT_PROP].payer = payer;
+    let response: Response | undefined;
+    let body: ArrayBuffer | undefined;
+    let paymentResponse: string | null | undefined;
+    try {
+      response = await handleAuthenticatedOpenSeoMcpRequest(
+        request,
+        props,
+        env,
+        ctx,
+      );
+      // The tools run while the (possibly streamed) body is produced, so
+      // read it all before charging. Stateless /mcp closes it after the reply.
+      body = await response.arrayBuffer();
+    } finally {
+      // Whatever the lookups cost is charged, even when the call then failed.
+      if (payer.usedUsd > 0) {
+        paymentResponse = await x402.settlePayment(payment, payer.usedUsd);
+      }
+    }
+    if (paymentResponse === null) {
+      // shortcut: the lookups ran and were kept in history but went unpaid;
+      // block the payer if this shows up in the settle-failure logs.
+      return Response.json(
+        {
+          error: "payment_failed",
+          error_description:
+            "The payment could not be charged. Nothing is returned.",
+        },
+        { status: 402 },
+      );
+    }
+    const headers = new Headers(response.headers);
+    if (paymentResponse) headers.set("PAYMENT-RESPONSE", paymentResponse);
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   } catch (error) {
     // Without this, a throw here surfaces as a bare platform 500 with no log
     // breadcrumb.

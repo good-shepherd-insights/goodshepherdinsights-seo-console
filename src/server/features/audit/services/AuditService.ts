@@ -186,6 +186,8 @@ async function startAudit(input: {
             userEmail: input.billingCustomer.userEmail,
             organizationId: input.billingCustomer.organizationId,
             projectId: input.billingCustomer.projectId,
+            // The agent's cap goes with the audit (agentWalletCap.ts).
+            agentWalletId: input.billingCustomer.agentWalletId,
           },
           projectId: input.projectId,
           startUrl,
@@ -203,7 +205,7 @@ async function startAudit(input: {
     } catch {
       // The workflow may never have been created, or may already be gone.
     }
-    await releaseRenderingLocks(renderLocks);
+    await releaseRenderingLocks(renderLocks, input.billingCustomer);
 
     await AuditRepository.deleteAuditForProject(auditId, input.projectId);
     throw error;

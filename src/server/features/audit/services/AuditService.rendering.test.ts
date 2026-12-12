@@ -134,6 +134,6 @@ describe("rendered audit start", () => {
     await expect(AuditService.startAudit(renderedAudit)).rejects.toThrow(
       "Workflow unavailable",
     );
-    expect(mocks.release).toHaveBeenCalledWith(locks);
+    expect(mocks.release).toHaveBeenCalledWith(locks, expect.anything());
   });
 });

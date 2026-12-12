@@ -84,6 +84,10 @@ const applicationAuthContextSchema = z.object({
   projectId: z.string().min(1).optional(),
   // The approved agent wallet that signed in; see ToolAuthContext.
   agentWalletId: z.string().min(1).optional(),
+  // Set per request by handleMcpApiKeyRequest for an x402-paid call, never
+  // stored in a grant. z.custom keeps the object itself, so the metering's
+  // additions reach the settlement.
+  payer: z.custom<X402Payer>().optional(),
 });
 
 type ApplicationAuthContext = z.infer<typeof applicationAuthContextSchema>;

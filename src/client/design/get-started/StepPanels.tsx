@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+/* eslint-disable max-lines -- the get-started steps stay colocated */
+import { useState, type ReactElement, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -70,8 +71,12 @@ function AddedToDashboard({
   );
 }
 
+const tool = (label: string, link: ReactElement) => (
+  <OpenTool label={label} link={link} />
+);
+
 /** A tool runs on its own page, where it shows what it uses; never here. */
-function OpenTool({ link, label }: { link: ReactNode; label: string }) {
+function OpenTool({ link, label }: { link: ReactElement; label: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3.5">
       <span className="flex-1 text-sm text-muted-foreground">
@@ -370,9 +375,6 @@ export function stepContent({
   answers: Answers;
 }): { main: ReactNode; added?: ReactNode } {
   const { ready, onboardingCompleted } = setup;
-  const tool = (label: string, link: ReactNode) => (
-    <OpenTool label={label} link={link} />
-  );
   switch (step) {
     case "website":
       return {

@@ -23,7 +23,7 @@ export const agentWallets = pgTable(
     name: text("name").notNull(),
     // Lowercase 0x address; one approval per address.
     address: text("address").notNull().unique(),
-    // Most the agent may spend on paid lookups, in USD; null = no cap.
+    // Most the agent may spend, in USD; null = no cap.
     spendCapUsd: doublePrecision("spend_cap_usd"),
     spentUsd: doublePrecision("spent_usd").notNull().default(0),
     expiresAt: text("expires_at"),

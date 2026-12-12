@@ -7,6 +7,10 @@ import {
   type UsageCreditHold,
 } from "@/server/billing/subscription";
 import { sendCreditsExhaustedEvent } from "@/server/email/onboarding-drip";
+import {
+  addAgentWalletSpend,
+  assertAgentWalletCap,
+} from "@/server/features/agent-wallets/agentWalletCap";
 import { AppError } from "@/server/lib/errors";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
@@ -18,6 +22,7 @@ import {
 } from "@/shared/audit-rendering";
 import {
   AUTUMN_SEO_DATA_BALANCE_FEATURE_ID,
+  AUTUMN_SEO_DATA_CREDITS_PER_USD,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
 } from "@/shared/billing";
 
@@ -48,6 +53,10 @@ export async function lockRenderingCredits(input: {
     input.customer,
   );
   const required = renderingHoldCredits(input.maxPages);
+  await assertAgentWalletCap(
+    input.customer,
+    required / AUTUMN_SEO_DATA_CREDITS_PER_USD,
+  );
   const insufficient = new AppError(
     "INSUFFICIENT_CREDITS",
     renderingCreditsNeededText(input.maxPages),
@@ -86,15 +95,26 @@ export async function lockRenderingCredits(input: {
       locks.push(hold);
     }
   } catch (error) {
-    await releaseRenderingLocks(locks);
+    await releaseRenderingLocks(locks, null);
     if (error === insufficient) await sendCreditsExhaustedEvent(input.customer);
     throw error;
   }
+  // Counted on the agent's cap while held, so audits started back to back
+  // can't each pass on the same total; settle trues it up.
+  await addAgentWalletSpend(input.customer, heldUsd(locks));
   return locks;
 }
 
+const heldUsd = (locks: RenderingLock[]) =>
+  locks.reduce((sum, lock) => sum + lock.estimatedCredits, 0) /
+  AUTUMN_SEO_DATA_CREDITS_PER_USD;
+
 /** Returns every held credit, for an audit that never started. */
-export async function releaseRenderingLocks(locks: RenderingLock[]) {
+export async function releaseRenderingLocks(
+  locks: RenderingLock[],
+  customer: BillingCustomerContext | null,
+) {
+  if (customer) await addAgentWalletSpend(customer, -heldUsd(locks));
   for (const lock of locks) {
     const { landed, error } = await finalizeHold(lock, 0, {
       source: "site_audit_rendering",
@@ -148,6 +168,11 @@ export async function settleRenderingLocks(input: {
     }
   }
   const total = charged.monthly + charged.topup;
+  // The hold was counted on the agent's cap at lock time; keep what was used.
+  await addAgentWalletSpend(
+    input.customer,
+    total / AUTUMN_SEO_DATA_CREDITS_PER_USD - heldUsd(input.locks),
+  );
   if (total <= 0) return;
   await captureServerEvent({
     distinctId: input.customer.userId,

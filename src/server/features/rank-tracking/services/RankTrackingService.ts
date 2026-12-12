@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { sortBy } from "remeda";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
+import { assertAgentWalletCap } from "@/server/features/agent-wallets/agentWalletCap";
+import { AUTUMN_SEO_DATA_CREDITS_PER_USD } from "@/shared/billing";
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
 import { assertSerpLocationNameAccepted } from "@/server/lib/dataforseo/serp-location-validate";
 import { AppError } from "@/server/lib/errors";
@@ -269,12 +271,16 @@ async function triggerCheck(input: {
     throw new AppError(rankNoKeywords.code, rankNoKeywords.message);
   }
 
+  const { costCredits } = estimateRankCheckCredits(
+    keywords.map((kw) => kw.keyword),
+    config.devices,
+    config.serpDepth,
+  );
+  await assertAgentWalletCap(
+    input.billingCustomer,
+    costCredits / AUTUMN_SEO_DATA_CREDITS_PER_USD,
+  );
   if (input.maxCostCredits != null) {
-    const { costCredits } = estimateRankCheckCredits(
-      keywords.map((kw) => kw.keyword),
-      config.devices,
-      config.serpDepth,
-    );
     if (costCredits > input.maxCostCredits) {
       throw new AppError(
         "VALIDATION_ERROR",
@@ -292,6 +298,8 @@ async function triggerCheck(input: {
       userEmail: input.billingCustomer.userEmail,
       organizationId: input.billingCustomer.organizationId,
       projectId: input.billingCustomer.projectId,
+      // The agent's cap goes with the run (agentWalletCap.ts).
+      agentWalletId: input.billingCustomer.agentWalletId,
     },
     keywordsTotal: input.keywordIds ? input.keywordIds.length : keywords.length,
     keywordIds: input.keywordIds,

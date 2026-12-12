@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   holdCredits: vi.fn<typeof holdCredits>(),
   finalizeHold: vi.fn<typeof finalizeHold>(),
   sendCreditsExhaustedEvent: vi.fn(),
+  addAgentWalletSpend: vi.fn(),
 }));
 vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: mocks.isHosted,
@@ -18,6 +19,10 @@ vi.mock("@/server/billing/subscription", () => ({
   finalizeHold: mocks.finalizeHold,
 }));
 vi.mock("@/server/lib/posthog", () => ({ captureServerEvent: vi.fn() }));
+vi.mock("@/server/features/agent-wallets/agentWalletCap", () => ({
+  assertAgentWalletCap: vi.fn(),
+  addAgentWalletSpend: mocks.addAgentWalletSpend,
+}));
 vi.mock("@/server/email/onboarding-drip", () => ({
   sendCreditsExhaustedEvent: mocks.sendCreditsExhaustedEvent,
 }));
@@ -167,5 +172,26 @@ describe("rendering settlement", () => {
       84,
       expect.anything(),
     );
+  });
+});
+
+describe("agent wallet cap", () => {
+  it("counts an audit's hold on the cap while it runs, then keeps only what it used", async () => {
+    const agent = { ...customer, agentWalletId: "wallet" };
+    const locks = await lockRenderingCredits({
+      customer: agent,
+      auditId: "audit",
+      maxPages: 100,
+    });
+    // 350 credits held = $0.35 counted before the audit runs.
+    expect(mocks.addAgentWalletSpend).toHaveBeenLastCalledWith(agent, 0.35);
+    await settleRenderingLocks({
+      customer: agent,
+      auditId: "audit",
+      locks,
+      usage: { cloudflareAttempts: 0, contextCredits: 0 },
+    });
+    // Nothing rendered: the whole hold comes back off the cap.
+    expect(mocks.addAgentWalletSpend).toHaveBeenLastCalledWith(agent, -0.35);
   });
 });

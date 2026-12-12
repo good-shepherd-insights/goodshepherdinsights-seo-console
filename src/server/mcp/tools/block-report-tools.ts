@@ -52,7 +52,7 @@ export const listReportBlocksTool = {
               `${type}: ${def.label}. ${def.hint}.`,
               "source" in def && def.source ? `data: ${def.source}` : "",
               "sam" in def && def.sam ? `SAM writes: ${def.sam}` : "",
-              def.settings.length ? `settings: ${def.settings.join(", ")}` : "",
+              "settings" in def && def.settings.length ? `settings: ${def.settings.join(", ")}` : "",
             ].filter(Boolean);
             return `- ${parts.join(" · ")}`;
           }),
@@ -76,7 +76,7 @@ export const listReportBlocksTool = {
             group: def.group,
             source: "source" in def ? def.source : null,
             sam: "sam" in def ? def.sam : null,
-            settings: def.settings,
+            settings: "settings" in def ? def.settings : [],
           })),
         },
       });

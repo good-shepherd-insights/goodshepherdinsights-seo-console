@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, type FormEvent } from "react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Info } from "lucide-react";
 import { SavedStamp } from "@/client/components/SavedResult";
-import { LOCATIONS } from "@/shared/keyword-locations";
 import { BackButton, PageHeader } from "@/client/components/PageHeader";
 import { Alert, AlertDescription } from "@/client/components/ui/alert";
 import { Badge } from "@/client/components/ui/badge";

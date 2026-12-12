@@ -28,6 +28,7 @@ import {
   nameSchema,
 } from "@/client/features/settings/CreateApiKeyDialog";
 import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
+import { CreateSessionKeyDialog } from "@/client/features/settings/CreateSessionKeyDialog";
 import { CopyButton } from "@/client/components/CopyButton";
 import { useSession } from "@/lib/auth-client";
 import { agentWalletApprovalMessage } from "@/shared/agent-wallets";
@@ -49,6 +50,7 @@ const usd = (value: number) =>
 export function AgentWalletSettings() {
   const queryClient = useQueryClient();
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isSessionKeyOpen, setIsSessionKeyOpen] = useState(false);
   const [removing, setRemoving] = useState<AgentWallet | null>(null);
   const [renaming, setRenaming] = useState<AgentWallet | null>(null);
   const projects = useQuery(projectsQueryOptions()).data ?? [];
@@ -78,14 +80,20 @@ export function AgentWalletSettings() {
             Let an agent sign in with its own wallet instead of a pasted key
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            The agent signs each request, so there is no secret to leak. Its
-            calls use your plan's credits. A spending cap limits its data
-            lookups; audits, rank tracking and research bill as usual.
+            The agent signs each request, so no key is ever sent. Its calls
+            use your plan's credits. A spending cap stops its data lookups,
+            audits and rank checks once they reach it; research and SAM bill
+            as usual.
           </p>
         </div>
-        <Button size="sm" onClick={() => setIsAddOpen(true)}>
-          Add agent wallet
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          <Button size="sm" onClick={() => setIsSessionKeyOpen(true)}>
+            Create session key
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setIsAddOpen(true)}>
+            Add agent wallet
+          </Button>
+        </div>
       </div>
 
       <QueryState
@@ -191,6 +199,14 @@ export function AgentWalletSettings() {
             void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
           }}
           onClose={() => setRenaming(null)}
+        />
+      ) : null}
+
+      {isSessionKeyOpen ? (
+        <CreateSessionKeyDialog
+          projects={projects}
+          queryKey={QUERY_KEY}
+          onClose={() => setIsSessionKeyOpen(false)}
         />
       ) : null}
 
