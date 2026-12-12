@@ -8,6 +8,10 @@ vi.mock("./shared", () => ({
   RowActions: ({ children }: { children: ReactNode }) => children,
   listClass: "",
 }));
+// SectionHeader's "Analyze with SAM" pulls in the server; this renders without it.
+vi.mock("@/client/features/sam/SamInsight", () => ({
+  useAnalyzeWithSam: () => ({ button: null, insight: null }),
+}));
 
 type Item = { id: string; label: string };
 

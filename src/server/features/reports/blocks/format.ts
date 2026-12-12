@@ -53,9 +53,6 @@ export const compact = (value: number) =>
 export const pct = (value: number, digits = 1) =>
   `${num(value * 100, digits)}%`;
 
-export const plural = (count: number, one: string, many = `${one}s`) =>
-  `${num(count)} ${count === 1 ? one : many}`;
-
 export const pathOf = (url: string) => {
   try {
     const parsed = new URL(url);

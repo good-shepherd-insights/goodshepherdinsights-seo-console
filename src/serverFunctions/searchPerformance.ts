@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the Search Performance server functions, each wrapped in savedHandler */
 import { createServerFn } from "@tanstack/react-start";
 import { savedHandler } from "@/server/features/saved-results/savedResult";
 import { AppError } from "@/server/lib/errors";
@@ -226,7 +227,7 @@ export const getSearchPerformanceReport = createServerFn({ method: "POST" })
           throw error;
         }
       },
-      (result) => result.connected !== false,
+      (result) => result.connected,
       GscService.getSiteUrl,
     ),
   );
@@ -311,7 +312,7 @@ export const getSearchPerformanceTable = createServerFn({ method: "POST" })
           throw error;
         }
       },
-      (result) => result.connected !== false,
+      (result) => result.connected,
       GscService.getSiteUrl,
     ),
   );
@@ -405,7 +406,7 @@ export const getSearchPerformanceChanges = createServerFn({ method: "POST" })
           throw error;
         }
       },
-      (result) => result.connected !== false,
+      (result) => result.connected,
       GscService.getSiteUrl,
     ),
   );
@@ -487,7 +488,7 @@ export const getSearchPerformanceDetail = createServerFn({ method: "POST" })
           throw error;
         }
       },
-      (result) => result.connected !== false,
+      (result) => result.connected,
       GscService.getSiteUrl,
     ),
   );

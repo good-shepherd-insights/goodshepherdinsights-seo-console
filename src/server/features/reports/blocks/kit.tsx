@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the shared report block kit stays in one file */
 import type { ReactNode } from "react";
 import { num } from "@/server/features/reports/blocks/format";
 
@@ -105,7 +106,7 @@ export const STATUS_LEGEND = [
   { label: "Fix first", color: STATUS_COLORS.fix },
 ];
 
-export type Column<T> = {
+type Column<T> = {
   header: string;
   right?: boolean;
   cell: (row: T) => ReactNode;

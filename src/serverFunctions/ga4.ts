@@ -146,7 +146,7 @@ export const getGa4DashboardReport = createServerFn({ method: "POST" })
           throw error;
         }
       },
-      (result) => result.connected !== false,
+      (result) => result.connected,
       async (projectId) =>
         (await Ga4Service.getConnection(projectId))?.propertyId,
     ),

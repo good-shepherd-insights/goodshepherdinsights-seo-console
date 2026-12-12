@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { sort } from "remeda";
 import type { RowSelectionState, Updater } from "@tanstack/react-table";
 import { Ban, Download, ExternalLink } from "lucide-react";
 import {
@@ -12,7 +13,7 @@ import { DEFAULT_BACKLINKS_SPAM_THRESHOLD } from "@/types/schemas/backlinks";
 import { formatDecimal, formatNumber } from "./backlinksPageUtils";
 
 /** What a ticked row adds to the disavow file. */
-export type DisavowCandidate = {
+type DisavowCandidate = {
   domain: string | null;
   spamScore: number | null;
   rank: number | null;
@@ -121,7 +122,7 @@ function uniqueDomains(rows: DisavowCandidate[]): DisavowDomain[] {
       byDomain.set(domain, { ...row, domain });
     }
   }
-  return [...byDomain.values()].sort((a, b) =>
+  return sort([...byDomain.values()], (a, b) =>
     a.domain.localeCompare(b.domain),
   );
 }

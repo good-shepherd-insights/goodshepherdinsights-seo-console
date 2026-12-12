@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the local SEO source keeps its reader and block bodies together */
 import { sortBy } from "remeda";
 import { getKeywords as getLocalKeywords } from "@/server/features/local-seo/repositories/localKeywordQueries";
 import { LocalSeoService } from "@/server/features/local-seo/services/LocalSeoService";
@@ -24,6 +25,7 @@ import {
   type ReportContext,
   type Resolved,
 } from "@/server/features/reports/blocks/types";
+import { LocalScanStatus } from "@/shared/local-seo";
 import type { ReportBlock } from "@/shared/report-blocks";
 
 /*
@@ -40,9 +42,9 @@ type Scan = Detail["scans"][number];
 
 const finished = (check: Check) =>
   Boolean(check.completedAt) &&
-  (check.status === "completed" || check.status === "partial");
+  (check.status === LocalScanStatus.Completed || check.status === LocalScanStatus.Partial);
 
-export type LocalData = {
+type LocalData = {
   detail: Detail;
   keywords: Map<string, string>;
   current: Check;
@@ -60,7 +62,7 @@ async function readTrackers(ctx: ReportContext) {
   });
 }
 
-export async function readLocal(ctx: ReportContext): Promise<LocalData | null> {
+async function readLocal(ctx: ReportContext): Promise<LocalData | null> {
   const details = await readTrackers(ctx);
   const withCheck = sortBy(
     details.flatMap((detail) => {
@@ -84,7 +86,7 @@ export async function readLocal(ctx: ReportContext): Promise<LocalData | null> {
     current,
     previous: older.find((check) => (check.completedAt ?? "") < (current.completedAt ?? "")) ?? null,
     failedNote:
-      newestAny && newestAny.status === "failed" && newestAny.id !== current.id
+      newestAny && newestAny.status === LocalScanStatus.Failed && newestAny.id !== current.id
         ? `The ${day(newestAny.createdAt)} check failed. Showing ${day(current.completedAt)}.`
         : null,
     scansOf: (check) => detail.scans.filter((scan) => scan.checkId === check.id),
@@ -146,7 +148,7 @@ function pickScan(data: LocalData, block: ReportBlock, check: Check) {
   );
 }
 
-export const GRID_COLORS = {
+const GRID_COLORS = {
   top3: STATUS_COLORS.good,
   top10: STATUS_COLORS.room,
   top20: STATUS_COLORS.fix,
@@ -160,7 +162,7 @@ function rankColor(rank: number | null) {
   return GRID_COLORS.top20;
 }
 
-export function GridMap({
+function GridMap({
   points,
   size,
   label,
@@ -194,7 +196,7 @@ export function GridMap({
   );
 }
 
-export const GRID_LEGEND = [
+const GRID_LEGEND = [
   { label: "Top 3", color: GRID_COLORS.top3 },
   { label: "4 to 10", color: GRID_COLORS.top10 },
   { label: "11 to 20", color: GRID_COLORS.top20 },
@@ -304,7 +306,7 @@ export function localTable(block: ReportBlock, ctx: ReportContext) {
 }
 
 /** Businesses across one scan's points: average rank, rating, reviews. */
-export async function scanBusinesses(ctx: ReportContext, data: LocalData, scan: Scan) {
+async function scanBusinesses(ctx: ReportContext, data: LocalData, scan: Scan) {
   const { results } = await scanDetail(ctx, scan.id);
   const t = data.detail.tracker;
   const own = (r: { cid: string | null; placeId: string | null }) =>

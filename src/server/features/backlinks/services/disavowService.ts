@@ -1,3 +1,4 @@
+import { sortBy } from "remeda";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { BacklinksService } from "@/server/features/backlinks/services/BacklinksService";
 import { dataforseoPricing } from "@/server/lib/dataforseo/pricing";
@@ -78,9 +79,10 @@ export async function collectSpamReferringDomains(
     totalCount = result.totalCount;
   }
   return {
-    domains: collectSpamDomains(rows)
-      .map((row) => row.domain)
-      .sort(),
+    domains: sortBy(
+      collectSpamDomains(rows).map((row) => row.domain),
+      (domain) => domain,
+    ),
     totalCount,
     pagesFetched: page,
     /** True when the page cap stopped the fetch with domains left. */

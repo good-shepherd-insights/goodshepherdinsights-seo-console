@@ -33,6 +33,9 @@ vi.mock(
   "@/server/features/rank-tracking/repositories/RankTrackingRepository",
   () => ({ RankTrackingRepository: mocks }),
 );
+vi.mock("@/server/features/reports/services/BlockReportService", () => ({
+  BlockReportService: { makeMonthlyReports: vi.fn() },
+}));
 vi.mock("@/server/features/rank-tracking/services/rankCheckRunGuards", () => ({
   failRunIfActive: mocks.failRunIfActive,
 }));

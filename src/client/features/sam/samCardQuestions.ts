@@ -1,10 +1,11 @@
+/* eslint-disable max-lines -- question table for every card */
 /**
  * The common questions "Analyze with SAM" offers for each card, keyed by the
  * card label passed to useAnalyzeWithSam. Labels built from a template
  * (`Site audit: ${title}`, `Keyword: ${keyword}`) match by prefix or suffix.
  * Each card has four; cards not listed get GENERIC.
  */
-export type SamQuestion = {
+type SamQuestion = {
   /** Sent to SAM as the question, and shown as the menu item. */
   text: string;
   /** One line under it: what SAM will look at. */

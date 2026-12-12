@@ -179,8 +179,6 @@ async function getLatestLocalSeo(projectId: string) {
   };
 }
 
-export type DashboardLocalSeo = Awaited<ReturnType<typeof getLatestLocalSeo>>;
-
 export type DashboardToolRuns = Awaited<ReturnType<typeof getLatestRuns>>;
 
 export const DashboardToolRunService = {

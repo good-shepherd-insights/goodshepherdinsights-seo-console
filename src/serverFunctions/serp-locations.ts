@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { sort } from "remeda";
 import { z } from "zod";
 import { requireAuthenticatedContext } from "@/serverFunctions/middleware";
 import { fetchSerpLocationsForCountry } from "@/server/lib/dataforseo/serp-locations";
@@ -52,14 +53,16 @@ export const listSerpAreas = createServerFn({ method: "POST" })
     const all = await fetchSerpLocationsForCountry(data.countryCode);
     const within = data.within;
     if (!within)
-      return all
-        .filter((location) => location.locationType === "State")
-        .sort(byName);
-    return all
-      .filter(
+      return sort(
+        all.filter((location) => location.locationType === "State"),
+        byName,
+      );
+    return sort(
+      all.filter(
         (location) =>
           location.locationName.endsWith(`,${within}`) &&
           ["County", "City", "Municipality"].includes(location.locationType),
-      )
-      .sort(byName);
+      ),
+      byName,
+    );
   });

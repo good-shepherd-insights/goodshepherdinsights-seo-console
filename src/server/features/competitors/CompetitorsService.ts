@@ -1,3 +1,4 @@
+import { sort } from "remeda";
 import { DomainService } from "@/server/features/domain/services/DomainService";
 import { getSavedKeywordList } from "@/server/features/domain/services/domainKeywordsPage";
 import { ToolRunRepository } from "@/server/features/dashboard/repositories/ToolRunRepository";
@@ -139,13 +140,12 @@ async function getRankings(
   const forDevice = <T extends { device: string }>(rows: T[]) =>
     rows.filter((row) => row.device === device);
 
-  const keywords = forDevice(ownSnapshots)
-    .sort(
-      (a, b) =>
-        (a.position ?? Number.MAX_SAFE_INTEGER) -
-        (b.position ?? Number.MAX_SAFE_INTEGER),
-    )
-    .slice(0, RANKED_KEYWORDS);
+  const keywords = sort(
+    forDevice(ownSnapshots),
+    (a, b) =>
+      (a.position ?? Number.MAX_SAFE_INTEGER) -
+      (b.position ?? Number.MAX_SAFE_INTEGER),
+  ).slice(0, RANKED_KEYWORDS);
   const checkedAt = keywords.reduce<string | null>(
     (latest, row) =>
       !latest || row.checkedAt > latest ? row.checkedAt : latest,

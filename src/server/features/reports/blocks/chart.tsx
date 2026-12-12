@@ -171,6 +171,7 @@ function draw(form: ChartForm, data: ChartData): ReactNode | null {
 }
 
 export async function chart(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an unknown key finds no def and returns below
   const metric = block.options?.metric as ChartMetric | undefined;
   const def = metric ? CHART_METRICS[metric] : undefined;
   if (!metric || !def) return empty("Pick what the chart shows.");
@@ -179,7 +180,7 @@ export async function chart(block: ReportBlock, ctx: ReportContext): Promise<Res
   if (!("resolved" in result)) return result;
   if ("body" in result) return { ...result.resolved, title: def.label, body: result.body };
   if (!isChart(result)) return result;
-  const picked = (block.options?.chart ?? def.forms[0]) as ChartForm;
+  const picked = block.options?.chart ?? def.forms[0];
   const forms: readonly ChartForm[] = def.forms;
   const body =
     (forms.includes(picked) ? draw(picked, result.data) : null) ??

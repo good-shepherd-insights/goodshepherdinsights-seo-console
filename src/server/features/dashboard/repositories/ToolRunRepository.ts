@@ -5,10 +5,10 @@ import { db } from "@/db";
 import { backlinkSnapshots } from "@/db/schema";
 import { SavedResultRepository } from "@/server/features/saved-results/SavedResultRepository";
 
-export type ToolRunTool = "keyword_research" | "domain_overview" | "backlinks";
+type ToolRunTool = "keyword_research" | "domain_overview" | "backlinks";
 
 /** One of a run's top rows: a keyword, or a referring domain for backlinks. */
-export type ToolRunRow = {
+type ToolRunRow = {
   label: string;
   searchVolume: number | null;
   cpc: number | null;
@@ -20,7 +20,7 @@ export type ToolRunRow = {
   spamScore: number | null;
 };
 
-export type ToolRun = {
+type ToolRun = {
   tool: ToolRunTool;
   target: string;
   scope: string | null;

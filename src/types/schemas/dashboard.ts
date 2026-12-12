@@ -48,11 +48,7 @@ export const overviewCardOrderInputSchema = dashboardProjectInputSchema.extend({
     }),
 });
 
-export const dashboardSiteTabSchema = z.enum([
-  "overview",
-  "keywords",
-  "backlinks",
-]);
+const dashboardSiteTabSchema = z.enum(["overview", "keywords", "backlinks"]);
 export const dashboardSearchSchema = z.object({
   tab: dashboardSiteTabSchema.optional().catch(undefined),
 });

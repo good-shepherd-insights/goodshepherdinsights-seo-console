@@ -114,8 +114,9 @@ export function useAnalyzeWithSam(card: string) {
         onClose={() => setAsked(null)}
       />
     ) : null,
-    /** Opens SAM on `subject`, asking `question` when given. */
-    ask: (subject: string, question?: string) => ask(subject, question ?? null),
+    /** Opens SAM on `subject`, asking `nextQuestion` when given. */
+    ask: (subject: string, nextQuestion?: string) =>
+      ask(subject, nextQuestion ?? null),
   };
 }
 

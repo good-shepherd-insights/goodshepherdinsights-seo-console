@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the action plan's rules live in one service */
 import { sortBy } from "remeda";
 import type { EnsuredProject } from "@/middleware/ensure-user/types";
 import { z } from "zod";
@@ -9,6 +10,7 @@ import { GscService } from "@/server/features/gsc/services/GscService";
 import { LocalSeoService } from "@/server/features/local-seo/services/LocalSeoService";
 import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
 import { SavedResultRepository } from "@/server/features/saved-results/SavedResultRepository";
+import { AuditStatus } from "@/shared/audit-status";
 import { LOCATIONS } from "@/shared/keyword-locations";
 import { safeHostname } from "@/shared/safe-url";
 import type {
@@ -57,6 +59,7 @@ const pathOf = (url: string) => {
 
 type Project = Pick<EnsuredProject, "id" | "name" | "domain" | "locationCode">;
 
+// oxlint-disable-next-line complexity, max-lines-per-function -- one pass builds every plan step from the same fetched sources
 async function buildPlan(project: Project): Promise<ActionPlan> {
   const [sections, competitors, audit, gsc, local, backlinks, ai, ga4] =
     await Promise.all([
@@ -438,7 +441,7 @@ async function readAudit(project: Project) {
   if (!hostname) return null;
   const audit = (await AuditRepository.getAuditsByProject(project.id)).find(
     (candidate) =>
-      candidate.status === "completed" &&
+      candidate.status === AuditStatus.Completed &&
       hostKey(candidate.startUrl.replace(/^https?:\/\//, "")) === hostname,
   );
   if (!audit) return null;

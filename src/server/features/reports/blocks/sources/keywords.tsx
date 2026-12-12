@@ -33,6 +33,7 @@ async function readResearch(ctx: ReportContext): Promise<Research[]> {
   return ctx.once("keywords:research", async () => {
     const rows = await SavedResultRepository.listByKind(ctx.project.id, "keyword_research");
     return rows.flatMap((row) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved keyword research payload; rows is checked below
       const payload = row.payload as { rows?: KeywordResearchRow[] } | null;
       return Array.isArray(payload?.rows) && payload.rows.length
         ? [{ target: row.target, at: row.fetchedAt, area: row.locationName, rows: payload.rows }]
@@ -148,6 +149,7 @@ export async function serp(block: ReportBlock, ctx: ReportContext): Promise<Reso
   const saved = await ctx.once("keywords:serp", () => SavedResultRepository.listByKind(ctx.project.id, "serp"));
   const wanted = block.options?.keyword?.trim().toLowerCase();
   const row = (wanted && saved.find((r) => r.target.toLowerCase() === wanted)) || saved[0];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saved SERP payload, written by the SERP lookup
   const items = (row?.payload as { items?: SerpResultItem[] } | null)?.items;
   if (!row || !items?.length) return empty("Look up a search's Google results in Keywords and Waypoint saves them.");
   const own = ctx.project.domain ? hostOf(ctx.project.domain) : "";

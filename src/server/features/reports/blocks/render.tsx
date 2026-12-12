@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- block rendering dispatch stays in one place */
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { REPORT_CSS } from "@/server/features/reports/blocks/css";
@@ -75,6 +76,7 @@ export async function resolveBlocks(
     const { block } = item;
     if (block.type === "kpi") {
       const source = block.options?.source ?? "rank";
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked against REPORT_BLOCKS on the next line
       const type = `${source}_kpis` as ReportBlock["type"];
       const loader = REPORT_BLOCKS[type] ? LOADERS[type] : undefined;
       item.resolved = loader

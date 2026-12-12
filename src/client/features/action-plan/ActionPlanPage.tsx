@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- page-only orchestration stays colocated */
 import { Fragment, useState, type ReactNode } from "react";
 import {
   queryOptions,
@@ -38,14 +39,14 @@ import type {
   ActionPlanTool,
 } from "@/shared/action-plan";
 
-export const actionPlanQueryKey = (projectId: string) =>
+const actionPlanQueryKey = (projectId: string) =>
   ["actionPlan", projectId] as const;
 
 /**
  * The saved Action plan. Shared with whatever else shows the plan, such as a
  * dashboard entry or the PDF: they read this query and need nothing else.
  */
-export const actionPlanQueryOptions = (projectId: string) =>
+const actionPlanQueryOptions = (projectId: string) =>
   queryOptions({
     queryKey: actionPlanQueryKey(projectId),
     queryFn: (ctx) =>
@@ -67,7 +68,7 @@ export const actionPlanDoneQueryOptions = (projectId: string) =>
  * Whether the Action plan is open: it unlocks once every Get started step is
  * done or skipped. For entry points such as the dashboard.
  */
-export function useActionPlanUnlocked(projectId: string) {
+function useActionPlanUnlocked(projectId: string) {
   const progress = useSetupProgress(projectId);
   return {
     loaded: progress.loaded,
@@ -367,7 +368,9 @@ function GoalCard({
     [
       "Your goal",
       business.goals.length ? (
-        <span className="whitespace-pre-line">{business.goals.join("\n")}</span>
+        <span key="goals" className="whitespace-pre-line">
+          {business.goals.join("\n")}
+        </span>
       ) : null,
     ],
     ["Where you work", business.area],

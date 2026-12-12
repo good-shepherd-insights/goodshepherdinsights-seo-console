@@ -38,7 +38,7 @@ export async function readPlan(ctx: ReportContext) {
 }
 
 /** Plan text marks numbers to stress with **double asterisks**. */
-export function Stressed({ text }: { text: string }) {
+function Stressed({ text }: { text: string }) {
   return (
     <>
       {text.split(/(\*\*[^*]+\*\*)/).map((part, i) =>

@@ -52,6 +52,7 @@ export async function savedResult<T extends object>(input: {
     });
     // shortcut: a saved payload is trusted as T; give a kind a schema if its result's shape changes.
     if (saved)
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see the shortcut above: saved payloads are trusted as T
       return withDate(saved.payload as T, saved.fetchedAt, {
         locationCode: saved.locationCode,
         locationName: saved.locationName,

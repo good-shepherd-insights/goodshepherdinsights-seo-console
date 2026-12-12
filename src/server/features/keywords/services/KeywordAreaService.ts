@@ -58,6 +58,4 @@ async function getDefaultArea(
   };
 }
 
-export type KeywordArea = Awaited<ReturnType<typeof getDefaultArea>>;
-
 export const KeywordAreaService = { getDefaultArea };

@@ -17,6 +17,10 @@ vi.mock("@/server/features/gsc/services/GscService", () => ({
   GscNotConnectedError: class extends Error {},
   isExpectedGrantFailure: () => false,
 }));
+// Saving the result is savedResult's job; these tests check what is fetched.
+vi.mock("@/server/features/saved-results/savedResult", () => ({
+  savedHandler: (_kind: string, handler: unknown) => handler,
+}));
 vi.mock("@/serverFunctions/middleware", () => ({ requireProjectContext: [] }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({

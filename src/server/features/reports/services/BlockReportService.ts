@@ -55,6 +55,7 @@ async function context(input: {
     })),
     now: new Date().toISOString(),
     once: <T,>(key: string, read: () => Promise<T>) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each key is only ever stored by a read of the same T
       let hit = cache.get(key) as Promise<T> | undefined;
       if (!hit) {
         hit = read();
@@ -96,9 +97,10 @@ function slots(blocks: ReportBlock[]) {
   });
 }
 
+const all = (list: ResolvedBlock[]): ResolvedBlock[] =>
+  list.flatMap((item) => [item, ...all(item.children)]);
+
 function blockStates(resolved: ResolvedBlock[]) {
-  const all = (list: ResolvedBlock[]): ResolvedBlock[] =>
-    list.flatMap((item) => [item, ...all(item.children)]);
   return all(resolved).map(({ block, resolved: r }) => ({
     blockId: block.id,
     type: block.type,

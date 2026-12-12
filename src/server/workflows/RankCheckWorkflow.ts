@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the rank check workflow and its steps stay together */
 import {
   WorkflowEntrypoint,
   type WorkflowEvent,

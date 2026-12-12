@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the one block catalog shared by the editor and the renderer */
 import { z } from "zod";
 
 /*
@@ -27,10 +28,10 @@ export const REPORT_BLOCK_GROUPS = [
   "Tracked businesses",
   "More data",
 ] as const;
-export type ReportBlockGroup = (typeof REPORT_BLOCK_GROUPS)[number];
+type ReportBlockGroup = (typeof REPORT_BLOCK_GROUPS)[number];
 
 /** Where a block's words or numbers come from, as the editor labels it. */
-export type ReportBlockFill = "data" | "sam" | "typed" | "mixed" | "layout";
+type ReportBlockFill = "data" | "sam" | "typed" | "mixed" | "layout";
 
 /** The tool a data block reads, named the way the app names it. */
 export const REPORT_SOURCES = {
@@ -48,7 +49,7 @@ export const REPORT_SOURCES = {
   reviews: "Google reviews",
   web: "Web research",
 } as const;
-export type ReportSource = keyof typeof REPORT_SOURCES;
+type ReportSource = keyof typeof REPORT_SOURCES;
 
 type BlockDef = {
   label: string;
@@ -64,7 +65,7 @@ type BlockDef = {
   tiles?: readonly { key: string; label: string }[];
 };
 
-export type ReportBlockSetting =
+type ReportBlockSetting =
   | "run"
   | "compare"
   | "device"
@@ -729,13 +730,11 @@ export const REPORT_BLOCKS = {
 } as const satisfies Record<string, BlockDef>;
 
 export type ReportBlockType = keyof typeof REPORT_BLOCKS;
-export const REPORT_BLOCK_TYPES = Object.keys(REPORT_BLOCKS) as [
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys returns string[]; these are the REPORT_BLOCKS keys
+const REPORT_BLOCK_TYPES = Object.keys(REPORT_BLOCKS) as [
   ReportBlockType,
   ...ReportBlockType[],
 ];
-
-export const blockDef = (type: ReportBlockType): BlockDef =>
-  REPORT_BLOCKS[type];
 
 /** Chart forms of the chart kit, and the data each can draw. */
 export const CHART_FORMS = {
@@ -882,6 +881,7 @@ export const reportBlockOptionsSchema = z
     limit: z.number().int().min(1).max(500).optional(),
     keyword: z.string().trim().max(200).optional(),
     appendix: z.boolean().optional(),
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys returns string[]; these are the CHART_FORMS keys
     chart: z.enum(Object.keys(CHART_FORMS) as [ChartForm]).optional(),
     metric: z.string().max(60).optional(),
     columns: z.enum(["2", "2:1", "1:2", "3"]).optional(),
@@ -913,7 +913,7 @@ export type ReportBlock = {
   children?: ReportBlock[];
 };
 
-export const reportBlockSchema: z.ZodType<ReportBlock> = z.lazy(() =>
+const reportBlockSchema: z.ZodType<ReportBlock> = z.lazy(() =>
   z
     .object({
       id: z
@@ -945,7 +945,7 @@ export const reportBlockSchema: z.ZodType<ReportBlock> = z.lazy(() =>
     .strict(),
 );
 
-export const REPORT_TEMPLATE_MAX_BLOCKS = 40;
+const REPORT_TEMPLATE_MAX_BLOCKS = 40;
 
 export const reportBlockListSchema = z
   .array(reportBlockSchema)

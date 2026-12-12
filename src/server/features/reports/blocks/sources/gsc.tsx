@@ -50,7 +50,7 @@ type Totals = {
   position: number | null;
 };
 
-export type GscData = {
+type GscData = {
   from: string;
   to: string;
   previousFrom: string;
@@ -85,7 +85,7 @@ function total(rows: Row[]): Totals {
 }
 
 /** Null when Search Console isn't connected; throws when Google refuses. */
-export async function readGsc(ctx: ReportContext): Promise<GscData | null> {
+async function readGsc(ctx: ReportContext): Promise<GscData | null> {
   return ctx.once("gsc", async () => {
     const connection = await GscService.getConnection(ctx.project.id).catch(
       () => null,
@@ -251,7 +251,7 @@ export function gscKpis(block: ReportBlock, ctx: ReportContext) {
   });
 }
 
-export function gscClickSeries(data: GscData): Series[] {
+function gscClickSeries(data: GscData): Series[] {
   return [
     {
       name: "Clicks",
@@ -261,7 +261,7 @@ export function gscClickSeries(data: GscData): Series[] {
   ];
 }
 
-export function gscDeviceParts(data: GscData): Part[] {
+function gscDeviceParts(data: GscData): Part[] {
   const names: Record<string, string> = { MOBILE: "Mobile", DESKTOP: "Computer", TABLET: "Tablet" };
   return sortBy(data.devices, [(row) => row.clicks, "desc"]).map((row, i) => ({
     label: names[row.device] ?? row.device,
@@ -384,7 +384,7 @@ export async function gscChart(
   metric: "clicks" | "devices",
 ): Promise<ChartResult> {
   let chart: ChartRead | null = null;
-  const resolved = await withGsc(ctx, (data, resolved) => {
+  const result = await withGsc(ctx, (data, resolved) => {
     if (metric === "clicks") {
       chart = {
         resolved,
@@ -400,5 +400,5 @@ export async function gscChart(
     };
     return resolved;
   });
-  return chart ?? resolved;
+  return chart ?? result;
 }

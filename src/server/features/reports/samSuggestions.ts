@@ -14,7 +14,7 @@ import { AuditStatus } from "@/shared/audit-status";
  * no model call, nothing billed.
  */
 
-export type SamSuggestion = {
+type SamSuggestion = {
   key: string;
   title: string;
   reason: string;
@@ -83,11 +83,12 @@ async function savedPlan(projectId: string) {
   return { steps: plan.steps.length, savedAt: newest.fetchedAt };
 }
 
+const quiet = <T>(read: Promise<T>) => read.catch(() => null);
+
 async function suggest(
   projectId: string,
   kind: Kind,
 ): Promise<SamSuggestion[]> {
-  const quiet = <T>(read: Promise<T>) => read.catch(() => null);
   const [rank, audit, local, ai, plan, done] = await Promise.all([
     quiet(latestRank(projectId)),
     quiet(latestAudit(projectId)),

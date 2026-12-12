@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronRight, Lightbulb, Search } from "lucide-react";
 
-export type SuggestedSearch = {
+type SuggestedSearch = {
   key: string;
   label: string;
   /** A short note after the label, such as why it is suggested. */

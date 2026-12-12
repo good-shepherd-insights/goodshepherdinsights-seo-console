@@ -153,7 +153,7 @@ export async function ga4Parts(
   breakdown: "channel" | "device",
 ): Promise<ChartResult> {
   let chart: ChartRead | null = null;
-  const resolved = await withGa4(ctx, async (_overview, resolved) => {
+  const result = await withGa4(ctx, async (_overview, resolved) => {
     const report = await ctx.once(`ga4:${breakdown}`, () =>
       Ga4ReportingService.runReport({
         projectId: ctx.project.id,
@@ -193,13 +193,13 @@ export async function ga4Parts(
     chart = { resolved: ready, data: { shape: "parts", rows: [{ label: `${day(startDate)} to ${day(endDate)}`, parts }] } };
     return ready;
   });
-  return chart ?? resolved;
+  return chart ?? result;
 }
 
 /** Chart kit: visits from Google, engaged visits, key events. */
 export async function ga4Funnel(ctx: ReportContext): Promise<ChartResult> {
   let chart: ChartRead | null = null;
-  const resolved = await withGa4(ctx, (overview, resolved) => {
+  const result = await withGa4(ctx, (overview, resolved) => {
     const steps = [
       { label: "Visits from Google", value: metric(overview.current, "sessions") },
       { label: "Engaged visits", value: metric(overview.current, "engagedSessions") },
@@ -209,7 +209,7 @@ export async function ga4Funnel(ctx: ReportContext): Promise<ChartResult> {
     chart = { resolved, data: { shape: "funnel", steps } };
     return resolved;
   });
-  return chart ?? resolved;
+  return chart ?? result;
 }
 
 const SETUP_CHECKS: { issue: string; ok: string; bad: string }[] = [

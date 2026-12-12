@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getKeywordArea } from "@/serverFunctions/keywords";
 
-export const keywordAreaKey = (projectId: string) =>
+const keywordAreaKey = (projectId: string) =>
   ["keywordArea", projectId] as const;
 
 /**

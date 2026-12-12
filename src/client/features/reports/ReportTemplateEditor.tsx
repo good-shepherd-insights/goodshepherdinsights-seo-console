@@ -1,3 +1,4 @@
+/* eslint-disable max-lines, max-lines-per-function -- page-only editor orchestration stays colocated */
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -71,8 +72,10 @@ type Def = (typeof REPORT_BLOCKS)[ReportBlockType];
 
 const defOf = (type: ReportBlockType): Def => REPORT_BLOCKS[type];
 const settingsOf = (type: ReportBlockType): readonly string[] =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "settings" in check
   ("settings" in defOf(type) ? (defOf(type) as { settings?: readonly string[] }).settings : undefined) ?? [];
 const tilesOf = (type: ReportBlockType) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "tiles" in check
   ("tiles" in defOf(type) ? (defOf(type) as { tiles?: readonly { key: string; label: string }[] }).tiles : undefined) ?? [];
 
 /** "Rank tracking · then vs now": where a block's words or numbers come from. */
@@ -80,7 +83,7 @@ function sourceLine(block: ReportBlock) {
   const def = defOf(block.type);
   const source =
     "source" in def && def.source
-      ? REPORT_SOURCES[def.source as keyof typeof REPORT_SOURCES]
+      ? REPORT_SOURCES[def.source]
       : def.group === "Text"
         ? "sam" in def
           ? "Text · SAM writes it"
@@ -88,7 +91,8 @@ function sourceLine(block: ReportBlock) {
         : def.group;
   const detail =
     block.type === "chart" && block.options?.metric
-      ? (CHART_METRICS[block.options.metric as ChartMetric]?.label ?? def.hint)
+      ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an unknown metric finds no label and falls back to the hint
+        (CHART_METRICS[block.options.metric as ChartMetric]?.label ?? def.hint)
       : block.subtitle || def.hint;
   return `${source} · ${detail}`;
 }
@@ -597,13 +601,16 @@ function Choice<T extends string>({
   choices: Record<T, string>;
   onChange: (value: T) => void;
 }) {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.entries widens the keys of choices to string
   const entries = Object.entries(choices) as [T, string][];
   const current = value ?? entries[0]?.[0];
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
+      {/* oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the select only offers keys of choices */}
       <Select value={current} onValueChange={(next) => onChange(String(next) as T)}>
         <SelectTrigger id={id} className="w-full">
+          {/* oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an unknown value falls back to itself */}
           <SelectValue>{(v: string) => choices[v as T] ?? v}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -628,6 +635,7 @@ const KPI_SOURCES = {
   ai: "AI visibility",
 } as const;
 
+// oxlint-disable-next-line complexity -- one settings panel, one branch per setting
 function BlockSettings({
   block,
   onChange,
@@ -641,11 +649,14 @@ function BlockSettings({
   const settings = new Set(settingsOf(block.type));
   const def = defOf(block.type);
   const options = block.options ?? {};
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- options.source is a KPI source key once set
   const kpiSource = (options.source ?? "rank") as keyof typeof KPI_SOURCES;
   const tiles =
     block.type === "kpi"
-      ? tilesOf(`${kpiSource}_kpis` as ReportBlockType)
+      ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every KPI source has a <source>_kpis block
+        tilesOf(`${kpiSource}_kpis` as ReportBlockType)
       : tilesOf(block.type);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an unknown metric finds no forms below
   const metric = options.metric as ChartMetric | undefined;
   const forms = metric ? CHART_METRICS[metric]?.forms : undefined;
   const sam = "sam" in def || block.type === "summary";
@@ -678,9 +689,12 @@ function BlockSettings({
             id={`${ids}-metric`}
             label="What it shows"
             value={metric}
-            choices={Object.fromEntries(
+            choices={
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries widens the keys to string
+              Object.fromEntries(
               Object.entries(CHART_METRICS).map(([key, m]) => [key, m.label]),
-            ) as Record<ChartMetric, string>}
+            ) as Record<ChartMetric, string>
+            }
             onChange={(next) => onOptions({ metric: next, chart: CHART_METRICS[next].forms[0] })}
           />
           {forms ? (
@@ -688,7 +702,10 @@ function BlockSettings({
               id={`${ids}-chart`}
               label="Chart"
               value={options.chart}
-              choices={Object.fromEntries(forms.map((form) => [form, CHART_FORMS[form]])) as Record<ChartForm, string>}
+              choices={
+                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries widens the keys to string
+                Object.fromEntries(forms.map((form) => [form, CHART_FORMS[form]])) as Record<ChartForm, string>
+              }
               onChange={(chart) => onOptions({ chart })}
             />
           ) : null}
@@ -878,6 +895,7 @@ function BlockPicker({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.entries widens the keys of REPORT_BLOCKS to string
   const all = Object.entries(REPORT_BLOCKS) as [ReportBlockType, Def][];
   return (
     <div className="flex flex-col gap-4 rounded-lg border p-4">
@@ -986,6 +1004,7 @@ function LetterPreview({
     const style = doc.createElement("style");
     style.textContent = `html,body{background:#fff!important}body>.wr{padding:0!important}.wr .page{width:${LETTER_W}px!important;height:${LETTER_H}px;overflow:hidden}.wr .page>.ft{margin-top:auto}.wr .pbk{display:none!important}`;
     doc.head.appendChild(style);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the report page's children are HTML elements
     const kids = [...root.children] as HTMLElement[];
     const header = kids.find((el) => el.dataset.block === "header");
     const footer = kids.find((el) => el.dataset.block === "footer");

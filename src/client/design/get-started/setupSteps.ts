@@ -21,7 +21,7 @@ export const SETUP_CARDS: { id: OverviewCardId; label: string }[] = [
 const cardLabel = (id: OverviewCardId) =>
   SETUP_CARDS.find((card) => card.id === id)?.label ?? id;
 
-export type SetupStep = {
+type SetupStep = {
   id: DashboardSetupStepId;
   title: string;
   /** Under the title in the step list. */

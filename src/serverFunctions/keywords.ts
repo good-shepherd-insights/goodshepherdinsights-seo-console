@@ -54,7 +54,7 @@ export const researchKeywords = createServerFn({ method: "POST" })
       request: cacheKey,
       market: input,
       fetch: () => KeywordResearchService.research(input, context),
-      keep: (result) => result.rows.length > 0,
+      keep: (research) => research.rows.length > 0,
     });
     await recordResearchStep(context.projectId, "keywords");
     return result;

@@ -1,4 +1,6 @@
+/* eslint-disable max-lines, max-lines-per-function -- page-only orchestration stays colocated, as in DomainOverviewPage */
 import { useState } from "react";
+import { sort, sortBy } from "remeda";
 import { areaLabel } from "@/client/features/keywords/page/KeywordAreaField";
 import { PageHeader } from "@/client/components/PageHeader";
 import { Link } from "@tanstack/react-router";
@@ -223,10 +225,12 @@ export function CompetitorsPage({ projectId }: { projectId: string }) {
                   const openLabel = values.overviewAt
                     ? `Open ${site.domain} in Domain overview`
                     : `Run Domain overview for ${site.domain}`;
-                  const last = [values.overviewAt, values.backlinksAt]
-                    .filter((at): at is string => at !== null)
-                    .sort()
-                    .at(-1);
+                  const last = sortBy(
+                    [values.overviewAt, values.backlinksAt].filter(
+                      (at): at is string => at !== null,
+                    ),
+                    (at) => at,
+                  ).at(-1);
                   return (
                     <TableRow key={site.domain}>
                       <TableCell className="font-medium">
@@ -500,12 +504,14 @@ function MetricPanel({
   you: Site | null;
   color: (site: Site) => string;
 }) {
-  const valued = sites
-    .map((site) => ({ site, value: latest(site)[metric] }))
-    .filter(
-      (entry): entry is { site: Site; value: number } => entry.value !== null,
-    )
-    .sort((a, b) => b.value - a.value);
+  const valued = sort(
+    sites
+      .map((site) => ({ site, value: latest(site)[metric] }))
+      .filter(
+        (entry): entry is { site: Site; value: number } => entry.value !== null,
+      ),
+    (a, b) => b.value - a.value,
+  );
   const missing = sites.filter((site) => latest(site)[metric] === null);
   const max = Math.max(1, ...valued.map((entry) => entry.value));
   const base = you ? latest(you)[metric] : null;
@@ -594,7 +600,10 @@ function OverTime({
             entry[metric === "backlinks" ? "backlinks" : "referringDomains"],
         })),
   );
-  const days = [...new Set(points.map((point) => point.at))].sort();
+  const days = sortBy(
+    [...new Set(points.map((point) => point.at))],
+    (at) => at,
+  );
   const data = days.map((at) => ({
     at,
     ...Object.fromEntries(
@@ -789,9 +798,13 @@ function KeywordGaps({
       row.position,
     ]),
   );
-  const rows = (rival.keywords?.rows ?? [])
-    .map((row) => ({ ...row, yours: yours.get(row.keyword.toLowerCase()) }))
-    .sort((a, b) => (b.searchVolume ?? 0) - (a.searchVolume ?? 0));
+  const rows = sort(
+    (rival.keywords?.rows ?? []).map((row) => ({
+      ...row,
+      yours: yours.get(row.keyword.toLowerCase()),
+    })),
+    (a, b) => (b.searchVolume ?? 0) - (a.searchVolume ?? 0),
+  );
   const shared = rows.filter((row) => row.yours != null);
   const gaps = rows.filter(
     (row) =>

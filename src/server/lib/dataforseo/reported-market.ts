@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { DataforseoResponseLike } from "@/server/lib/dataforseo/envelope";
 
 /** The location DataForSEO says it answered for. */
-export type ReportedMarket = {
+type ReportedMarket = {
   locationCode: number | null;
   locationName: string | null;
 };
@@ -29,7 +29,9 @@ export function noteReportedMarket(
   const store = watching.getStore();
   if (!store || store.market) return;
   for (const task of response.tasks ?? []) {
-    const result = Array.isArray(task.result) ? task.result[0] : undefined;
+    const result: unknown = Array.isArray(task.result)
+      ? task.result[0]
+      : undefined;
     const resultCode = field(result, "location_code");
     const data = task.data;
     const locationCode =
@@ -46,7 +48,7 @@ export function noteReportedMarket(
 
 function field(value: unknown, key: string): unknown {
   return value && typeof value === "object"
-    ? (value as Record<string, unknown>)[key]
+    ? Reflect.get(value, key)
     : undefined;
 }
 

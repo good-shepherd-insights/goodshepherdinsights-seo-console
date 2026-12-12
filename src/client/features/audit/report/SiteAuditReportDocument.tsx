@@ -1,4 +1,6 @@
+/* eslint-disable max-lines, max-lines-per-function -- the printable audit report is one document */
 import type { CSSProperties, ReactNode } from "react";
+import { sort } from "remeda";
 import { Sheet, SheetBrand } from "@/client/components/PrintDocument";
 import { SECONDARY_DOMAIN } from "@/shared/branding";
 import {
@@ -8,7 +10,7 @@ import {
 } from "@/shared/audit-issues";
 import type { getAuditReportDocument } from "@/serverFunctions/auditReport";
 
-export type SiteAuditReportData = Awaited<
+type SiteAuditReportData = Awaited<
   ReturnType<typeof getAuditReportDocument>
 >;
 type Page = SiteAuditReportData["pages"][number];
@@ -85,7 +87,7 @@ function detailText(json: string | null) {
     return "";
   }
   if (!value || typeof value !== "object") return "";
-  const entries = Object.entries(value);
+  const entries: [string, unknown][] = Object.entries(value);
   const read = (key: string) => entries.find(([name]) => name === key)?.[1];
   const status = read("statusCode") ?? read("targetStatus");
   const target = read("targetUrl");
@@ -218,6 +220,46 @@ const dash = <span className="mut">–</span>;
  * The Site audit report as US Letter pages, from the stored audit only: the
  * same pages show in the app and print to PDF.
  */
+const pagesTotal = (rows: { pages: number }[]) =>
+  rows.reduce((total, row) => total + row.pages, 0);
+
+const scoreBar = (value: number, color: string) => (
+  <span className="trk" style={{ height: 12 }}>
+    <i style={{ width: `${value}%`, background: color }} />
+    <b
+      style={{
+        position: "absolute",
+        left: "50%",
+        top: -3,
+        bottom: -3,
+        borderLeft: "1px dashed #b5b5b5",
+      }}
+    />
+    <b
+      style={{
+        position: "absolute",
+        left: "90%",
+        top: -3,
+        bottom: -3,
+        borderLeft: "1px dashed #b5b5b5",
+      }}
+    />
+  </span>
+);
+
+const lengthCell = (value: string | null, low: number, high: number) =>
+  !value ? (
+    <span className="wrn">none</span>
+  ) : value.length < low || value.length > high ? (
+    <span className="wrn">{value.length}</span>
+  ) : (
+    value.length
+  );
+const yesNo = (value: boolean | null, flag = true) =>
+  value ? "Yes" : flag ? <span className="wrn">No</span> : "No";
+
+const orZero = (value: number | null) => value ?? 0;
+
 export function SiteAuditReportDocument({
   data,
   businessName,
@@ -233,19 +275,19 @@ export function SiteAuditReportDocument({
     : null;
 
   // Issue types, the most serious first, then the most pages.
-  const types = overview.issueTypes
-    .map((row) => ({
+  const types = sort(
+    overview.issueTypes.map((row) => ({
       type: row.issueType,
       severity: severityOf(row.issueType, row.severity),
       pages: row.pages,
-    }))
-    .sort(
-      (a, b) =>
-        ISSUE_SEVERITY_ORDER[a.severity] - ISSUE_SEVERITY_ORDER[b.severity] ||
-        b.pages - a.pages,
-    );
+    })),
+    (a, b) =>
+      ISSUE_SEVERITY_ORDER[a.severity] - ISSUE_SEVERITY_ORDER[b.severity] ||
+      b.pages - a.pages,
+  );
   const bySeverity = (severity: IssueSeverity) =>
     types.filter((row) => row.severity === severity);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- built from every key of SEVERITIES
   const instances = Object.fromEntries(
     SEVERITIES.map((s) => [
       s,
@@ -315,20 +357,18 @@ export function SiteAuditReportDocument({
 
   // Since the last audit, on the pages read both times.
   const changes = overview.changes;
-  const sum = (rows: { pages: number }[]) =>
-    rows.reduce((total, row) => total + row.pages, 0);
-  const fixedCount = changes ? sum(changes.fixed) : 0;
-  const newCount = changes ? sum(changes.added) : 0;
-  const stillCount = changes ? sum(changes.still) : 0;
+  const fixedCount = changes ? pagesTotal(changes.fixed) : 0;
+  const newCount = changes ? pagesTotal(changes.added) : 0;
+  const stillCount = changes ? pagesTotal(changes.still) : 0;
   const changeTypes = changes
-    ? [
-        ...new Set([
-          ...changes.fixed.map((row) => row.issueType),
-          ...changes.added.map((row) => row.issueType),
-          ...changes.still.map((row) => row.issueType),
-        ]),
-      ]
-        .map((type) => {
+    ? sort(
+        [
+          ...new Set([
+            ...changes.fixed.map((row) => row.issueType),
+            ...changes.added.map((row) => row.issueType),
+            ...changes.still.map((row) => row.issueType),
+          ]),
+        ].map((type) => {
           const pick = (rows: { issueType: string; pages: number }[]) =>
             rows.find((row) => row.issueType === type)?.pages ?? 0;
           const still = pick(changes.still);
@@ -338,13 +378,11 @@ export function SiteAuditReportDocument({
             before: still + pick(changes.fixed),
             now: still + pick(changes.added),
           };
-        })
-        .sort(
-          (a, b) =>
-            ISSUE_SEVERITY_ORDER[a.severity] -
-              ISSUE_SEVERITY_ORDER[b.severity] ||
-            Math.max(b.before, b.now) - Math.max(a.before, a.now),
-        )
+        }),
+        (a, b) =>
+          ISSUE_SEVERITY_ORDER[a.severity] - ISSUE_SEVERITY_ORDER[b.severity] ||
+          Math.max(b.before, b.now) - Math.max(a.before, a.now),
+      )
     : [];
 
   type DocPage = { name: string; title: string; body: ReactNode };
@@ -701,29 +739,6 @@ export function SiteAuditReportDocument({
         (v) => `${Math.round(v)}ms`,
       ],
     ];
-    const scoreBar = (value: number, color: string) => (
-      <span className="trk" style={{ height: 12 }}>
-        <i style={{ width: `${value}%`, background: color }} />
-        <b
-          style={{
-            position: "absolute",
-            left: "50%",
-            top: -3,
-            bottom: -3,
-            borderLeft: "1px dashed #b5b5b5",
-          }}
-        />
-        <b
-          style={{
-            position: "absolute",
-            left: "90%",
-            top: -3,
-            bottom: -3,
-            borderLeft: "1px dashed #b5b5b5",
-          }}
-        />
-      </span>
-    );
     docPages.push({
       name: "Speed",
       title: "speed",
@@ -1245,16 +1260,6 @@ export function SiteAuditReportDocument({
   }
 
   // Every page: search and speed
-  const lengthCell = (value: string | null, low: number, high: number) =>
-    !value ? (
-      <span className="wrn">none</span>
-    ) : value.length < low || value.length > high ? (
-      <span className="wrn">{value.length}</span>
-    ) : (
-      value.length
-    );
-  const yesNo = (value: boolean | null, flag = true) =>
-    value ? "Yes" : flag ? <span className="wrn">No</span> : "No";
   const scoreCell = (url: string, strategy: "mobile" | "desktop") => {
     const value = scoreFor(url, strategy);
     return value === null ? (
@@ -1311,13 +1316,18 @@ export function SiteAuditReportDocument({
               ok && !page.isNoindex ? (
                 "Yes"
               ) : ok ? (
-                <span className="wrn">noindex</span>
+                <span key="i" className="wrn">
+                  noindex
+                </span>
               ) : (
-                <span className="mut">No</span>
+                <span key="i" className="mut">
+                  No
+                </span>
               ),
               issueCounts.get(page.url) ?? dash,
               page.responseTimeMs !== null ? (
                 <span
+                  key="t"
                   className={page.responseTimeMs > 1500 ? "bad" : undefined}
                 >
                   {page.responseTimeMs.toLocaleString("en-US")}
@@ -1338,7 +1348,9 @@ export function SiteAuditReportDocument({
                 : dash,
               ok ? yesNo(page.inSitemap) : dash,
               page.crawlDepth === null ? (
-                <span className="wrn">none</span>
+                <span key="d" className="wrn">
+                  none
+                </span>
               ) : (
                 page.crawlDepth
               ),
@@ -1392,32 +1404,31 @@ export function SiteAuditReportDocument({
                 pathOf(page.url),
                 ...Array.from({ length: 15 }, () => dash),
               ];
-            const count = (value: number | null) => value ?? 0;
             return [
               pathOf(page.url),
               <span
                 key="w"
-                className={count(page.wordCount) < 150 ? "wrn" : undefined}
+                className={orZero(page.wordCount) < 150 ? "wrn" : undefined}
               >
-                {count(page.wordCount).toLocaleString("en-US")}
+                {orZero(page.wordCount).toLocaleString("en-US")}
               </span>,
               <span key="h1" className={page.h1Count === 1 ? undefined : "wrn"}>
-                {count(page.h1Count)}
+                {orZero(page.h1Count)}
               </span>,
-              count(page.h2Count),
-              count(page.h3Count),
-              count(page.h4Count),
-              count(page.h5Count),
-              count(page.h6Count),
-              count(page.imagesTotal),
+              orZero(page.h2Count),
+              orZero(page.h3Count),
+              orZero(page.h4Count),
+              orZero(page.h5Count),
+              orZero(page.h6Count),
+              orZero(page.imagesTotal),
               <span
                 key="alt"
-                className={count(page.imagesMissingAlt) ? "wrn" : undefined}
+                className={orZero(page.imagesMissingAlt) ? "wrn" : undefined}
               >
-                {count(page.imagesMissingAlt)}
+                {orZero(page.imagesMissingAlt)}
               </span>,
-              count(page.internalLinkCount),
-              count(page.externalLinkCount),
+              orZero(page.internalLinkCount),
+              orZero(page.externalLinkCount),
               yesNo(page.hasStructuredData),
               yesNo(Boolean(page.ogTitle)),
               yesNo(Boolean(page.ogDescription)),

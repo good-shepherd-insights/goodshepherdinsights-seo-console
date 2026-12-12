@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the dashboard's tracking cards stay together */
 import { Link } from "@tanstack/react-router";
 import { areaLabel } from "@/client/features/keywords/page/KeywordAreaField";
 import { useQuery } from "@tanstack/react-query";
@@ -78,7 +79,7 @@ export function RankTrackingCard({ projectId }: { projectId: string }) {
     queryKey: ["rankTrackingResults", projectId, config?.id, "7d"],
     queryFn: () =>
       getLatestRankResults({
-        data: { projectId, configId: config!.id, comparePeriod: "7d" },
+        data: { projectId, configId: config.id, comparePeriod: "7d" },
       }),
     enabled: Boolean(config),
   });

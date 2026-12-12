@@ -98,9 +98,7 @@ async function listAgentConnections(userId: string) {
     if (record.revokedAt) {
       const revokedAt = Date.parse(record.revokedAt);
       if (now - revokedAt > FAILURE_SHOWN_FOR_MS) return [];
-      return [
-        { ...base, status: "disconnected", at: revokedAt, reason: null },
-      ];
+      return [{ ...base, status: "disconnected", at: revokedAt, reason: null }];
     }
     if (record.grantId && record.expiresAt) {
       const expiresAt = Date.parse(record.expiresAt);

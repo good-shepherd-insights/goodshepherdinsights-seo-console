@@ -381,7 +381,7 @@ export function compareIssues({
 }
 
 /** The most rows the report document lists of each table. */
-export const DOCUMENT_ROW_LIMIT = 300;
+const DOCUMENT_ROW_LIMIT = 300;
 
 /** Every page of an audit, by URL, for the report document. */
 export function listDocumentPages(auditId: string) {

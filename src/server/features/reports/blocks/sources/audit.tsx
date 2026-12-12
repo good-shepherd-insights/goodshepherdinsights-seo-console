@@ -31,6 +31,7 @@ import {
   ISSUE_SEVERITY_ORDER,
   type IssueSeverity,
 } from "@/shared/audit-issues";
+import { AuditStatus } from "@/shared/audit-status";
 import type { ReportBlock } from "@/shared/report-blocks";
 
 /*
@@ -50,7 +51,7 @@ async function readAudit(ctx: ReportContext) {
   return ctx.once("audit", async () => {
     const own = ctx.project.domain ? hostOf(ctx.project.domain) : null;
     const audits = (await AuditRepository.getAuditsByProject(ctx.project.id)).filter(
-      (audit) => audit.status === "completed",
+      (audit) => audit.status === AuditStatus.Completed,
     );
     const audit =
       audits.find((candidate) => own && hostOf(candidate.startUrl) === own) ?? audits[0];
@@ -260,18 +261,19 @@ export function auditSpeed(block: ReportBlock, ctx: ReportContext) {
   });
 }
 
+const vitalCell = (text: string, color: string) => (
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+    <i className="dot" style={{ background: color }} />
+    {text}
+  </span>
+);
+
 export function auditVitals(block: ReportBlock, ctx: ReportContext) {
   return withAudit(ctx, (data, resolved) => {
     const rows = scores(data).filter((row) => row.lcp !== null || row.cls !== null || row.inp !== null).slice(0, block.options?.limit ?? 10);
     if (rows.length === 0) return empty("The audit has no mobile speed tests.");
     const tone = (value: number | null, good: number, poor: number) =>
       value === null ? "#9a9a9a" : value <= good ? STATUS_COLORS.good : value <= poor ? STATUS_COLORS.room : STATUS_COLORS.fix;
-    const cell = (text: string, color: string) => (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-        <i className="dot" style={{ background: color }} />
-        {text}
-      </span>
-    );
     return {
       ...resolved,
       title: "Page experience on mobile",
@@ -281,8 +283,8 @@ export function auditVitals(block: ReportBlock, ctx: ReportContext) {
           rows={rows}
           columns={[
             { header: "Page", cell: (row) => pathOf(row.url) },
-            { header: "Main content shows", right: true, cell: (row) => cell(row.lcp === null ? "–" : `${num(row.lcp / 1000, 1)}s`, tone(row.lcp, 2500, 4000)) },
-            { header: "Layout shift", right: true, cell: (row) => cell(row.cls === null ? "–" : num(row.cls, 2), tone(row.cls, 0.1, 0.25)) },
+            { header: "Main content shows", right: true, cell: (row) => vitalCell(row.lcp === null ? "–" : `${num(row.lcp / 1000, 1)}s`, tone(row.lcp, 2500, 4000)) },
+            { header: "Layout shift", right: true, cell: (row) => vitalCell(row.cls === null ? "–" : num(row.cls, 2), tone(row.cls, 0.1, 0.25)) },
           ]}
         />
       ),
@@ -290,15 +292,16 @@ export function auditVitals(block: ReportBlock, ctx: ReportContext) {
   });
 }
 
+const pagesTotal = (rows: { pages: number }[]) => rows.reduce((total, row) => total + row.pages, 0);
+
 export function auditChanges(_block: ReportBlock, ctx: ReportContext) {
   return withAudit(ctx, (data, resolved) => {
     const changes = data.overview.changes;
     if (!changes) return empty("Changes need two audits of the site.");
-    const sum = (rows: { pages: number }[]) => rows.reduce((total, row) => total + row.pages, 0);
     const title = (type: string) => getIssueDescriptor(type)?.title ?? type;
-    const fixed = sum(changes.fixed);
-    const added = sum(changes.added);
-    const still = sum(changes.still);
+    const fixed = pagesTotal(changes.fixed);
+    const added = pagesTotal(changes.added);
+    const still = pagesTotal(changes.still);
     return {
       ...resolved,
       title: "Since the last audit",

@@ -1,3 +1,4 @@
+import { sortBy } from "remeda";
 import { fullDay } from "@/server/features/reports/blocks/format";
 import { Legend, STATUS_LEGEND } from "@/server/features/reports/blocks/kit";
 import {
@@ -215,7 +216,7 @@ export async function glossary(block: ReportBlock): Promise<Resolved> {
 }
 
 export const coverRange = (dates: string[]) => {
-  const sorted = [...dates].sort();
+  const sorted = sortBy(dates, (date) => date);
   const first = sorted[0];
   const last = sorted.at(-1);
   if (!first || !last) return null;

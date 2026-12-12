@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { sort, sortBy } from "remeda";
 import { getAgents, type Agent } from "@/client/design/agents/agentLinks";
 import { usesBetterAuthClient } from "@/lib/auth-mode";
 import { listAgentConnections } from "@/serverFunctions/mcp-connections";
@@ -26,7 +27,7 @@ export type AgentStatus = {
   recordIds: string[];
 };
 
-export const RECENT_USE_MS = 7 * 24 * 60 * 60 * 1000;
+const RECENT_USE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A call in the last week: the only proof an agent still uses its sign-in. */
 export function usedRecently(lastUsedAt: string | null) {
@@ -89,11 +90,12 @@ function agentStatuses(agents: Agent[], data: AgentConnections) {
     const ended = data.ended.filter(agent.matches);
     const recordIds = ended.map((record) => record.id);
     if (live.length > 0) {
-      const lastUsed = live
-        .map((connection) => connection.lastUsedAt)
-        .filter((value) => value !== null)
-        .sort()
-        .at(-1);
+      const lastUsed = sortBy(
+        live
+          .map((connection) => connection.lastUsedAt)
+          .filter((value) => value !== null),
+        (value) => value,
+      ).at(-1);
       return {
         ...noStatus(agent),
         status: usedRecently(lastUsed ?? null) ? "connected" : "idle",
@@ -114,11 +116,9 @@ function agentStatuses(agents: Agent[], data: AgentConnections) {
     };
   });
   // Connected first, then the ones that need attention, each in list order.
-  return statuses
-    .map((status, index) => ({ status, index }))
-    .sort(
-      (a, b) =>
-        RANK[a.status.status] - RANK[b.status.status] || a.index - b.index,
-    )
-    .map(({ status }) => status);
+  return sort(
+    statuses.map((status, index) => ({ status, index })),
+    (a, b) =>
+      RANK[a.status.status] - RANK[b.status.status] || a.index - b.index,
+  ).map(({ status }) => status);
 }

@@ -40,7 +40,7 @@ const prose = (
 });
 
 /** In the order they are asked. The country always has a value, so is never asked. */
-export const TEXT_QUESTIONS: TextQuestion[] = [
+const TEXT_QUESTIONS: TextQuestion[] = [
   {
     id: "website",
     kind: "line",

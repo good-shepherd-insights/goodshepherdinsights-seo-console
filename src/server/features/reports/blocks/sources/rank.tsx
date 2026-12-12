@@ -1,4 +1,5 @@
-import { sortBy } from "remeda";
+/* eslint-disable max-lines -- the rank source keeps its reader and block bodies together */
+import { reverse, sortBy } from "remeda";
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
 import { getLatestResults } from "@/server/features/rank-tracking/services/rankTrackingResults";
 import type { ChartResult } from "@/server/features/reports/blocks/chartData";
@@ -15,7 +16,6 @@ import {
   BAND_COLORS,
   Bars,
   LineChart,
-  Movement,
   PositionChange,
   SERIES_COLORS,
   STATUS_COLORS,
@@ -50,7 +50,7 @@ type Keyword = {
   url: string | null;
 };
 
-export type RankData = {
+type RankData = {
   domain: string;
   device: Device;
   depth: number;
@@ -94,7 +94,7 @@ function pickCompare(
   return older[0] ?? null;
 }
 
-export async function readRank(
+async function readRank(
   ctx: ReportContext,
   block: ReportBlock,
   deviceOverride?: Device,
@@ -376,7 +376,7 @@ function bandParts(values: number[]) {
   }));
 }
 
-export function rankBandsBody(data: RankData) {
+function rankBandsBody(data: RankData) {
   const rows = [
     ...(data.previous
       ? [{ label: day(data.previous.at), parts: bandParts(stats(data, data.previous).bands) }]
@@ -399,8 +399,8 @@ export function rankBands(block: ReportBlock, ctx: ReportContext) {
  * Average position per check, oldest first. With `months`, only the last
  * check of each month in that many months is drawn, labelled by month.
  */
-export function rankTrendBody(data: RankData, months?: number) {
-  const runs = [...data.runs].reverse();
+function rankTrendBody(data: RankData, months?: number) {
+  const runs = reverse(data.runs);
   let picked: { label: string; run: Run }[];
   if (months) {
     const from = new Date(data.current.at);
@@ -532,25 +532,6 @@ export function rankTable(block: ReportBlock, ctx: ReportContext) {
   });
 }
 
-export function rankMovementBody(data: RankData, limit?: number) {
-  const moved = moves(data).filter((m) => m.gain !== 0);
-  const ups = sortBy(moved.filter((m) => m.gain > 0), [(m) => m.gain, "desc"]);
-  const downs = sortBy(moved.filter((m) => m.gain < 0), [(m) => m.gain, "asc"]);
-  const take = limit ?? 5;
-  const rows = [...ups.slice(0, Math.ceil(take * 0.6)), ...downs.slice(0, Math.floor(take * 0.4))];
-  if (!data.previous || rows.length === 0) return null;
-  const page1 = rows.some((r) => r.from > 10 || r.to > 10) && rows.some((r) => r.from <= 10 || r.to <= 10);
-  return (
-    <Movement
-      label="Ranking movement"
-      thenLabel={day(data.previous.at)}
-      nowLabel={day(data.current.at)}
-      rows={rows.map((row) => ({ label: row.keyword, from: row.from, to: row.to }))}
-      line={page1 ? { value: 10.5, label: "page 1 ends" } : undefined}
-    />
-  );
-}
-
 export function rankMovers(block: ReportBlock, ctx: ReportContext) {
   return withRank(block, ctx, (data, resolved) => {
     const moved = moves(data).filter((m) => m.gain !== 0);
@@ -622,8 +603,7 @@ export async function rankChart(
       },
     };
   }
-  const points = [...data.runs]
-    .reverse()
+  const points = reverse(data.runs)
     .slice(-12)
     .map((run) => ({ label: day(run.at), value: stats(data, run).average }));
   if (points.filter((p) => p.value !== null).length < 2)
