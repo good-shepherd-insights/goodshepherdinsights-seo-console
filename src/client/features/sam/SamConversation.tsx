@@ -1,9 +1,12 @@
+import { useQueryErrorResetBoundary } from "@tanstack/react-query";
+import { CatchBoundary } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { findLast } from "remeda";
 import { ChatComposer } from "@/client/features/sam/ChatComposer";
 import { useSamChat } from "@/client/features/sam/useSamChat";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { ErrorState } from "@/client/components/ErrorState";
+import { StatusScreen } from "@/client/components/StatusScreen";
 import { Button } from "@/client/components/ui/button";
 import {
   ChatMessage,
@@ -18,13 +21,34 @@ const SUGGESTIONS = [
   "Find quick-win keywords I already rank for",
 ];
 
-export function SamConversation({
-  projectId,
-  sessionId,
-}: {
-  projectId: string;
-  sessionId: string;
-}) {
+type ConversationProps = { projectId: string; sessionId: string };
+
+/** The chat; a failed history load stays inside it instead of breaking the page. */
+export function SamConversation(props: ConversationProps) {
+  const queryError = useQueryErrorResetBoundary();
+  return (
+    <CatchBoundary
+      getResetKey={() => props.sessionId}
+      errorComponent={({ reset }) => (
+        <StatusScreen>
+          <ErrorState
+            variant="inline"
+            message="Couldn’t load this chat."
+            onRetry={() => {
+              // Lets the failed history query fetch again on remount.
+              queryError.reset();
+              reset();
+            }}
+          />
+        </StatusScreen>
+      )}
+    >
+      <Conversation {...props} />
+    </CatchBoundary>
+  );
+}
+
+function Conversation({ projectId, sessionId }: ConversationProps) {
   const {
     messages,
     sendMessage,
