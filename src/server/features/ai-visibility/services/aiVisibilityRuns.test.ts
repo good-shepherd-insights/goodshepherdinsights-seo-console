@@ -53,14 +53,14 @@ beforeEach(async () => {
 
 describe("AI visibility checks", () => {
   it("runs one check at a time and points a second start at the running one", async () => {
-    const run = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const run = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
     expect(run).toMatchObject({ status: "queued", expected: 2, pending: 2 });
     expect(workflow.create).toHaveBeenCalledWith({
       id: run.id,
       params: { runId: run.id, customer: { ...customer, projectId } },
     });
     await expect(
-      runCheck({ projectId, maxCostUsd: 1 }, customer),
+      runCheck({ projectId, maxCostCredits: 1000 }, customer),
     ).rejects.toMatchObject({ reason: "RUN_IN_PROGRESS", runId: run.id });
     expect(workflow.create).toHaveBeenCalledOnce();
   });
@@ -68,7 +68,7 @@ describe("AI visibility checks", () => {
   it("collects Google AI Mode once a saved tracker turns it on", async () => {
     await saveTracker({ projectId, engines: ["chatgpt", "google_ai_mode"] });
 
-    const run = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const run = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
 
     const answers = await repo.getObservations([run.id]);
     expect(new Set(answers.map((answer) => answer.engine))).toEqual(
@@ -77,13 +77,13 @@ describe("AI visibility checks", () => {
   });
 
   it("fails a check whose workflow stopped, so it never blocks the next one", async () => {
-    const stuck = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const stuck = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
     await testDb.db
       .update(aiRuns)
       .set({ status: "running", createdAt: "2026-01-01T00:00:00.000Z" });
     workflowStatus("errored");
 
-    const next = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const next = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
 
     expect(next.id).not.toBe(stuck.id);
     expect(await repo.getRunInternal(stuck.id)).toMatchObject({
@@ -98,7 +98,7 @@ describe("AI visibility checks", () => {
   });
 
   it("keeps a running check when its workflow lookup fails", async () => {
-    const run = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const run = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
     await testDb.db.update(aiRuns).set({
       status: "running",
       createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
@@ -106,7 +106,7 @@ describe("AI visibility checks", () => {
     workflow.get.mockRejectedValue(new Error("internal error"));
 
     await expect(
-      runCheck({ projectId, maxCostUsd: 1 }, customer),
+      runCheck({ projectId, maxCostCredits: 1000 }, customer),
     ).rejects.toMatchObject({ reason: "RUN_IN_PROGRESS", runId: run.id });
     expect(await repo.getRunInternal(run.id)).toMatchObject({
       status: "running",
@@ -114,7 +114,7 @@ describe("AI visibility checks", () => {
   });
 
   it("terminates a check whose workflow is still running after 12 hours, so it stops blocking", async () => {
-    const stuck = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const stuck = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
     await testDb.db
       .update(aiRuns)
       .set({ status: "running", createdAt: "2026-01-01T00:00:00.000Z" });
@@ -124,7 +124,7 @@ describe("AI visibility checks", () => {
       terminate,
     });
 
-    const next = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const next = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
 
     expect(next.id).not.toBe(stuck.id);
     expect(terminate).toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe("AI visibility checks", () => {
   });
 
   it("marks only prompts with collected answer text as having results", async () => {
-    const run = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const run = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
     const answers = await repo.getObservations([run.id]);
     for (const answer of answers)
       await testDb.db
@@ -158,7 +158,7 @@ describe("AI visibility checks", () => {
 
   it("refuses a check that now costs more than the approved maximum", async () => {
     await expect(
-      runCheck({ projectId, maxCostUsd: 0.001 }, customer),
+      runCheck({ projectId, maxCostCredits: 1 }, customer),
     ).rejects.toMatchObject({ reason: "COST_LIMIT_EXCEEDED" });
     expect(await repo.listRuns(projectId)).toEqual([]);
   });
@@ -167,7 +167,7 @@ describe("AI visibility checks", () => {
     hosted.mockResolvedValue(true);
 
     await expect(
-      runCheck({ projectId, maxCostUsd: 1 }, customer),
+      runCheck({ projectId, maxCostCredits: 1000 }, customer),
     ).rejects.toMatchObject({ code: "INSUFFICIENT_CREDITS" });
 
     expect(await repo.listRuns(projectId)).toEqual([]);
@@ -181,11 +181,11 @@ describe("AI visibility checks", () => {
   it("drops the credits notice once a later check starts", async () => {
     hosted.mockResolvedValue(true);
     await expect(
-      runCheck({ projectId, maxCostUsd: 1 }, customer),
+      runCheck({ projectId, maxCostCredits: 1000 }, customer),
     ).rejects.toMatchObject({ code: "INSUFFICIENT_CREDITS" });
     credits.mockResolvedValue({ monthlyRemaining: 1000, topupRemaining: 0 });
 
-    await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    await runCheck({ projectId, maxCostCredits: 1000 }, customer);
 
     expect((await repo.getTracker(projectId))?.lastSkipReason).toBeNull();
   });
@@ -197,7 +197,7 @@ describe("AI visibility checks", () => {
       topupRemaining: 1000,
     });
 
-    const run = await runCheck({ projectId, maxCostUsd: 1 }, customer);
+    const run = await runCheck({ projectId, maxCostCredits: 1000 }, customer);
 
     expect(run.status).toBe("queued");
   });

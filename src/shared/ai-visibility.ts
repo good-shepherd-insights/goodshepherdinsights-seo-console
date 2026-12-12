@@ -156,15 +156,15 @@ export interface AiCostEstimate {
   promptCount: number;
   engineCount: number;
   observations: number;
-  costUsd: number;
   costCredits: number;
   /** A one-off Run now check collects live answers; self-hosted, at the live price. */
-  runNowCostUsd: number;
   runNowCostCredits: number;
   scheduleInterval: AiScheduleInterval;
   checksPerMonth: number;
-  monthlyCostUsd: number;
-  currency: "USD";
+  /** Self-hosted only: the operator's own provider USD. */
+  costUsd?: number;
+  runNowCostUsd?: number;
+  monthlyCostUsd?: number;
   warnings: string[];
 }
 export interface AiBrandResult {

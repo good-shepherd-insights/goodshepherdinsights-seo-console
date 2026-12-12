@@ -15,7 +15,6 @@ import {
   llmResponseUsd,
   prices,
 } from "@/shared/prices";
-import { AUTUMN_SEO_DATA_CREDITS_PER_USD } from "@/shared/billing";
 import { scheduledChecksPerMonth } from "@/shared/rank-tracking";
 import type { EstimateAiCostInput } from "@/types/schemas/ai-visibility";
 import { projectPatch } from "./aiVisibilityMutation";
@@ -32,19 +31,16 @@ function aiAnswerUsd(engine: AiEngine, mode: "live" | "queued") {
 }
 
 /**
- * The customer's cost for a check, given one engine per answer: credits when
- * hosted, else the operator's own provider USD. Hosted prices each answer
- * alone, the most any batching of them is charged.
+ * A check's cost, given one engine per answer: credits from the price table
+ * (each answer alone, the most any batching is charged), the unit spending
+ * caps use. Self-hosted adds the operator's own provider USD; hosted users
+ * never see dollars.
  */
 export function aiCostForAnswers(
   engines: AiEngine[],
   hosted: boolean,
   mode: "live" | "queued",
 ) {
-  if (!hosted) {
-    const usd = engines.reduce((sum, e) => sum + aiAnswerUsd(e, mode), 0);
-    return { costCredits: 0, costUsd: Math.round(usd * 1e6) / 1e6 };
-  }
   const costCredits = engines.reduce(
     (sum, engine) =>
       sum +
@@ -53,10 +49,9 @@ export function aiCostForAnswers(
         : prices.aiAnswers.credits([engine])),
     0,
   );
-  return {
-    costCredits,
-    costUsd: costCredits / AUTUMN_SEO_DATA_CREDITS_PER_USD,
-  };
+  if (hosted) return { costCredits };
+  const usd = engines.reduce((sum, e) => sum + aiAnswerUsd(e, mode), 0);
+  return { costCredits, costUsd: Math.round(usd * 1e6) / 1e6 };
 }
 
 export async function estimateCost(
@@ -85,12 +80,13 @@ export async function estimateCost(
     engineCount: scope.engines.length,
     observations: answers.length,
     ...cost,
-    runNowCostUsd: runNow.costUsd,
     runNowCostCredits: runNow.costCredits,
     scheduleInterval,
     checksPerMonth,
-    monthlyCostUsd: Math.round(cost.costUsd * checksPerMonth * 1e6) / 1e6,
-    currency: "USD",
+    ...(cost.costUsd !== undefined && {
+      runNowCostUsd: runNow.costUsd,
+      monthlyCostUsd: Math.round(cost.costUsd * checksPerMonth * 1e6) / 1e6,
+    }),
     warnings: [
       hosted
         ? `Customer cost uses ${PRODUCT_NAME} data credits.`

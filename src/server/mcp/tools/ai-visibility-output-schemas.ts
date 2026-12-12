@@ -68,14 +68,14 @@ export const aiCostOutput = z.looseObject({
   promptCount: count,
   engineCount: count,
   observations: count,
-  costUsd: money,
   costCredits: money,
-  runNowCostUsd: money,
   runNowCostCredits: money,
   scheduleInterval: text,
   checksPerMonth: count,
-  monthlyCostUsd: money,
-  currency: z.literal("USD"),
+  // Self-hosted only: hosted users see credits, never dollars.
+  costUsd: money.optional(),
+  runNowCostUsd: money.optional(),
+  monthlyCostUsd: money.optional(),
   warnings: z.array(text),
 });
 const observation = z.looseObject({

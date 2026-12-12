@@ -203,12 +203,12 @@ export async function runCheck(
   const config = await requireConfiguration(input.projectId);
   const scope = aiScope(config, input.promptIds);
   // Price the check now and refuse it above what the user approved.
-  const { costUsd } = aiCostForAnswers(
+  const { costCredits } = aiCostForAnswers(
     scope.prompts.flatMap(() => scope.engines),
     await isHostedServerAuthMode(),
     "live",
   );
-  if (Math.round(costUsd * 1e6) > Math.round(input.maxCostUsd * 1e6))
+  if (costCredits > input.maxCostCredits)
     throw new AiVisibilityError(
       "COST_LIMIT_EXCEEDED",
       "This check now costs more than you approved. Review the new estimate before running it.",

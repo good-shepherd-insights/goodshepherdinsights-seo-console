@@ -150,7 +150,7 @@ export function TrackingCostReview({
       return runAiVisibilityCheck({
         data: {
           projectId,
-          maxCostUsd: cost.runNowCostUsd,
+          maxCostCredits: cost.runNowCostCredits,
           promptIds,
         },
       });

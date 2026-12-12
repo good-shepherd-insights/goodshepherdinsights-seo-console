@@ -149,7 +149,7 @@ describe("AI visibility assistant tools", () => {
     ).toBe(true);
   });
   it("forwards the paid check's scope, approved cost and authorized billing", async () => {
-    const args = { projectId, maxCostUsd: 0.01, promptIds: [runId] };
+    const args = { projectId, maxCostCredits: 10, promptIds: [runId] };
     await definitions.runAiVisibilityCheckTool.handler(args, context);
     expect(mocks.service.runCheck).toHaveBeenCalledWith(
       args,
@@ -165,7 +165,7 @@ describe("AI visibility assistant tools", () => {
       ),
     );
     const result = await definitions.runAiVisibilityCheckTool.handler(
-      { projectId, maxCostUsd: 0.01 },
+      { projectId, maxCostCredits: 10 },
       context,
     );
     expect(result.isError).toBe(true);
