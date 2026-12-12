@@ -1,5 +1,7 @@
+/* eslint-disable max-lines -- Analyze with SAM: its button, menu and in-card analysis stay together */
 import { useMutation } from "@tanstack/react-query";
 import {
+  CatchBoundary,
   Link,
   useLocation,
   useParams,
@@ -233,6 +235,14 @@ function SamInsight({
     },
     onSuccess: () => invalidateSamSessions(projectId),
   });
+  // Retrying starts a new chat: a fresh query, and the boundary's reset key.
+  const failed = (
+    <ErrorState
+      variant="inline"
+      message="SAM couldn’t start."
+      onRetry={() => create.mutate()}
+    />
+  );
   // Set by the running analysis: hands its messages to the side chat.
   const shareHistory = useRef<(() => void) | null>(null);
   // A ref: dev mode runs effects twice.
@@ -287,21 +297,23 @@ function SamInsight({
         </p>
       ) : null}
       {create.isError ? (
-        <ErrorState
-          variant="inline"
-          message="SAM couldn’t start."
-          onRetry={() => create.mutate()}
-        />
+        failed
       ) : create.data ? (
-        <Suspense fallback={<Reading card={card} />}>
-          <InsightRun
-            projectId={projectId}
-            sessionId={create.data.id}
-            ask={`Analyze the "${card}" section on the ${page} page.${question ? ` The user asks: ${question}` : ""}${settings}`}
-            card={card}
-            shareHistory={shareHistory}
-          />
-        </Suspense>
+        // A failed chat load stays in this card instead of breaking the page.
+        <CatchBoundary
+          getResetKey={() => create.data?.id}
+          errorComponent={() => failed}
+        >
+          <Suspense fallback={<Reading card={card} />}>
+            <InsightRun
+              projectId={projectId}
+              sessionId={create.data.id}
+              ask={`Analyze the "${card}" section on the ${page} page.${question ? ` The user asks: ${question}` : ""}${settings}`}
+              card={card}
+              shareHistory={shareHistory}
+            />
+          </Suspense>
+        </CatchBoundary>
       ) : (
         <Reading card={card} />
       )}
