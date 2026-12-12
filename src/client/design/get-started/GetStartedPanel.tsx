@@ -21,7 +21,7 @@ export function GetStartedPanel({ projectId }: { projectId: string }) {
           {cardsReady} of {SETUP_STEPS.length} cards are ready. Next,{" "}
           {nextOpen.nudge}
         </p>
-        <SetupBar ready={setup.ready} />
+        <SetupBar ready={setup.ready} skipped={setup.skipped} />
       </div>
       <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2">
         <Button

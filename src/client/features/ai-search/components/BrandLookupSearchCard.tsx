@@ -1,14 +1,19 @@
 import type { FormEvent } from "react";
 import { isHostedClientAuthMode } from "@/lib/auth-mode";
-import { applyBillingMarkupUsd } from "@/shared/billing";
 import { ResearchScopeSelect } from "@/client/components/ResearchScopeSelect";
 import { SearchCard, SearchInput } from "@/client/components/SearchCard";
 import { Field, FieldDescription } from "@/client/components/ui/field";
 import { Input } from "@/client/components/ui/input";
+import {
+  SuggestionChips,
+  useSiteSuggestions,
+} from "@/client/features/projects/contextSuggestions";
+import { brandLookupCredits } from "@/shared/prices";
 import type { ResearchScope } from "@/shared/researchScope";
 import { BRAND_LOOKUP_MAX_INPUT_LENGTH } from "@/types/schemas/ai-search";
 
 type Props = {
+  projectId: string;
   query: string;
   onQueryChange: (next: string) => void;
   scope: ResearchScope;
@@ -21,32 +26,8 @@ type Props = {
   validationError: { field: "query" | "competitors"; message: string } | null;
 };
 
-/**
- * One brand lookup = 6 DataForSEO calls (aggregated_metrics + top_pages +
- * mentions_search × 2 platforms). Rounded up with headroom because
- * mentions_search is row-priced at the full 100-row sample per platform.
- */
-const BRAND_LOOKUP_RAW_COST_USD = 0.85;
-
-/**
- * Adding competitors triggers 2 extra cross_aggregated_metrics calls (one per
- * platform). Measured live (Jun 2026) at $0.101 each — $0.202 total for a
- * 4-group comparison — via `pnpm billing:brand-lookup --competitors=...`. A
- * fixed estimate, marked up once at module load exactly like the base.
- */
-const BRAND_LOOKUP_COMPETITOR_RAW_COST_USD = 0.2;
-
-// Hosted customers are billed the marked-up USD; self-hosted users pay
-// DataForSEO directly at the raw rate.
-const markup = (rawUsd: number) =>
-  isHostedClientAuthMode() ? applyBillingMarkupUsd(rawUsd) : rawUsd;
-
-const BRAND_LOOKUP_DISPLAYED_COST_USD = markup(BRAND_LOOKUP_RAW_COST_USD);
-const BRAND_LOOKUP_COMPETITOR_DISPLAYED_COST_USD = markup(
-  BRAND_LOOKUP_COMPETITOR_RAW_COST_USD,
-);
-
 export function BrandLookupSearchCard({
+  projectId,
   query,
   onQueryChange,
   scope,
@@ -58,6 +39,10 @@ export function BrandLookupSearchCard({
   isLoading,
   validationError,
 }: Props) {
+  const suggested = useSiteSuggestions(projectId);
+  const entered = new Set(
+    competitors.split(",").map((name) => name.trim().toLowerCase()),
+  );
   const hasCompetitors = competitors.trim().length > 0;
   const queryError = validationError?.field === "query";
   const competitorsError = validationError?.field === "competitors";
@@ -70,6 +55,13 @@ export function BrandLookupSearchCard({
       errorId="brand-lookup-input-error"
       secondRow={
         <>
+          <SuggestionChips
+            items={[suggested.brand, suggested.domain].filter(
+              (name): name is string => Boolean(name) && name !== query.trim(),
+            )}
+            disabled={isLoading}
+            onPick={onQueryChange}
+          />
           <Field>
             <Input
               placeholder="Add competitors (comma-separated)"
@@ -87,21 +79,26 @@ export function BrandLookupSearchCard({
               Add up to 5 competitor brands or domains to see your Share of
               Voice.
             </FieldDescription>
+            <SuggestionChips
+              items={suggested.competitors.filter(
+                (domain) => !entered.has(domain.toLowerCase()),
+              )}
+              onPick={(domain) =>
+                onCompetitorsChange(
+                  competitors.trim() ? `${competitors}, ${domain}` : domain,
+                )
+              }
+            />
           </Field>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            Est.{" "}
-            <span className="font-medium text-foreground">
-              ${BRAND_LOOKUP_DISPLAYED_COST_USD.toFixed(2)}
-            </span>
-            {hasCompetitors ? (
-              <span>
-                {" "}
-                plus ~$
-                {BRAND_LOOKUP_COMPETITOR_DISPLAYED_COST_USD.toFixed(2)} to
-                compare competitors
+          {isHostedClientAuthMode() ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Up to{" "}
+              <span className="font-medium text-foreground">
+                {brandLookupCredits(hasCompetitors)} credits
               </span>
-            ) : null}
-          </p>
+              {hasCompetitors ? " with competitors" : null}
+            </p>
+          ) : null}
         </>
       }
     >

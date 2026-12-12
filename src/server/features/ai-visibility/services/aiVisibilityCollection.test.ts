@@ -19,7 +19,7 @@ const { testDb, dataforseo } = await vi.hoisted(async () => {
   return {
     testDb: await createAiVisibilityTestDb(),
     dataforseo: {
-      trackingTaskPost: vi.fn(),
+      postTasks: vi.fn(),
       trackingLiveBatch: vi.fn(),
       fetchTaskResult: vi.fn(),
       llmResponse: vi.fn(),
@@ -39,12 +39,12 @@ vi.mock("@/server/lib/dataforseo", () => ({
   MAX_TASKS_PER_POST: 100,
   createDataforseoClient: () => ({
     aiSearch: {
-      trackingTaskPost: dataforseo.trackingTaskPost,
       trackingLiveBatch: dataforseo.trackingLiveBatch,
       llmResponse: dataforseo.llmResponse,
     },
   }),
   fetchAiTrackingTaskResult: dataforseo.fetchTaskResult,
+  postAiTrackingTasks: dataforseo.postTasks,
 }));
 vi.mock("@/server/lib/dataforseo/llm-models", () => ({
   resolveLatestLlmModelName: async () => "claude-sonnet-5",
@@ -159,9 +159,8 @@ describe("AI answer collection", () => {
   });
 
   it("fails the answers DataForSEO did not accept and collects the rest", async () => {
-    dataforseo.trackingTaskPost.mockResolvedValue({
-      tasks: [{ tag: "answer-0", taskId: "task", costUsd: 0.002 }],
-      hold: null,
+    dataforseo.postTasks.mockResolvedValue({
+      data: [{ tag: "answer-0", taskId: "task", costUsd: 0.002 }],
     });
 
     const { pending } = await postAiBatch(runId, customer, market, {
@@ -179,9 +178,8 @@ describe("AI answer collection", () => {
   });
 
   it("counts the attempt of an answer posted again, so its retries stop at 3", async () => {
-    dataforseo.trackingTaskPost.mockResolvedValue({
-      tasks: [{ tag: "answer-0", taskId: "task", costUsd: 0.002 }],
-      hold: null,
+    dataforseo.postTasks.mockResolvedValue({
+      data: [{ tag: "answer-0", taskId: "task", costUsd: 0.002 }],
     });
 
     const { pending } = await postAiBatch(runId, customer, market, {

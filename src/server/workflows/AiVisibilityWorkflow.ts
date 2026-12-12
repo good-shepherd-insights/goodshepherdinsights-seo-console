@@ -19,12 +19,12 @@ import {
   markAiRunFailed,
 } from "@/server/features/ai-visibility/services/aiVisibilityRunOutcome";
 import {
+  AI_TRACKING_HOLD_TTL_MS,
   settleAiRun,
   type AiPostedHold,
 } from "@/server/features/ai-visibility/services/aiVisibilityBilling";
 import { runAiResearchSetup } from "@/server/features/ai-visibility/services/aiResearchKeywords";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
-import { AI_TRACKING_HOLD_TTL_MS } from "@/server/lib/dataforseo";
 import { describeError } from "@/server/lib/errors";
 
 // One binding serves answer collection runs and the one-time research setup,

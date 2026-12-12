@@ -4,11 +4,8 @@ import {
   auditRenderingUnavailableMessage,
   isAuditRenderingAllowed,
 } from "@/server/lib/audit/rendering-policy";
-import {
-  lockRenderingCredits,
-  releaseRenderingLocks,
-  type RenderingLock,
-} from "@/server/lib/audit/rendering-billing";
+import { release, reserve, type Reservation } from "@/server/billing/charge";
+import { prices } from "@/shared/prices";
 import { env } from "cloudflare:workers";
 import {
   customerHasFeatureAccess,
@@ -144,7 +141,16 @@ async function startAudit(input: {
     lighthouseTotal: reservation.lighthouseTotal,
   });
 
-  let renderLocks: RenderingLock[] = [];
+  // What the workflow bills as: the agent's cap goes with the audit
+  // (agentWalletCap.ts), and an x402 payer does not, so the org's credits pay.
+  const billingCustomer: BillingCustomerContext = {
+    userId: input.billingCustomer.userId,
+    userEmail: input.billingCustomer.userEmail,
+    organizationId: input.billingCustomer.organizationId,
+    projectId: input.billingCustomer.projectId,
+    agentWalletId: input.billingCustomer.agentWalletId,
+  };
+  let renderReservation: Reservation | undefined;
   try {
     // Concurrency and capacity are enforced after the insert, not before: a
     // pre-insert read is a check-then-act race, so parallel requests would all
@@ -168,11 +174,14 @@ async function startAudit(input: {
     // Holds the worst-case rendering cost for the whole audit. Refused here,
     // the audit never runs; the workflow settles the hold when it ends.
     if (renderJavaScript) {
-      renderLocks = await lockRenderingCredits({
-        customer: input.billingCustomer,
-        auditId,
-        maxPages,
-      });
+      renderReservation = await reserve(
+        billingCustomer,
+        prices.auditRendering,
+        { maxPages },
+        // Autumn allows 24 hours at most; a minute of margin for clock skew.
+        // An audit that dies without settling gets it all back at expiry.
+        { detail: startUrl, ttlMs: 24 * 60 * 60_000 - 60_000 },
+      );
     }
 
     await startWorkflow(
@@ -181,19 +190,12 @@ async function startAudit(input: {
         id: auditId,
         params: {
           auditId,
-          billingCustomer: {
-            userId: input.billingCustomer.userId,
-            userEmail: input.billingCustomer.userEmail,
-            organizationId: input.billingCustomer.organizationId,
-            projectId: input.billingCustomer.projectId,
-            // The agent's cap goes with the audit (agentWalletCap.ts).
-            agentWalletId: input.billingCustomer.agentWalletId,
-          },
+          billingCustomer,
           projectId: input.projectId,
           startUrl,
           config,
           access: credential?.sealed,
-          renderLocks,
+          renderReservation,
         },
       },
       "site audit",
@@ -205,7 +207,7 @@ async function startAudit(input: {
     } catch {
       // The workflow may never have been created, or may already be gone.
     }
-    await releaseRenderingLocks(renderLocks, input.billingCustomer);
+    if (renderReservation) await release(billingCustomer, renderReservation);
 
     await AuditRepository.deleteAuditForProject(auditId, input.projectId);
     throw error;

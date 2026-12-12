@@ -68,7 +68,8 @@ function BusinessContext({
   const projectId = project.id;
   const [goal, setGoal] = useState("");
   const [described, setDescribed] = useState("");
-  // Reading starts on arrival: the website was just saved in the first step.
+  // Reading starts only on the Start research click, never on arrival.
+  const [started, setStarted] = useState(false);
   // Research is paid, so it runs once: no retries, and Back then Continue
   // shows the same draft instead of reading the site again.
   const research = useQuery({
@@ -77,7 +78,7 @@ function BusinessContext({
       researchProjectWebsite({
         data: { projectId, website: project.domain ?? "", flow: "onboarding" },
       }),
-    enabled: Boolean(project.domain),
+    enabled: Boolean(project.domain) && started,
     retry: false,
     staleTime: Infinity,
     gcTime: Infinity,
@@ -168,6 +169,7 @@ function BusinessContext({
         <SiteReadFailed
           project={project}
           error={research.error}
+          onStart={() => setStarted(true)}
           onRetry={() => void research.refetch()}
         />
       ) : (
@@ -203,6 +205,15 @@ function BusinessContext({
         onBack={onBack}
         continueAction={
           <div className="flex gap-2">
+            {project.domain && !started && !research.isError && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStarted(true)}
+              >
+                Start research
+              </Button>
+            )}
             {research.isError && project.domain && !readFailed && (
               <Button
                 type="button"
@@ -233,10 +244,13 @@ function BusinessContext({
 function SiteReadFailed({
   project,
   error,
+  onStart,
   onRetry,
 }: {
   project: ProjectSummary;
   error: unknown;
+  /** A Try again click starts the read, also for a new address. */
+  onStart: () => void;
   onRetry: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -245,6 +259,7 @@ function SiteReadFailed({
   const [said, ...next] = getStandardErrorMessage(error).split(/(?<=\.) /);
   const retry = useMutation({
     mutationFn: async () => {
+      onStart();
       const domain = address.trim();
       if (domain === project.domain) return onRetry();
       const saved = await saveOnboardingWebsite({
@@ -267,9 +282,7 @@ function SiteReadFailed({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{said}</h1>
         {next.length > 0 && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {next.join(" ")}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{next.join(" ")}</p>
         )}
       </div>
       <Field data-invalid={retry.isError || undefined}>

@@ -1,6 +1,4 @@
-import { dataforseoPricing } from "@/server/lib/dataforseo/pricing";
-import { SERP_ANALYSIS_DEPTH } from "@/server/lib/dataforseo/serp";
-import { creditsForProviderUsd } from "@/shared/billing";
+import { prices, SERP_ANALYSIS_DEPTH } from "@/shared/prices";
 import { DEFAULT_BACKLINKS_PAGE_SIZE } from "@/types/schemas/backlinks";
 
 // The "~N credits" quotes in tool descriptions, from the same estimators and
@@ -10,16 +8,12 @@ const query = { keyword: "seo", locationCode: 2840, languageCode: "en" };
 
 /** One research_keywords source call (suggestions, ideas or related). */
 function labsResearchCredits(limit: number) {
-  return creditsForProviderUsd(
-    dataforseoPricing.keywords.ideas({ ...query, limit }),
-  );
+  return prices.keywordIdeas.credits({ ...query, limit });
 }
 
 /** One get_serp_results keyword at a depth, on the high-priority queue. */
 function serpCredits(depth: number) {
-  return creditsForProviderUsd(
-    dataforseoPricing.serp.taskPost({ ...query, depth }),
-  );
+  return prices.serpSearch.credits({ ...query, depth });
 }
 
 const serpDefault = serpCredits(SERP_ANALYSIS_DEPTH);
@@ -28,21 +22,17 @@ const serpDefault = serpCredits(SERP_ANALYSIS_DEPTH);
 // year of daily history for a domain (history has no page form).
 const backlinksTarget = { target: "example.com" };
 const backlinksPageCredits =
-  creditsForProviderUsd(dataforseoPricing.backlinks.summary(backlinksTarget)) +
-  creditsForProviderUsd(
-    dataforseoPricing.backlinks.referringDomains({
-      ...backlinksTarget,
-      limit: 100,
-    }),
-  );
-// Any one-year span: buildBacklinksDateRange ends yesterday, a year back.
-const backlinksHistoryCredits = creditsForProviderUsd(
-  dataforseoPricing.backlinks.history({
+  prices.backlinksSummary.credits(backlinksTarget) +
+  prices.referringDomains.credits({
     ...backlinksTarget,
-    dateFrom: "2025-12-10",
-    dateTo: "2026-12-10",
-  }),
-);
+    limit: 100,
+  });
+// Any one-year span: buildBacklinksDateRange ends yesterday, a year back.
+const backlinksHistoryCredits = prices.backlinksHistory.credits({
+  ...backlinksTarget,
+  dateFrom: "2025-12-10",
+  dateTo: "2026-12-10",
+});
 
 // The Labs market for get_domain_overview and get_domain_keyword_suggestions.
 const domainQuery = {
@@ -58,25 +48,19 @@ export const DATAFORSEO_QUOTES = {
   // An obscure seed's fallback: one related call at the full result limit.
   researchFallbackMin: labsResearchCredits(150),
   researchFallbackMax: labsResearchCredits(500),
-  researchGoogleAds: creditsForProviderUsd(
-    dataforseoPricing.keywords.adsIdeas({ ...query, limit: 150 }),
-  ),
+  researchGoogleAds: prices.adsKeywordIdeas.credits({ ...query, limit: 150 }),
   serpDefault,
   // Averaged over depths 20-100, since each call's credits are ceiled.
   serpPer10: ((serpCredits(100) - serpDefault) / 9).toFixed(1),
   backlinksOverviewDomain: backlinksPageCredits + backlinksHistoryCredits,
   backlinksOverviewPage: backlinksPageCredits,
-  domainOverview: creditsForProviderUsd(
-    dataforseoPricing.domain.rankOverview(domainQuery),
-  ),
+  domainOverview: prices.domainOverview.credits(domainQuery),
   // DomainService.getSuggestedKeywords reads the top 100 ranked keywords.
-  domainKeywordSuggestions: creditsForProviderUsd(
-    dataforseoPricing.domain.rankedKeywords({ ...domainQuery, limit: 100 }),
-  ),
-  backlinksRowsPage: creditsForProviderUsd(
-    dataforseoPricing.backlinks.rows({
-      target: "example.com",
-      limit: DEFAULT_BACKLINKS_PAGE_SIZE,
-    }),
-  ),
+  domainKeywordSuggestions: prices.rankedKeywords.credits({
+    ...domainQuery,
+    limit: 100,
+  }),
+  backlinksRowsPage: prices.backlinks.credits({
+    limit: DEFAULT_BACKLINKS_PAGE_SIZE,
+  }),
 } as const;

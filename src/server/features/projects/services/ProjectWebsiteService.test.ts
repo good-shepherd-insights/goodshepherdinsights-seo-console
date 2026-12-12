@@ -13,14 +13,11 @@ import {
 import type { runBatch } from "@/db/runBatch";
 import type * as ContextRepositoryModule from "@/server/features/project-context/repositories/ProjectContextRepository";
 
-const { getProject, listCompetitors, isHosted, checkDepleted } = vi.hoisted(
-  () => ({
-    getProject: vi.fn(),
-    listCompetitors: vi.fn(),
-    isHosted: vi.fn(),
-    checkDepleted: vi.fn(),
-  }),
-);
+const { getProject, listCompetitors, isHosted } = vi.hoisted(() => ({
+  getProject: vi.fn(),
+  listCompetitors: vi.fn(),
+  isHosted: vi.fn(),
+}));
 vi.mock("cloudflare:workers", () => ({
   env: { DATABASE_PROVIDER: "d1" },
   waitUntil: vi.fn(),
@@ -63,10 +60,7 @@ vi.mock(
   () => ({ prepareWebsiteTracking: async () => null }),
 );
 vi.mock("@/server/features/projects/services/websiteResearch", () => ({
-  researchWebsite: vi.fn(),
-}));
-vi.mock("@/server/billing/subscription", () => ({
-  checkUsageCreditsDepleted: checkDepleted,
+  researchWebsite: vi.fn(async () => ({})),
 }));
 vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: isHosted,
@@ -156,12 +150,6 @@ async function saveContext() {
 
 describe("ProjectWebsiteService.research", () => {
   const website = "https://researched.com";
-  beforeEach(() => {
-    // Hosted with no credits left: billed research is refused at admission.
-    isHosted.mockResolvedValue(true);
-    checkDepleted.mockResolvedValue({ depleted: true });
-  });
-
   it.each(["onboarding", "get_started"] as const)(
     "researches free of charge in %s",
     async (flow) => {
@@ -195,10 +183,12 @@ describe("ProjectWebsiteService.research", () => {
   ])("bills the same research $name", async ({ flow, setup }) => {
     await setup();
 
-    await expect(
-      ProjectWebsiteService.research(projectId, website, customer, flow),
-    ).rejects.toMatchObject({ code: "INSUFFICIENT_CREDITS" });
-    expect(researchWebsite).not.toHaveBeenCalled();
+    await ProjectWebsiteService.research(projectId, website, customer, flow);
+
+    expect(researchWebsite).toHaveBeenCalledWith(website, project, {
+      ...customer,
+      projectId,
+    });
   });
 });
 

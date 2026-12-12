@@ -1,8 +1,6 @@
 import { waitUntil } from "cloudflare:workers";
-import {
-  SERP_ANALYSIS_DEPTH,
-  type SerpLiveItem,
-} from "@/server/lib/dataforseo";
+import type { SerpLiveItem } from "@/server/lib/dataforseo";
+import { SERP_ANALYSIS_DEPTH } from "@/shared/prices";
 import { AppError } from "@/server/lib/errors";
 import { buildCacheKey, getCached, setCached } from "@/server/lib/r2-cache";
 import type { SerpResultItem } from "@/types/keywords";

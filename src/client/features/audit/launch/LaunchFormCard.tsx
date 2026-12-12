@@ -17,6 +17,10 @@ import {
 import { Input } from "@/client/components/ui/input";
 import { ResearchScopeSelect } from "@/client/components/ResearchScopeSelect";
 import { InsufficientCreditsError } from "@/client/features/billing/InsufficientCreditsError";
+import {
+  SuggestionChips,
+  useSiteSuggestions,
+} from "@/client/features/projects/contextSuggestions";
 import { Switch } from "@/client/components/ui/switch";
 import {
   clampMaxPagesInput,
@@ -48,6 +52,7 @@ type Props = {
 };
 
 export function LaunchFormCard({
+  projectId,
   commitMaxPagesInput,
   launchForm,
   syncScopeForUrl,
@@ -56,9 +61,11 @@ export function LaunchFormCard({
   canRenderJavaScript,
   outOfCredits,
 }: Props & {
+  projectId: string;
   syncScopeForUrl: Controller["syncScopeForUrl"];
   setScope: Controller["setScope"];
 }) {
+  const { domain } = useSiteSuggestions(projectId);
   return (
     <Card>
       <CardHeader>
@@ -123,6 +130,22 @@ export function LaunchFormCard({
                 {isSubmitting ? "Starting..." : "Start Audit"}
               </Button>
             )}
+          </launchForm.Subscribe>
+
+          <launchForm.Subscribe selector={(state) => state.values.url}>
+            {(url) =>
+              domain && url !== `https://${domain}` ? (
+                <div className="lg:col-span-12">
+                  <SuggestionChips
+                    items={[`https://${domain}`]}
+                    onPick={(site) => {
+                      launchForm.setFieldValue("url", site);
+                      syncScopeForUrl(site);
+                    }}
+                  />
+                </div>
+              ) : null
+            }
           </launchForm.Subscribe>
 
           <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:col-span-12 lg:items-start">

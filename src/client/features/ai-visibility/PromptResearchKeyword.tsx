@@ -1,4 +1,9 @@
-import { refreshHeaders, SavedStamp } from "@/client/components/SavedResult";
+import {
+  isNotSaved,
+  paidHeaders,
+  RunButton,
+  SavedStamp,
+} from "@/client/components/SavedResult";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
@@ -19,10 +24,13 @@ export function PromptResearchKeyword({
   projectId,
   state,
   keyword,
+  runCredits,
 }: {
   projectId: string;
   state: AiTrackerState;
   keyword: string;
+  /** What Run costs, when the page can estimate it. */
+  runCredits?: number;
 }) {
   const queryClient = useQueryClient();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -42,7 +50,7 @@ export function PromptResearchKeyword({
     ],
     queryFn: (ctx) =>
       researchAiVisibilityPrompts({
-        headers: refreshHeaders(ctx),
+        headers: paidHeaders(ctx),
         data: { projectId, keyword },
       }),
     retry: false,
@@ -86,7 +94,12 @@ export function PromptResearchKeyword({
         onRowSelectionChange={setRowSelection}
         isLoading={research.isPending}
         error={
-          research.isError ? (
+          isNotSaved(research.error) ? (
+            <RunButton
+              queryKeys={[[...aiVisibilityKey(projectId), "research", keyword]]}
+              credits={runCredits}
+            />
+          ) : research.isError ? (
             <AiQueryError
               error={research.error}
               retry={() => {

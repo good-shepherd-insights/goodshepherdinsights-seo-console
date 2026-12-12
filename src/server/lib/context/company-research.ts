@@ -8,7 +8,7 @@ import {
   WEB_RESEARCH_ERROR,
   publicDomain,
 } from "@/server/lib/context/metered-call";
-import { contextPricing } from "@/server/lib/context/pricing";
+import { prices } from "@/shared/prices";
 import { AppError } from "@/server/lib/errors";
 
 // --- search_news ---
@@ -106,8 +106,12 @@ export async function searchNews(
         cursor: input.cursor,
       },
     },
-    contextPricing.news(input),
-    WEB_RESEARCH_ERROR.newsNotFound,
+    prices.newsSearch,
+    input,
+    {
+      notFound: WEB_RESEARCH_ERROR.newsNotFound,
+      detail: input.query ?? input.companyName ?? input.domain,
+    },
   );
   const data = parseContextResponse("/news/search", newsResponseSchema, json);
   return {
@@ -215,8 +219,12 @@ export async function getBrandProfile(
       timeoutMs,
       body: { ...lookup, timeoutOpts },
     },
-    contextPricing.brand(),
-    WEB_RESEARCH_ERROR.brandNotFound,
+    prices.brandProfile,
+    undefined,
+    {
+      notFound: WEB_RESEARCH_ERROR.brandNotFound,
+      detail: input.domain ?? input.name,
+    },
   );
   const { brand } = parseContextResponse(
     "/brand/retrieve",

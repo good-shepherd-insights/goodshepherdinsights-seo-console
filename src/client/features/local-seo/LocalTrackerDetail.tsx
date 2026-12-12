@@ -21,6 +21,7 @@ import { LocalKeywordsTable, latestKeywordScan } from "./LocalKeywordsTable";
 import { useDistanceUnit } from "./useDistanceUnit";
 import type { LocalSeoSearch } from "@/types/schemas/local-seo-search";
 import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
 
 type TrackerData = Awaited<ReturnType<typeof getLocalTracker>>;
 
@@ -285,17 +286,18 @@ function TrackerContent({
           {estimate.keywords} keyword{estimate.keywords === 1 ? "" : "s"}{" "}
           &times; {estimate.points} grid points = {estimate.searches} Google
           Maps searches on mobile, taking{" "}
-          {checkDurationLabel(estimate.keywords, estimate.points)}. Costs up to{" "}
-          <span className="font-mono font-semibold text-foreground">
-            {/* Credits are $0.001, so three decimals show the exact maximum. */}
-            {estimate.costUsd.toLocaleString("en-US", {
-              style: "currency",
-              currency: "USD",
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 3,
-            })}
-          </span>
-          .
+          {checkDurationLabel(estimate.keywords, estimate.points)}.
+          {/* Self-hosted has no credits, so it shows no estimate. */}
+          {isHostedClientAuthMode() && (
+            <>
+              {" "}
+              Costs up to{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {estimate.costCredits} credits
+              </span>
+              .
+            </>
+          )}
         </ConfirmDialog>
       )}
     </div>

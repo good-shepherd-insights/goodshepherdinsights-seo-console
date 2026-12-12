@@ -15,6 +15,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
 import { devicesLabel, scheduleLabel } from "@/shared/rank-tracking";
 import { formatNextCheck } from "./scheduleTime";
 import type { RankTrackingConfig } from "@/types/schemas/rank-tracking";
@@ -46,7 +47,7 @@ export function RankTrackingDetailHeader({
 }: {
   config: RankTrackingConfig;
   run: { lastCheckedAt: string | null } | null | undefined;
-  costEstimate: { keywordCount: number; costUsd: number } | undefined;
+  costEstimate: { keywordCount: number; costCredits: number } | undefined;
   hasBothDevices: boolean;
   activeDevice: "desktop" | "mobile";
   onActiveDeviceChange: (v: "desktop" | "mobile") => void;
@@ -95,9 +96,12 @@ export function RankTrackingDetailHeader({
                 {parseDbTimestamp(run.lastCheckedAt).toLocaleDateString()}
               </>
             )}
-            {costEstimate && costEstimate.keywordCount > 0 && (
-              <> &middot; up to ${costEstimate.costUsd.toFixed(2)}/check</>
-            )}
+            {/* Self-hosted has no credits, so it shows no estimate. */}
+            {isHostedClientAuthMode() &&
+              costEstimate &&
+              costEstimate.keywordCount > 0 && (
+                <> &middot; up to {costEstimate.costCredits} credits/check</>
+              )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">

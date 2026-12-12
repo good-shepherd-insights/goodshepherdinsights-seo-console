@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { refreshHeaders } from "@/client/components/SavedResult";
+import { paidHeaders, refreshHeaders } from "@/client/components/SavedResult";
 import { useQuery } from "@tanstack/react-query";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { captureClientEvent } from "@/client/lib/posthog";
@@ -108,6 +108,8 @@ export function keywordResearchQueryFn(
 export function useKeywordResearchData(
   input: KeywordResearchQueryInput,
   addSearch: AddSearchFn,
+  /** The page opens its URL's search: read the saved copy only, never buy. */
+  opensSaved = false,
 ) {
   const {
     clickstream,
@@ -156,7 +158,10 @@ export function useKeywordResearchData(
         throw new Error("Keyword research query ran without request params");
       }
 
-      return keywordResearchQueryFn(request, refreshHeaders(ctx));
+      return keywordResearchQueryFn(
+        request,
+        opensSaved ? paidHeaders(ctx) : refreshHeaders(ctx),
+      );
     },
     enabled: request !== null,
     staleTime: KEYWORD_RESEARCH_STALE_TIME_MS,

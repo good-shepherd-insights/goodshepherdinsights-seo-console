@@ -215,6 +215,9 @@ describe("RankTrackingService management invariants", () => {
     expect(error).toBeInstanceOf(Error);
     if (!(error instanceof Error) || !("code" in error)) throw error;
     expect(error.code).toBe("VALIDATION_ERROR");
+    // Hosted users see credits only, never dollars.
+    expect(error.message).toContain("52 credits");
+    expect(error.message).not.toContain("$");
     expect(mocks.removeKeywordsFromConfig).toHaveBeenCalledWith(
       expect.arrayContaining([expect.any(String), expect.any(String)]),
       "config_1",

@@ -6,7 +6,6 @@ import { AiVisibilityRepository } from "@/server/features/ai-visibility/reposito
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
 import { saveWebsiteSetup } from "@/server/features/projects/repositories/ProjectWebsiteRepository";
 import { researchWebsite } from "@/server/features/projects/services/websiteResearch";
-import { withResearchAdmission } from "@/server/billing/researchSpend";
 import { ActivationRepository } from "@/server/features/activation/repositories/ActivationRepository";
 import { normalizeBacklinksTarget } from "@/server/lib/dataforseoBacklinksTarget";
 import { AppError } from "@/server/lib/errors";
@@ -63,11 +62,7 @@ async function research(
       { ...customer, projectId },
       { billed: false },
     );
-  const work = withResearchAdmission(
-    customer,
-    "You need usage credits to research your website.",
-    () => researchWebsite(website, project, { ...customer, projectId }),
-  );
+  const work = researchWebsite(website, project, { ...customer, projectId });
   // Keep provider work and final settlement alive within the request's
   // background grace period if the client disconnects, as the shared meter does.
   waitUntil(work.catch(() => undefined));

@@ -8,7 +8,7 @@ import {
   publicDomain,
   publicUrl,
 } from "@/server/lib/context/metered-call";
-import { contextPricing } from "@/server/lib/context/pricing";
+import { prices } from "@/shared/prices";
 import { AppError } from "@/server/lib/errors";
 
 // Website styleguides and sourced web research answers via Context.
@@ -70,8 +70,12 @@ export async function getWebsiteStyleguide(
       timeoutMs,
       query,
     },
-    contextPricing.styleguide(),
-    WEB_RESEARCH_ERROR.styleguideNotFound,
+    prices.styleguide,
+    undefined,
+    {
+      notFound: WEB_RESEARCH_ERROR.styleguideNotFound,
+      detail: query.domain ?? query.directUrl,
+    },
   );
   const data = parseContextResponse(
     "/web/styleguide",
@@ -149,8 +153,9 @@ export async function researchWeb(
         timeoutOpts,
       },
     },
-    contextPricing.answers({ mode: input.mode }),
-    WEB_RESEARCH_ERROR.answerNotFound,
+    prices.webAnswers,
+    { mode: input.mode },
+    { notFound: WEB_RESEARCH_ERROR.answerNotFound },
   );
   const data = parseContextResponse(
     "/web/answers",

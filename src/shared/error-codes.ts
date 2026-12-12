@@ -10,6 +10,8 @@ const ERROR_CODES = [
   "PLAN_LIMIT_REACHED",
   "FORBIDDEN",
   "NOT_FOUND",
+  // A page opened a paid result that has no saved copy; it offers Run.
+  "NOT_SAVED",
   "AUDIT_CAPACITY_REACHED",
   "AUDIT_PAGE_LIMIT_EXCEEDED",
   "AUDIT_ALREADY_RUNNING",
@@ -38,6 +40,7 @@ const NON_REPORTABLE_ERROR_CODES = new Set<ErrorCode>([
   // and transient, and nothing in the app can act on it.
   "RATE_LIMITED",
   "NOT_FOUND",
+  "NOT_SAVED",
   "PAYMENT_REQUIRED",
   // The customer's own card declined, is missing, or needs their bank's
   // confirmation; the message tells them what to do.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { WebResearchService } from "@/server/lib/context/web-research";
-import { WEB_RESEARCH_QUOTES as quote } from "@/server/lib/context/pricing";
+import { WEB_RESEARCH_QUOTES as quote } from "@/server/mcp/tools/web-research-cost-quotes";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
 import { withMcpProjectAuth } from "@/server/mcp/project-auth";

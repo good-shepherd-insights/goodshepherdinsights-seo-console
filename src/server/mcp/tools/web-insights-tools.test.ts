@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   isHosted: vi.fn(),
   authMode: vi.fn(),
   reserve: vi.fn(),
-  settle: vi.fn(),
+  finalize: vi.fn(),
 }));
 
 vi.mock("cloudflare:workers", () => ({ env: {}, waitUntil: vi.fn() }));
@@ -32,14 +32,14 @@ vi.mock("@/server/lib/runtime-env", () => ({
   getOptionalEnvValue: mocks.authMode,
 }));
 
-vi.mock("@/server/billing/subscription", () => ({
-  getOrCreateOrganizationCustomer: async () => ({ id: "org_123" }),
-  reserveUsageCredits: mocks.reserve,
-  settleUsageCredits: mocks.settle,
+vi.mock("@/server/billing/charge/holds", () => ({
+  holdQuote: mocks.reserve,
+  finalizeHold: mocks.finalize,
 }));
+vi.mock("@/server/lib/posthog", () => ({ captureServerEvent: vi.fn() }));
 
 const toolContext = makeToolContext();
-const hold = { lockId: "lock_1" };
+const hold = { lockId: "lock_1", featureId: "usage_credits", credits: 1000 };
 
 function contextResponse(body: Record<string, unknown>, status = 200) {
   return Response.json(
@@ -57,8 +57,8 @@ beforeEach(() => {
   mocks.getContextFetch.mockResolvedValue(mocks.contextFetch);
   mocks.isHosted.mockResolvedValue(true);
   mocks.authMode.mockResolvedValue(undefined);
-  mocks.reserve.mockResolvedValue({ holds: [hold], refusedCalls: [] });
-  mocks.settle.mockResolvedValue(undefined);
+  mocks.reserve.mockResolvedValue([hold]);
+  mocks.finalize.mockResolvedValue({ landed: true });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -93,8 +93,7 @@ describe("company, people, styleguide, and web answer tools", () => {
 
     expect(mocks.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
-        callCredits: [7],
-        creditFeature: "web_research",
+        credits: 7,
       }),
     );
     expect(sentBody()).toEqual({
@@ -269,13 +268,10 @@ describe("company, people, styleguide, and web answer tools", () => {
 
     expect(mocks.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
-        callCredits: [63],
-        creditFeature: "web_research",
+        credits: 63,
       }),
     );
-    expect(mocks.settle).toHaveBeenCalledWith(
-      expect.objectContaining({ costs: [] }),
-    );
+    expect(mocks.finalize).toHaveBeenCalledWith(hold, 0, expect.anything());
     expect(result.structuredContent).toMatchObject({ found: false });
   });
 
@@ -308,8 +304,7 @@ describe("company, people, styleguide, and web answer tools", () => {
 
     expect(mocks.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
-        callCredits: [32],
-        creditFeature: "web_research",
+        credits: 32,
       }),
     );
     expect(result.structuredContent).toMatchObject({
@@ -340,8 +335,7 @@ describe("company, people, styleguide, and web answer tools", () => {
 
     expect(mocks.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
-        callCredits: [32],
-        creditFeature: "web_research",
+        credits: 32,
       }),
     );
     expect(sentBody()).toMatchObject({

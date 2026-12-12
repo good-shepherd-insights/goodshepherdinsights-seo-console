@@ -23,14 +23,14 @@ describe("rank tracking cost estimates", () => {
       keywordCount: 104,
       devices: "desktop" as const,
       depth: 10,
-      costUsd: 0.8736,
+      costUsd: 0.874,
       costCredits: 874,
     },
     {
       keywordCount: 1000,
       devices: "both" as const,
       depth: 40,
-      costUsd: 35.7,
+      costUsd: 35.72,
       costCredits: 35_720,
     },
   ])(

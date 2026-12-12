@@ -5,6 +5,7 @@ import type { runAuditPhases } from "./siteAuditWorkflowPhases";
 const mocks = vi.hoisted(() => ({
   runAuditPhases: vi.fn<typeof runAuditPhases>(),
   settle: vi.fn(),
+  release: vi.fn(),
   failAudit: vi.fn(),
 }));
 
@@ -21,8 +22,9 @@ vi.mock("@/server/workflows/pgStep", () => ({
 vi.mock("@/server/workflows/siteAuditWorkflowPhases", () => ({
   runAuditPhases: mocks.runAuditPhases,
 }));
-vi.mock("@/server/lib/audit/rendering-billing", () => ({
-  settleRenderingLocks: mocks.settle,
+vi.mock("@/server/billing/charge", () => ({
+  settle: mocks.settle,
+  release: mocks.release,
 }));
 vi.mock("@/server/features/audit/repositories/AuditRepository", () => ({
   AuditRepository: {
@@ -46,15 +48,18 @@ vi.mock("@/server/lib/posthog", () => ({
 }));
 
 import { SiteAuditWorkflow } from "./SiteAuditWorkflow";
+import { renderUsageCredits } from "@/shared/prices";
 
-const locks = [
-  {
-    lockId: "lock",
-    featureId: "usage_credits" as const,
-    estimatedCredits: 384,
-    callIndexes: [],
-  },
-];
+const reservation = {
+  action: "auditRendering",
+  label: "Rendered audit",
+  creditFeature: "site_audit" as const,
+  credits: 350,
+  holds: [
+    { lockId: "lock", featureId: "usage_credits" as const, credits: 350 },
+  ],
+  x402: false,
+};
 const step = {
   do: (_name: string, _config: unknown, fn: () => unknown) => fn(),
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only step.do is reached; pgStep is mocked
@@ -77,7 +82,7 @@ function run() {
         projectId: "project",
         startUrl: "https://example.com/",
         config: { maxPages: 100, lighthouseStrategy: "none" },
-        renderLocks: locks,
+        renderReservation: reservation,
       },
     },
     step,
@@ -92,30 +97,25 @@ describe("rendered audit settlement", () => {
     });
   });
 
-  it("settles the lock once with what the audit rendered", async () => {
+  it("settles the hold once with what the audit rendered", async () => {
     await run();
     expect(mocks.settle).toHaveBeenCalledTimes(1);
-    expect(mocks.settle).toHaveBeenCalledWith(
-      expect.objectContaining({
-        locks,
-        usage: { cloudflareAttempts: 3, contextCredits: 1 },
-      }),
-    );
+    expect(mocks.settle).toHaveBeenCalledWith(expect.anything(), reservation, {
+      credits: renderUsageCredits({ cloudflareAttempts: 3, contextCredits: 1 }),
+    });
+    expect(mocks.release).not.toHaveBeenCalled();
   });
 
-  it("settles what a failed audit rendered before it failed", async () => {
+  it("refunds the whole hold when the audit fails", async () => {
     mocks.runAuditPhases.mockImplementation(async (_step, params) => {
       params.renderUsage.cloudflareAttempts += 3;
       throw new Error("crawl failed");
     });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(run()).rejects.toThrow("crawl failed");
-    expect(mocks.settle).toHaveBeenCalledTimes(1);
-    expect(mocks.settle).toHaveBeenCalledWith(
-      expect.objectContaining({
-        usage: { cloudflareAttempts: 3, contextCredits: 0 },
-      }),
-    );
+    expect(mocks.release).toHaveBeenCalledTimes(1);
+    expect(mocks.release).toHaveBeenCalledWith(expect.anything(), reservation);
+    expect(mocks.settle).not.toHaveBeenCalled();
   });
 
   it("does not mark a completed audit failed when settlement fails", async () => {

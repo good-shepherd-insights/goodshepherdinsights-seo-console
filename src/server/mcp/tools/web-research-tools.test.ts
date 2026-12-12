@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "@/server/lib/errors";
+import { creditsForProviderUsd } from "@/shared/billing";
 import { getBrandProfileTool, searchNewsTool } from "./company-research-tools";
 import { scrapePageTool } from "./scrape-page-tool";
 import { searchWebTool } from "./web-research-tools";
@@ -11,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   isHosted: vi.fn(),
   authMode: vi.fn(),
   reserve: vi.fn(),
-  settle: vi.fn(),
+  finalize: vi.fn(),
 }));
 
 vi.mock("cloudflare:workers", () => ({ env: {}, waitUntil: vi.fn() }));
@@ -29,14 +30,14 @@ vi.mock("@/server/lib/runtime-env", () => ({
   getOptionalEnvValue: mocks.authMode,
 }));
 
-vi.mock("@/server/billing/subscription", () => ({
-  getOrCreateOrganizationCustomer: async () => ({ id: "org_123" }),
-  reserveUsageCredits: mocks.reserve,
-  settleUsageCredits: mocks.settle,
+vi.mock("@/server/billing/charge/holds", () => ({
+  holdQuote: mocks.reserve,
+  finalizeHold: mocks.finalize,
 }));
+vi.mock("@/server/lib/posthog", () => ({ captureServerEvent: vi.fn() }));
 
 const toolContext = makeToolContext();
-const hold = { lockId: "lock_1" };
+const hold = { lockId: "lock_1", featureId: "usage_credits", credits: 1000 };
 const html = `<html><head><title>Best CRM</title><meta name="description" content="Compare CRMs"><link rel="canonical" href="https://example.com/crm"></head><body><h1>Best CRM for startups</h1><p>Ten tools compared.</p><a href="/pricing">Pricing</a><a href="https://other.example/">Other</a></body></html>`;
 
 function contextResponse(body: Record<string, unknown>, status = 200) {
@@ -55,8 +56,8 @@ beforeEach(() => {
   mocks.getContextFetch.mockResolvedValue(mocks.contextFetch);
   mocks.isHosted.mockResolvedValue(true);
   mocks.authMode.mockResolvedValue(undefined);
-  mocks.reserve.mockResolvedValue({ holds: [hold], refusedCalls: [] });
-  mocks.settle.mockResolvedValue(undefined);
+  mocks.reserve.mockResolvedValue([hold]);
+  mocks.finalize.mockResolvedValue({ landed: true });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -85,8 +86,7 @@ describe("scrape_page", () => {
 
     expect(mocks.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
-        callCredits: [4],
-        creditFeature: "web_research",
+        credits: 4,
       }),
     );
     // No browser actions, headers, profiles or policies reach the provider,
@@ -98,11 +98,15 @@ describe("scrape_page", () => {
       timeoutOpts: { milliseconds: 45_000, behavior: "fail" },
       tags: ["org_123"],
     });
-    expect(mocks.settle).toHaveBeenCalledWith(
+    // Settled once on the 1 Context credit reported, with what was read.
+    expect(mocks.finalize).toHaveBeenCalledOnce();
+    expect(mocks.finalize).toHaveBeenCalledWith(
+      hold,
+      creditsForProviderUsd(0.0009),
       expect.objectContaining({
-        hold,
+        action: "webScrape",
         creditFeature: "web_research",
-        costs: [{ costUsd: 0.0009, path: ["context", "web", "scrape"] }],
+        detail: "https://example.com/crm",
       }),
     );
     expect(result.structuredContent).toMatchObject({
@@ -119,6 +123,23 @@ describe("scrape_page", () => {
       content: "# Best CRM\n\nTen tools compared.",
       contentTruncated: false,
     });
+  });
+
+  it("charges at most the quote when Context reports more", async () => {
+    mocks.contextFetch.mockResolvedValue(
+      contextResponse({
+        url: "https://example.com/crm",
+        markdown: { success: true, data: "Ten tools compared." },
+        key_metadata: { credits_consumed: 3 },
+      }),
+    );
+
+    await scrapePageTool.handler(
+      { projectId: "project_1", url: "https://example.com/crm" },
+      toolContext,
+    );
+
+    expect(mocks.finalize).toHaveBeenCalledWith(hold, 4, expect.anything());
   });
 
   it.each([
@@ -141,14 +162,15 @@ describe("web research provider errors", () => {
     [408, "timed out"],
     [504, "timed out"],
   ])(
-    "answers a %i in neutral copy and charges nothing",
+    "answers a %i in neutral copy and releases the hold",
     async (status, message) => {
       mocks.contextFetch.mockResolvedValue(
         contextResponse(
           {
             error_code: "USAGE_EXCEEDED",
             message: "Upgrade at context.dev/pricing",
-            key_metadata: { credits_consumed: 0 },
+            // A failed call is released even when the provider billed it.
+            key_metadata: { credits_consumed: 1 },
           },
           status,
         ),
@@ -161,9 +183,7 @@ describe("web research provider errors", () => {
 
       await expect(call).rejects.toThrow(message);
       await expect(call).rejects.not.toThrow(/context/i);
-      expect(mocks.settle).toHaveBeenCalledWith(
-        expect.objectContaining({ costs: [] }),
-      );
+      expect(mocks.finalize).toHaveBeenCalledWith(hold, 0, expect.anything());
     },
   );
 
@@ -191,7 +211,7 @@ describe("web research provider errors", () => {
 
     expect(textContent(result)).toBe('No results for "best crm".');
     expect(mocks.reserve).not.toHaveBeenCalled();
-    expect(mocks.settle).not.toHaveBeenCalled();
+    expect(mocks.finalize).not.toHaveBeenCalled();
   });
 
   it("maps per-output REQUEST_TIMEOUT to a timeout and wraps truncated JSON as AppError", async () => {
@@ -272,11 +292,9 @@ describe("get_brand_profile", () => {
       ),
     ).rejects.toThrow("No brand profile was found");
     expect(mocks.reserve).toHaveBeenCalledWith(
-      expect.objectContaining({ callCredits: [32] }),
+      expect.objectContaining({ credits: 32 }),
     );
-    expect(mocks.settle).toHaveBeenCalledWith(
-      expect.objectContaining({ costs: [] }),
-    );
+    expect(mocks.finalize).toHaveBeenCalledWith(hold, 0, expect.anything());
   });
 });
 
@@ -409,8 +427,7 @@ describe("scrape_page options (site readers, screenshots, JSON extraction)", () 
 
     expect(mocks.reserve).toHaveBeenCalledWith(
       expect.objectContaining({
-        callCredits: [16],
-        creditFeature: "web_research",
+        credits: 16,
       }),
     );
     expect(sentBody()).toMatchObject({

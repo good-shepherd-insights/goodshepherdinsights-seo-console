@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { createDataforseoClient } from "@/server/lib/dataforseo";
-import { dataforseoPricing } from "@/server/lib/dataforseo/pricing";
+import { prices } from "@/shared/prices";
 import {
   getOrCreateOrganizationCustomer,
   getUsageCreditsRemaining,
@@ -9,10 +9,7 @@ import {
 } from "@/server/billing/subscription";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { AppError } from "@/server/lib/errors";
-import {
-  creditsForProviderUsd,
-  autumnSeoDataCreditsToUsd,
-} from "@/shared/billing";
+import { autumnSeoDataCreditsToUsd } from "@/shared/billing";
 import {
   buildLocalGrid,
   isLocalScanActive,
@@ -176,11 +173,7 @@ async function createTracker(
 /** Matches the per-search credit holds the check's live searches reserve. */
 function checkCostCredits(tracker: LocalTrackerRow, keywords: number) {
   const search = localPointSearch(tracker, "", tracker);
-  return (
-    keywords *
-    tracker.gridSize ** 2 *
-    creditsForProviderUsd(dataforseoPricing.serp.local(search))
-  );
+  return keywords * tracker.gridSize ** 2 * prices.localSerp.credits(search);
 }
 
 async function reconcileCheck(check: LocalCheckRow) {

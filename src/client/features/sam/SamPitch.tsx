@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { ErrorState } from "@/client/components/ErrorState";
@@ -37,33 +36,6 @@ export function SamPitch({
   const checkout = useSamAddonCheckout();
   const { business, competitor } = useSamPersonalization(projectId);
 
-  // A filled-in part of the goal line: opens Context to change it.
-  const pick = (label: string, value: string) =>
-    projectId ? (
-      <Link
-        to="/p/$projectId/context"
-        params={{ projectId }}
-        aria-label={label}
-        onClick={onClose}
-        className="inline-flex items-center gap-1.5 border-b-[1.5px] border-dashed border-muted-foreground/50 px-0.5 pb-0.5 text-primary"
-      >
-        {value}
-        <svg
-          aria-hidden
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          className="text-muted-foreground"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </Link>
-    ) : (
-      value
-    );
   const lead: ReactNode = !projectId
     ? "Put them to work."
     : business || competitor
@@ -121,10 +93,14 @@ export function SamPitch({
       <div className="px-6 pt-[26px] pb-[30px] sm:px-10">
         <p className="text-sm text-muted-foreground">{lead}</p>
         <p className="mt-2 text-[22px] leading-[1.6] font-medium tracking-[-0.01em]">
-          Help {pick("Change business", business ?? "your business")} get more
-          customers than{" "}
+          Help{" "}
+          <span className="text-primary">{business ?? "your business"}</span>{" "}
+          get more customers than{" "}
           <span className="whitespace-nowrap">
-            {pick("Change competitor", competitor ?? "your competitors")}.
+            <span className="text-primary">
+              {competitor ?? "your competitors"}
+            </span>
+            .
           </span>
         </p>
         <div className="mt-[18px]">

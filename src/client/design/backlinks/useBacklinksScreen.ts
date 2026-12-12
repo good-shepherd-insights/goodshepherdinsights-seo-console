@@ -11,6 +11,7 @@ import {
   navigateToBacklinksSearch,
   useBacklinksPageData,
 } from "@/client/features/backlinks/useBacklinksPageData";
+import { runOnSubmit } from "@/client/components/SavedResult";
 import type { SearchTabInput } from "@/client/features/search-tabs/types";
 import { useSearchTabNavigation } from "@/client/features/search-tabs/useSearchTabNavigation";
 import { useBacklinksSearchHistory } from "@/client/hooks/useBacklinksSearchHistory";
@@ -100,6 +101,10 @@ export function useBacklinksScreen({
   });
 
   const runSearch = (values: { target: string; scope: ResearchScope }) => {
+    runOnSubmit([
+      ["backlinksOverview", projectId, values.scope, values.target],
+      ["backlinksRows", projectId, values.scope, values.target],
+    ]);
     searchTabs.openTab({ type: "backlinks", ...values });
     navigateToBacklinksSearch(navigate, values);
     history.addSearch(values);

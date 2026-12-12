@@ -7,6 +7,10 @@ import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { Label } from "@/client/components/ui/label";
 import { Textarea } from "@/client/components/ui/textarea";
+import {
+  SuggestionChips,
+  useKeywordSuggestions,
+} from "@/client/features/projects/contextSuggestions";
 
 export function AddKeywordsPanel({
   configId,
@@ -25,6 +29,8 @@ export function AddKeywordsPanel({
   const matchCaseId = useId();
   const [keywordInput, setKeywordInput] = useState("");
   const [matchCase, setMatchCase] = useState(false);
+  const keywords = useKeywordSuggestions(projectId);
+  const typed = new Set(keywordInput.split("\n").map((l) => l.trim()));
   const mutation = useMutation({
     mutationFn: (kws: string[]) =>
       addTrackingKeywords({
@@ -47,6 +53,15 @@ export function AddKeywordsPanel({
           placeholder="Enter keywords, one per line"
           value={keywordInput}
           onChange={(e) => setKeywordInput(e.target.value)}
+        />
+        <SuggestionChips
+          items={keywords.filter((keyword) => !typed.has(keyword))}
+          // Adds a line; Add saves them all at once.
+          onPick={(keyword) =>
+            setKeywordInput((text) =>
+              text.trim() ? `${text.trimEnd()}\n${keyword}` : keyword,
+            )
+          }
         />
         <div
           className="flex w-fit items-center gap-2"

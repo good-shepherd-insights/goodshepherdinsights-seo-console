@@ -94,8 +94,8 @@ function aiTrackingTaskBody(
 
 /**
  * Posts up to 100 prompts for one engine. DataForSEO bills at task_post; the
- * metered client holds credits for it and charges each task once its answer
- * arrives. Rejected entries come back without a task; the caller fails their
+ * caller holds credits for it (postAiBatch) and charges only the answers that
+ * arrive. Rejected entries come back without a task; the caller fails their
  * answers.
  */
 export async function postAiTrackingTasks(

@@ -1,8 +1,6 @@
 import { z } from "zod";
-import {
-  SERP_ANALYSIS_DEPTH,
-  type SerpLiveItem,
-} from "@/server/lib/dataforseo";
+import type { SerpLiveItem } from "@/server/lib/dataforseo";
+import { SERP_ANALYSIS_DEPTH } from "@/shared/prices";
 import { buildCacheKey } from "@/server/lib/r2-cache";
 import { DATAFORSEO_QUOTES as quote } from "@/server/mcp/tools/dataforseo-cost-quotes";
 import { mcpResponse } from "@/server/mcp/formatters";

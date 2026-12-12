@@ -1,13 +1,13 @@
 /* eslint-disable max-lines -- one file per DataForSEO section (see index.ts); SERP spans live, rank-check, single-SERP and Maps queue calls */
 import { z } from "zod";
 import { isGoogleRedirect } from "@/shared/google-serp-url";
+import { clampSerpDepth, SERP_ANALYSIS_DEPTH } from "@/shared/prices";
 import { dataforseoGet, dataforseoPost } from "@/server/lib/dataforseo/core";
 import { MAX_TASKS_PER_POST } from "@/server/lib/dataforseo/shared";
 import {
   assertOk,
   buildTaskBilling,
-  DataforseoChargedTaskError,
-  invalidFieldName,
+  chargedTaskError,
   isNoResultsTask,
   isTaskInProgress,
   parseTaskItems,
@@ -18,20 +18,8 @@ import {
 } from "@/server/lib/dataforseo/envelope";
 import { AppError } from "@/server/lib/errors";
 
-// Default depth for a single SERP. DataForSEO crawls (and bills) one Google
-// page of 10 results at a time, so depth is a lever on both latency and cost.
-// Callers that need to see deeper ranks pass an explicit depth. There is no
-// offset/cursor: a deeper request re-crawls pages 1..N/10 from the top, so it
-// replaces the shallow snapshot rather than extending it.
-export const SERP_ANALYSIS_DEPTH = 10;
-
 /** High priority finishes in ~10-40 s; the normal queue takes minutes. */
 const TASK_PRIORITY_HIGH = 2;
-
-/** DataForSEO bills SERPs in pages of 10; depth outside 10-100 is rejected. */
-export function clampSerpDepth(depth: number): number {
-  return Math.min(100, Math.max(10, depth));
-}
 
 // Kept as a hand-written schema: the SDK's BaseSerpApiElementItem type omits
 // etv / estimated_paid_traffic_cost / backlinks_info / rank_changes, which we
@@ -380,14 +368,9 @@ export async function postSerpTask(
     costUsd: entry?.cost ?? 0,
   };
   if (entry?.status_code !== 20100 || !entry.id) {
-    // Charged-task error, so the meter still bills whatever DataForSEO
-    // charged, and an uncharged invalid request reads as a validation error.
+    // An uncharged invalid request reads as a validation error.
     const message = entry?.status_message || "DataForSEO created no task";
-    throw new DataforseoChargedTaskError(
-      message,
-      billing,
-      invalidFieldName(message) !== null,
-    );
+    throw chargedTaskError(message, billing);
   }
   return { data: entry.id, billing };
 }
@@ -513,15 +496,10 @@ export async function postLocalSerpTasks(input: {
     costUsd,
   };
   if (taskIds.every((id) => id === null)) {
-    // Charged-task error, so the meter still bills whatever DataForSEO
-    // charged, and an uncharged invalid request reads as a validation error.
+    // An uncharged invalid request reads as a validation error.
     const message =
       response.tasks?.[0]?.status_message || "DataForSEO created no tasks";
-    throw new DataforseoChargedTaskError(
-      message,
-      billing,
-      invalidFieldName(message) !== null,
-    );
+    throw chargedTaskError(message, billing);
   }
   return { data: taskIds, billing };
 }

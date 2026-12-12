@@ -1,26 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as ResearchSpendModule from "@/server/billing/researchSpend";
 
-vi.mock("cloudflare:workers", () => ({ waitUntil: vi.fn() }));
+vi.mock("cloudflare:workers", () => ({ env: {}, waitUntil: vi.fn() }));
 
 const {
   assertPaidPlan,
   mentionsSearch,
+  mentionsCost,
   generateText,
-  billResearchSpend,
+  reserve,
+  finalize,
   isHosted,
-  creditsDepleted,
   getCached,
   getTracker,
   listResearchKeywords,
   replaceResearchKeywords,
 } = vi.hoisted(() => ({
   assertPaidPlan: vi.fn(),
-  mentionsSearch: vi.fn(),
+  mentionsSearch: vi.fn<(request: unknown) => Promise<unknown>>(),
+  mentionsCost: vi.fn<() => number>(),
   generateText: vi.fn(),
-  billResearchSpend: vi.fn(),
+  reserve: vi.fn(),
+  finalize: vi.fn(),
   isHosted: vi.fn(),
-  creditsDepleted: vi.fn(),
   getCached: vi.fn(),
   getTracker: vi.fn(),
   listResearchKeywords: vi.fn(),
@@ -43,19 +44,23 @@ vi.mock("@/server/lib/runtime-env", () => ({
   getOptionalEnvValue: vi.fn(),
   isHostedServerAuthMode: isHosted,
 }));
-vi.mock("@/server/billing/researchSpend", async (importOriginal) => ({
-  ...(await importOriginal<typeof ResearchSpendModule>()),
-  billResearchSpend,
+vi.mock("@/server/billing/charge/holds", () => ({
+  holdQuote: reserve,
+  finalizeHold: finalize,
 }));
-vi.mock("@/server/billing/subscription", () => ({
-  checkUsageCreditsDepleted: creditsDepleted,
-  holdTaskCredits: async () => ({ lockId: "task_hold" }),
-  releaseTaskCredits: async () => undefined,
-}));
+vi.mock("@/server/lib/posthog", () => ({ captureServerEvent: vi.fn() }));
 vi.mock("@/server/lib/dataforseo", () => ({
   CHATGPT_LANGUAGE_CODE: "en",
   CHATGPT_LOCATION_CODE: 2840,
-  createDataforseoClient: () => ({ aiSearch: { mentionsSearch } }),
+}));
+vi.mock("@/server/lib/dataforseo/ai", () => ({
+  fetchLlmMentionsSearch: async (request: unknown) => ({
+    data: await mentionsSearch(request),
+    billing: { costUsd: mentionsCost(), path: [] },
+  }),
+}));
+vi.mock("@/server/features/history/aiHistory", () => ({
+  keepAiMentionAnswers: vi.fn(),
 }));
 vi.mock("@/server/lib/r2-cache", () => ({
   buildCacheKey: async (prefix: string) => prefix,
@@ -83,14 +88,23 @@ import {
   updateAiResearchKeywords,
 } from "./aiPromptResearch";
 import { customer } from "./aiVisibilityTestFixtures";
+import { AppError } from "@/server/lib/errors";
+import { creditsForProviderUsd } from "@/shared/billing";
+import { prices } from "@/shared/prices";
 
 const input = { projectId: "project", keyword: "seo tool" } as const;
+const hold = {
+  lockId: "research_hold",
+  featureId: "usage_credits",
+  credits: 1000,
+};
 
 describe("researchAiPrompts", () => {
   beforeEach(() => {
     assertPaidPlan.mockResolvedValue(undefined);
     isHosted.mockResolvedValue(true);
-    creditsDepleted.mockResolvedValue({ depleted: false });
+    reserve.mockResolvedValue([hold]);
+    finalize.mockResolvedValue({ landed: true });
     getCached.mockResolvedValue(null);
     getTracker.mockResolvedValue({
       brands: [
@@ -98,6 +112,7 @@ describe("researchAiPrompts", () => {
       ],
       prompts: [{ text: "Is Moz a good SEO tool?", archived: false }],
     });
+    mentionsCost.mockReturnValue(0.2);
     mentionsSearch.mockResolvedValue([
       {
         question: "what is the most accurate seo tool?",
@@ -149,14 +164,33 @@ describe("researchAiPrompts", () => {
       },
       { text: "Is moz a good seo tool?", tracked: true, sources: [] },
     ]);
-    expect(billResearchSpend).toHaveBeenCalledWith(
-      expect.objectContaining({ projectId: "project" }),
-      [expect.objectContaining({ provider: "openrouter", costUsd: 0.003 })],
+    // One hold and one charge for the prompt data and the model together.
+    expect(reserve).toHaveBeenCalledOnce();
+    expect(reserve).toHaveBeenCalledWith(
+      expect.objectContaining({ credits: prices.promptResearch.credits() }),
+    );
+    expect(finalize).toHaveBeenCalledOnce();
+    expect(finalize).toHaveBeenCalledWith(
+      hold,
+      creditsForProviderUsd(0.2 + 0.003),
+      expect.objectContaining({ action: "promptResearch", detail: "seo tool" }),
     );
   });
 
-  it("refuses research when hosted credits are used up before buying any data", async () => {
-    creditsDepleted.mockResolvedValue({ depleted: true });
+  it("charges at most the quote when the research costs more", async () => {
+    mentionsCost.mockReturnValue(1);
+
+    await researchAiPrompts(input, customer);
+
+    expect(finalize).toHaveBeenCalledWith(
+      hold,
+      prices.promptResearch.credits(),
+      expect.anything(),
+    );
+  });
+
+  it("refuses research when hosted credits don't cover the quote, before buying any data", async () => {
+    reserve.mockRejectedValue(new AppError("INSUFFICIENT_CREDITS"));
 
     await expect(researchAiPrompts(input, customer)).rejects.toMatchObject({
       code: "INSUFFICIENT_CREDITS",
@@ -175,7 +209,7 @@ describe("researchAiPrompts", () => {
     expect(generateText).not.toHaveBeenCalled();
   });
 
-  it("does not buy the same research or relevance check twice within the cache window", async () => {
+  it("does not buy the same research or relevance check twice within the cache window, nor hold credits for it", async () => {
     getCached.mockImplementation(async (key: string) =>
       key === "ai-visibility:prompt-research"
         ? {
@@ -195,6 +229,7 @@ describe("researchAiPrompts", () => {
 
     expect(mentionsSearch).not.toHaveBeenCalled();
     expect(generateText).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
     expect(result.prompts[0].text).toBe("Which seo tool is free?");
   });
 });

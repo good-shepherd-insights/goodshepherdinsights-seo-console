@@ -146,6 +146,11 @@ export function BacklinksResultsCard({
       <QueryError
         cause={tabError}
         fallback={tabErrorMessage}
+        runKeys={[
+          ["backlinksRows", projectId],
+          ["backlinksReferringDomains", projectId],
+          ["backlinksTopPages", projectId],
+        ]}
         onRetry={onRetryTab}
         isRetrying={isTabRetrying}
       />

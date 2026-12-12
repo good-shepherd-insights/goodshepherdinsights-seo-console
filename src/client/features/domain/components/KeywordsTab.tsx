@@ -277,6 +277,7 @@ export function KeywordsTab({
             <QueryError
               error={query.error}
               fallback="Failed to load keywords."
+              runKeys={[["domain-keywords", projectId]]}
               onRetry={() => void query.refetch()}
               isRetrying={isFetching}
             />

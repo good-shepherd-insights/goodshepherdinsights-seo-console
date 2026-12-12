@@ -6,53 +6,56 @@ import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import {
   aiEngineUsesModelApi,
   AI_ENGINE_LABELS,
-  AI_LIVE_RECORD_COST_USD,
-  AI_RECORD_COST_USD,
   type AiCostEstimate,
   type AiEngine,
 } from "@/shared/ai-visibility";
-import { llmResponseUsd } from "@/server/lib/dataforseo/pricing";
 import {
-  AUTUMN_SEO_DATA_CREDITS_PER_USD,
-  creditsForProviderUsd,
-} from "@/shared/billing";
+  AI_ANSWER_USD,
+  AI_LIVE_ANSWER_USD,
+  llmResponseUsd,
+  prices,
+} from "@/shared/prices";
+import { AUTUMN_SEO_DATA_CREDITS_PER_USD } from "@/shared/billing";
 import { scheduledChecksPerMonth } from "@/shared/rank-tracking";
 import type { EstimateAiCostInput } from "@/types/schemas/ai-visibility";
 import { projectPatch } from "./aiVisibilityMutation";
 import { hasDataforseoAccess } from "@/server/lib/provider-access";
 
 /**
- * Raw DataForSEO USD for one answer. Claude and Perplexity always use the
- * model API. The other engines are live on Run now and queued otherwise.
+ * A self-hosted operator's own DataForSEO USD for one answer. Claude and
+ * Perplexity always use the model API. The other engines are live on Run now
+ * and queued otherwise.
  */
 function aiAnswerUsd(engine: AiEngine, mode: "live" | "queued") {
   if (aiEngineUsesModelApi(engine)) return llmResponseUsd(engine, true);
-  return mode === "live" ? AI_LIVE_RECORD_COST_USD : AI_RECORD_COST_USD;
+  return mode === "live" ? AI_LIVE_ANSWER_USD : AI_ANSWER_USD;
 }
 
 /**
  * The customer's cost for a check, given one engine per answer: credits when
- * hosted, else provider USD.
+ * hosted, else the operator's own provider USD. Hosted prices each answer
+ * alone, the most any batching of them is charged.
  */
 export function aiCostForAnswers(
   engines: AiEngine[],
   hosted: boolean,
   mode: "live" | "queued",
 ) {
-  let providerUsd = 0;
-  let costCredits = 0;
-  for (const engine of engines) {
-    const usd = aiAnswerUsd(engine, mode);
-    providerUsd += usd;
-    costCredits += creditsForProviderUsd(usd);
+  if (!hosted) {
+    const usd = engines.reduce((sum, e) => sum + aiAnswerUsd(e, mode), 0);
+    return { costCredits: 0, costUsd: Math.round(usd * 1e6) / 1e6 };
   }
-  const providerCostUsd = Math.round(providerUsd * 1e6) / 1e6;
+  const costCredits = engines.reduce(
+    (sum, engine) =>
+      sum +
+      (aiEngineUsesModelApi(engine)
+        ? prices.llmResponse.credits({ modelSlug: engine, webSearch: true })
+        : prices.aiAnswers.credits([engine])),
+    0,
+  );
   return {
-    providerCostUsd,
-    costCredits: hosted ? costCredits : 0,
-    costUsd: hosted
-      ? costCredits / AUTUMN_SEO_DATA_CREDITS_PER_USD
-      : providerCostUsd,
+    costCredits,
+    costUsd: costCredits / AUTUMN_SEO_DATA_CREDITS_PER_USD,
   };
 }
 

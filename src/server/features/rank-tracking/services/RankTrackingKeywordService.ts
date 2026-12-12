@@ -121,7 +121,7 @@ async function addKeywords(
         scheduledEstimate.costCredits >
           approval.maxEstimatedScheduledCheckCredits)
     ) {
-      throw scheduledApprovalError(scheduleInterval, scheduledEstimate);
+      throw await scheduledApprovalError(scheduleInterval, scheduledEstimate);
     }
   }
 
@@ -149,7 +149,7 @@ async function addKeywords(
       scheduledEstimate.costCredits > approval.maxEstimatedScheduledCheckCredits
     ) {
       await RankTrackingRepository.removeKeywordsFromConfig(addedIds, configId);
-      throw scheduledApprovalError(scheduleInterval, scheduledEstimate);
+      throw await scheduledApprovalError(scheduleInterval, scheduledEstimate);
     }
   }
 
@@ -243,12 +243,16 @@ export async function getValidatedConfig(configId: string, projectId: string) {
   return config;
 }
 
-function scheduledApprovalError(
+async function scheduledApprovalError(
   scheduleInterval: "daily" | "weekly" | "monthly",
   estimate: ReturnType<typeof estimateScheduledRankCheckCredits>,
 ) {
+  // Hosted users see credits only; self-hosted keeps its own provider USD.
+  const usd = (await isHostedServerAuthMode())
+    ? ""
+    : `~$${estimate.costUsd.toFixed(4)} per check; `;
   const approval = rankKeywordCostApproval(
-    `Adding these keywords would make each ${scheduleInterval} scheduled check cost up to ${estimate.costCredits} credits including retries (~$${estimate.costUsd.toFixed(4)} per check; up to ~${estimate.monthlyCostCredits} credits/month). Call estimate_rank_tracker_cost with additionalKeywords, show the recurring estimate to the user, then retry with maxEstimatedScheduledCheckCredits set to the approved per-check estimate.`,
+    `Adding these keywords would make each ${scheduleInterval} scheduled check cost up to ${estimate.costCredits} credits including retries (${usd}up to ~${estimate.monthlyCostCredits} credits/month). Call estimate_rank_tracker_cost with additionalKeywords, show the recurring estimate to the user, then retry with maxEstimatedScheduledCheckCredits set to the approved per-check estimate.`,
   );
   return new AppError(approval.code, approval.message);
 }

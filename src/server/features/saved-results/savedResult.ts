@@ -2,7 +2,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { SavedResultRepository } from "@/server/features/saved-results/SavedResultRepository";
 import { buildCacheKey, skipCacheWrittenBefore } from "@/server/lib/r2-cache";
 import { watchReportedMarket } from "@/server/lib/dataforseo/reported-market";
-import { REFRESH_HEADER } from "@/shared/saved-results";
+import { AppError } from "@/server/lib/errors";
+import { REFRESH_HEADER, SAVED_ONLY_HEADER } from "@/shared/saved-results";
 
 /**
  * Every result the app fetches goes through here, from its server function.
@@ -41,7 +42,8 @@ export async function savedResult<T extends object>(input: {
           projectId: undefined,
           organizationId,
         });
-  const refresh = getRequest().headers.has(REFRESH_HEADER);
+  const headers = getRequest().headers;
+  const refresh = headers.has(REFRESH_HEADER);
 
   if (!refresh) {
     const saved = await SavedResultRepository.getNewest(projectId, [
@@ -57,6 +59,9 @@ export async function savedResult<T extends object>(input: {
         locationCode: saved.locationCode,
         locationName: saved.locationName,
       });
+    // Opening a page never buys: with nothing saved, the page offers Run.
+    if (headers.has(SAVED_ONLY_HEADER))
+      throw new AppError("NOT_SAVED", `No saved ${input.kind} result`);
   }
 
   const startedAt = new Date().toISOString();

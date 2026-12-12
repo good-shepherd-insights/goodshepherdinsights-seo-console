@@ -48,7 +48,7 @@ When partial completion would violate an invariant, use runBatch and build every
 
 Applies to: `src/server/lib/dataforseo/**`, `src/server/lib/dataforseoBillingClassification.ts`, `src/server/features/**`, `src/server/mcp/**`, `src/server/workflows/**`, `src/serverFunctions/**`.
 
-Every billable hosted DataForSEO call uses createDataforseoClient with organization billing context. Preserve provider billing path and cost metadata when a billed response later fails parsing or validation so metering still occurs. Do not charge cache hits or provider-unbilled failures. Self-hosted calls, free location data, tests using SDK models, and queued task_get collection are intentional exceptions.
+Every billable hosted DataForSEO call uses createDataforseoClient with organization billing context. A failed call releases its hold and charges nothing, even when the provider billed it: keep that provider cost on the error so it is absorbed and logged ("[billing] provider cost absorbed"), never metered to the customer. Do not charge cache hits. Self-hosted calls, free location data, tests using SDK models, and queued task_get collection are intentional exceptions.
 
 ### Billing fails closed
 

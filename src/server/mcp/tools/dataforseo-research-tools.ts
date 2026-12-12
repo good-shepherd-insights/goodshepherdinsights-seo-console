@@ -48,7 +48,7 @@ import {
 } from "@/server/lib/dataforseo/researchScopeFilters";
 import { parseResearchTargetOrThrow } from "@/server/lib/domainUtils";
 import { assertLocalResearchLocation } from "@/server/features/keywords/services/research/local-volume";
-import { LOCAL_VOLUME_COST_USD, creditsForProviderUsd } from "@/shared/billing";
+import { prices } from "@/shared/prices";
 import {
   RESEARCH_SCOPE_PARAM_DESCRIPTION,
   researchScopeSchema,
@@ -406,7 +406,7 @@ const getKeywordMetricsInputSchema = {
     .min(1)
     .optional()
     .describe(
-      `Optional city, county, or region inside the country, for local metrics. Call search_serp_locations first and pass its locationName verbatim. Volume, trend, CPC, and competition then come from Google Ads for that area; KD and intent stay national. Adds ~${creditsForProviderUsd(LOCAL_VOLUME_COST_USD)} credits per 700 keywords, except in countries served from Google Ads data.`,
+      `Optional city, county, or region inside the country, for local metrics. Call search_serp_locations first and pass its locationName verbatim. Volume, trend, CPC, and competition then come from Google Ads for that area; KD and intent stay national. Adds ~${prices.adsSearchVolume.credits({})} credits per 700 keywords, except in countries served from Google Ads data.`,
     ),
   includeMonthlyTrends: z
     .boolean()

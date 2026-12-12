@@ -14,7 +14,7 @@ import {
   WEB_RESEARCH_ERROR,
   publicUrl,
 } from "@/server/lib/context/metered-call";
-import { contextPricing } from "@/server/lib/context/pricing";
+import { prices } from "@/shared/prices";
 import { AppError } from "@/server/lib/errors";
 
 export const SCRAPE_DEFAULT_MAX_CHARS = 8_000;
@@ -281,11 +281,9 @@ export async function scrapePage(
       timeoutMs,
       body: buildScrapeBody(url, input, isSiteParser, timeoutOpts),
     },
-    contextPricing.scrape({
-      query: input.query,
-      hasJsonSchema: Boolean(input.jsonSchema),
-    }),
-    WEB_RESEARCH_ERROR.pageNotFound,
+    prices.webScrape,
+    { query: input.query, hasJsonSchema: Boolean(input.jsonSchema) },
+    { notFound: WEB_RESEARCH_ERROR.pageNotFound, detail: url },
   );
   const data = parseContextResponse("/web/scrape", scrapeResponseSchema, json);
   const text = input.query

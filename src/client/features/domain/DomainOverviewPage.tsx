@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, type FormEvent } from "react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Info } from "lucide-react";
-import { SavedStamp } from "@/client/components/SavedResult";
+import { runOnSubmit, SavedStamp } from "@/client/components/SavedResult";
 import { BackButton, PageHeader } from "@/client/components/PageHeader";
 import { Alert, AlertDescription } from "@/client/components/ui/alert";
 import { Badge } from "@/client/components/ui/badge";
@@ -311,6 +311,14 @@ function useDomainOverviewState({
       const target = parsed.target;
       formApi.setFieldValue("domain", target.display);
       formApi.setFieldValue("scope", target.scope);
+      runOnSubmit([
+        ["domain-overview", projectId, target.display],
+        [
+          routeState.tab === "pages" ? "domain-pages" : "domain-keywords",
+          projectId,
+          target.display,
+        ],
+      ]);
       setSearchParams(
         getSearchSubmitUpdate({
           domain: target.display,
@@ -537,6 +545,7 @@ export function DomainOverviewPage({
     <QueryError
       error={state.overviewQuery.error}
       fallback="Lookup failed."
+      runKeys={[["domain-overview", projectId]]}
       onRetry={() => void state.overviewQuery.refetch()}
       isRetrying={state.overviewQuery.isFetching}
     />

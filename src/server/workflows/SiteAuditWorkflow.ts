@@ -19,10 +19,7 @@ import {
   type SealedCrawlerAccess,
 } from "@/server/features/audit/services/CrawlerCredentialService";
 import { classifyAuditError } from "@/server/lib/audit/audit-errors";
-import {
-  settleRenderingLocks,
-  type RenderingLock,
-} from "@/server/lib/audit/rendering-billing";
+import { release, settle, type Reservation } from "@/server/billing/charge";
 import type { AuditConfig } from "@/server/lib/audit/types";
 import { captureServerError, captureServerEvent } from "@/server/lib/posthog";
 import { runAuditPhases } from "@/server/workflows/siteAuditWorkflowPhases";
@@ -33,7 +30,7 @@ import {
   SETTLE_RENDERING_STEP,
   START_URL_STEP,
 } from "@/server/workflows/auditStepConfigs";
-import type { RenderUsage } from "@/shared/audit-rendering";
+import { renderUsageCredits, type RenderUsage } from "@/shared/prices";
 import { describeError } from "@/server/lib/errors";
 import { RENDERED_CRAWL_TIME_LIMIT_HOURS } from "@/shared/audit-limits";
 
@@ -51,8 +48,8 @@ interface AuditParams {
    * below, outside any step whose result would be checkpointed.
    */
   access?: SealedCrawlerAccess | null;
-  /** Credits held for a hosted rendered audit, settled when the audit ends. */
-  renderLocks?: RenderingLock[];
+  /** Credits held for a rendered audit, settled or released when it ends. */
+  renderReservation?: Reservation;
 }
 
 export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
@@ -73,6 +70,7 @@ export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
       cloudflareAttempts: 0,
       contextCredits: 0,
     };
+    let failed = false;
 
     try {
       // Inside a step so the D1 read is retried and replay-cached; a bare
@@ -122,6 +120,7 @@ export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
         renderHold: renderHoldFor(event),
       });
     } catch (error) {
+      failed = true;
       console.error(`Audit ${auditId} failed: ${describeError(error)}`, error);
       // Deploy-time resets are expected churn, not actionable errors.
       const isDeployReset =
@@ -179,18 +178,17 @@ export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
       });
       throw error;
     } finally {
-      // Once, whether the audit completed or failed, after the failure is
-      // recorded. Outside the try so a settlement error cannot fail a
-      // completed audit.
-      const locks = event.payload.renderLocks ?? [];
-      if (locks.length > 0) {
+      // Once, after the failure is recorded: a completed audit pays for what
+      // rendered, a failed one is refunded. Outside the try so a settlement
+      // error cannot fail a completed audit.
+      const reservation = event.payload.renderReservation;
+      if (reservation?.holds.length) {
         await pgStep(step, "settle-render-credits", SETTLE_RENDERING_STEP, () =>
-          settleRenderingLocks({
-            customer: billingCustomer,
-            auditId,
-            locks,
-            usage: renderUsage,
-          }),
+          failed
+            ? release(billingCustomer, reservation)
+            : settle(billingCustomer, reservation, {
+                credits: renderUsageCredits(renderUsage),
+              }),
         );
       }
     }
@@ -198,13 +196,14 @@ export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
 }
 
 function renderHoldFor(event: WorkflowEvent<AuditParams>) {
-  const locks = event.payload.renderLocks ?? [];
-  if (locks.length === 0) return undefined;
+  const reservation = event.payload.renderReservation;
+  // Self-hosted rendering holds nothing and has no limit.
+  if (!reservation?.holds.length) return undefined;
   return {
-    // The locks are taken just before the workflow is created, so its
-    // timestamp dates them, and it is the same on every replay.
+    // The hold is taken just before the workflow is created, so its
+    // timestamp dates it, and it is the same on every replay.
     deadlineAt:
       event.timestamp.getTime() + RENDERED_CRAWL_TIME_LIMIT_HOURS * 3_600_000,
-    credits: locks.reduce((sum, lock) => sum + lock.estimatedCredits, 0),
+    credits: reservation.credits,
   };
 }

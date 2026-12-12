@@ -1,8 +1,7 @@
 import { sortBy } from "remeda";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { BacklinksService } from "@/server/features/backlinks/services/BacklinksService";
-import { dataforseoPricing } from "@/server/lib/dataforseo/pricing";
-import { creditsForProviderUsd } from "@/shared/billing";
+import { prices } from "@/shared/prices";
 import { collectSpamDomains } from "@/shared/disavow";
 import {
   DEFAULT_BACKLINKS_SPAM_THRESHOLD,
@@ -24,12 +23,9 @@ const DISAVOW_MAX_PAGES = 20;
 export function estimateSpamReferringDomainsCredits(
   referringDomains: number | null,
 ) {
-  const creditsPerPage = creditsForProviderUsd(
-    dataforseoPricing.backlinks.referringDomains({
-      target: "",
-      limit: DISAVOW_PAGE_SIZE,
-    }),
-  );
+  const creditsPerPage = prices.referringDomains.credits({
+    limit: DISAVOW_PAGE_SIZE,
+  });
   const maxPages =
     referringDomains == null
       ? DISAVOW_MAX_PAGES

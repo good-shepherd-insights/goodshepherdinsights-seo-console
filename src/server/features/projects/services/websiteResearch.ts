@@ -7,13 +7,10 @@ import {
 } from "ai";
 import { z } from "zod";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
-import {
-  billResearchSpend,
-  type ResearchSpend,
-} from "@/server/billing/researchSpend";
+import { chargeResearch } from "@/server/billing/researchSpend";
+import { prices } from "@/shared/prices";
 import { requireOpenRouterCostUsd } from "@/server/lib/chatAgent";
 import { fetchLiveSerp } from "@/server/lib/dataforseo/serp";
-import { DataforseoChargedTaskError } from "@/server/lib/dataforseo/envelope";
 import { normalizeBacklinksTarget } from "@/server/lib/dataforseoBacklinksTarget";
 import { AppError } from "@/server/lib/errors";
 import {
@@ -146,7 +143,6 @@ export async function researchWebsite(
     return websiteResearchSchema.parse(preserved);
   // Each field is independent: saved context supplies the evidence, and the
   // model only receives output fields and tools for the missing information.
-  const spend: ResearchSpend[] = [];
   const sources = new Set<string>();
   let searchSucceeded = false;
   let searchOutage = false;
@@ -159,7 +155,7 @@ export async function researchWebsite(
     topicCount: needsTopics ? (missingTopics ? 5 : savedTopics.length) : 0,
     missingTopics,
   });
-  try {
+  const run = async (spend: (costUsd: number) => void) => {
     const siteUrl = project.domain ? `https://${domain}` : website;
     const site = readsSite
       ? await readSite(
@@ -235,8 +231,8 @@ export async function researchWebsite(
                   searched = true;
                   const results = await Promise.allSettled(
                     queries.map(async (keyword) => {
-                      // Searches belong to the already-admitted research task; collect
-                      // actual cost instead of reserving credits and interrupting it.
+                      // The search's cost counts toward the research charge, once
+                      // for the attempt that succeeds.
                       let response;
                       for (let attempt = 0; ; attempt++) {
                         try {
@@ -247,13 +243,6 @@ export async function researchWebsite(
                           });
                           break;
                         } catch (error) {
-                          if (error instanceof DataforseoChargedTaskError)
-                            spend.push({
-                              provider: "dataforseo",
-                              creditFeature: "keyword_research",
-                              operation: "project_website_research",
-                              costUsd: error.billing.costUsd,
-                            });
                           // DataForSEO's search engine errors (40101) usually clear
                           // within seconds. Timeouts already used their whole budget.
                           if (
@@ -267,12 +256,7 @@ export async function researchWebsite(
                           setTimeout(resolve, 1000 * 2 ** attempt),
                         );
                       }
-                      spend.push({
-                        provider: "dataforseo",
-                        creditFeature: "keyword_research",
-                        operation: "project_website_research",
-                        costUsd: response.billing.costUsd,
-                      });
+                      spend(response.billing.costUsd);
                       return {
                         keyword,
                         items: response.data
@@ -339,12 +323,7 @@ export async function researchWebsite(
             }
           : undefined,
         onStepFinish: async (step) => {
-          spend.push({
-            provider: "openrouter",
-            creditFeature: "agent",
-            costUsd: await requireOpenRouterCostUsd(step.providerMetadata),
-            operation: "project_website_research",
-          });
+          spend(await requireOpenRouterCostUsd(step.providerMetadata));
         },
       });
     });
@@ -407,7 +386,8 @@ export async function researchWebsite(
       domain,
     );
     return research;
-  } finally {
-    if (billed) await billResearchSpend(customer, spend);
-  }
+  };
+  return billed
+    ? chargeResearch(customer, prices.research, { detail: domain }, run)
+    : run(() => {});
 }

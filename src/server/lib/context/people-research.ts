@@ -9,7 +9,7 @@ import {
   publicDomain,
   publicUrl,
 } from "@/server/lib/context/metered-call";
-import { contextPricing } from "@/server/lib/context/pricing";
+import { prices } from "@/shared/prices";
 import { AppError } from "@/server/lib/errors";
 
 // --- search_people ---
@@ -184,8 +184,9 @@ export async function searchPeople(
   const json = await meteredContextCall(
     customer,
     { path: "/people/search", method: "POST", timeoutMs, body },
-    contextPricing.peopleSearch({ mode }),
-    WEB_RESEARCH_ERROR.personNotFound,
+    prices.peopleSearch,
+    { mode },
+    { notFound: WEB_RESEARCH_ERROR.personNotFound },
   );
   const data = parseContextResponse(
     "/people/search",
@@ -388,8 +389,9 @@ export async function enrichPerson(
   const json = await meteredContextCall(
     customer,
     { path: "/people/enrich", method: "POST", timeoutMs, body },
-    contextPricing.peopleEnrich(),
-    WEB_RESEARCH_ERROR.personNotFound,
+    prices.personEnrich,
+    undefined,
+    { notFound: WEB_RESEARCH_ERROR.personNotFound },
   );
   const data = parseContextResponse(
     "/people/enrich",

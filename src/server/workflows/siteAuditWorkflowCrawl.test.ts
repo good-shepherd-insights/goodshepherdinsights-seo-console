@@ -49,7 +49,7 @@ import type { RenderedPageService } from "@/server/lib/audit/rendered-page";
 import {
   estimateRenderingCredits,
   renderUsageCredits,
-} from "@/shared/audit-rendering";
+} from "@/shared/prices";
 
 const ORIGIN = "https://example.com";
 const HTML = "<html><title>A page</title><body><h1>A page</h1></body></html>";

@@ -1,22 +1,9 @@
-import {
-  applyBillingMarkupUsd,
-  creditsForProviderUsd,
-  roundUsdForBilling,
-} from "./billing";
+import { autumnSeoDataCreditsToUsd } from "./billing";
+import { prices } from "./prices";
 import type {
   RankCheckScheduleTime,
   RankTrackingConfig,
 } from "@/types/schemas/rank-tracking";
-
-// ---------------------------------------------------------------------------
-// Cost constants
-// ---------------------------------------------------------------------------
-
-/** DataForSEO task queue (standard priority): cost of first page (10 results) */
-const QUEUED_BASE_PAGE_COST_USD = 0.0006;
-
-/** DataForSEO task queue (standard priority): cost of each additional page (75% of base) */
-const QUEUED_EXTRA_PAGE_COST_USD = 0.00045;
 
 /**
  * Reads a keyword/device can get in one check: the first, and a second when
@@ -88,29 +75,8 @@ export const rankCheckCostApprovalError = (
 // Cost estimation
 // ---------------------------------------------------------------------------
 
-/**
- * DataForSEO cost for one standard-queue organic SERP read at the given depth,
- * plus the first-page price resolve_poisoned_results adds to every task.
- */
-export function costPerSerpRead(depth: number): number {
-  const pages = depth / 10;
-  return (
-    2 * QUEUED_BASE_PAGE_COST_USD + (pages - 1) * QUEUED_EXTRA_PAGE_COST_USD
-  );
-}
-
 export function pagesToDepth(pages: number): number {
   return pages * 10;
-}
-
-// Google Organic bills 5x when the keyword contains an advanced search
-// operator (docs.dataforseo.com/v3/serp/google/organic/live/advanced). The
-// docs say "contains", so match anywhere: a false match only over-holds.
-const SERP_OPERATOR_KEYWORD =
-  /(allinanchor|allintext|allintitle|allinurl|cache|define|definition|filetype|id|inanchor|info|intext|intitle|inurl|link|site):/i;
-
-export function serpKeywordCostMultiplier(keyword: string) {
-  return SERP_OPERATOR_KEYWORD.test(keyword) ? 5 : 1;
 }
 
 /**
@@ -122,40 +88,21 @@ export function estimateRankCheckCredits(
   devices: RankTrackingConfig["devices"],
   depth: number,
 ) {
-  // One entry per keyword/device pair, keyword-major like the workflow's
+  // One task per keyword/device pair, keyword-major like the workflow's
   // task list, so queued chunks group the same pairs the real posts do.
-  const checkMultipliers = keywords.flatMap((keyword) =>
-    Array<number>(devicesCount(devices)).fill(
-      serpKeywordCostMultiplier(keyword),
-    ),
+  const tasks = keywords.flatMap((keyword) =>
+    Array.from({ length: devicesCount(devices) }, () => ({ keyword })),
   );
-  const read = meteredCost(checkMultipliers, depth);
-  return {
-    costUsd: roundUsdForBilling(MAX_READS_PER_CHECK * read.costUsd),
-    costCredits: MAX_READS_PER_CHECK * read.costCredits,
-  };
-}
-
-function meteredCost(checkMultipliers: number[], depth: number) {
-  let costUsd = 0;
-  let costCredits = 0;
-
-  // Metering rounds and ceilings each provider call independently, and a read
-  // posts up to MAX_TASKS_PER_POST pairs per call. Summing one aggregate and
-  // rounding once can therefore understate the credits actually charged.
-  for (
-    let offset = 0;
-    offset < checkMultipliers.length;
-    offset += MAX_TASKS_PER_POST
-  ) {
-    const callMultiplier = checkMultipliers
-      .slice(offset, offset + MAX_TASKS_PER_POST)
-      .reduce((sum, multiplier) => sum + multiplier, 0);
-    const callRawUsd = callMultiplier * costPerSerpRead(depth);
-    costUsd += applyBillingMarkupUsd(callRawUsd);
-    costCredits += creditsForProviderUsd(callRawUsd);
-  }
-  return { costUsd, costCredits };
+  // Each post of up to MAX_TASKS_PER_POST pairs is its own charge, rounded on
+  // its own, so one aggregate rounded once could understate the total.
+  let readCredits = 0;
+  for (let offset = 0; offset < tasks.length; offset += MAX_TASKS_PER_POST)
+    readCredits += prices.rankCheck.credits({
+      depth,
+      tasks: tasks.slice(offset, offset + MAX_TASKS_PER_POST),
+    });
+  const costCredits = MAX_READS_PER_CHECK * readCredits;
+  return { costUsd: autumnSeoDataCreditsToUsd(costCredits), costCredits };
 }
 
 // ---------------------------------------------------------------------------

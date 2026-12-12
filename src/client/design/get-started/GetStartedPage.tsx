@@ -169,7 +169,7 @@ export function GetStartedPage({ projectId }: { projectId: string }) {
             go
           </span>
         </div>
-        <SetupBar ready={setup.ready} />
+        <SetupBar ready={setup.ready} skipped={setup.skipped} />
         <p className="text-sm text-muted-foreground">
           Each step turns on one or more cards on your Overview. You can stop
           any time and pick up at the same step.
@@ -279,9 +279,8 @@ export function GetStartedPage({ projectId }: { projectId: string }) {
                 <p className="text-foreground/80">{current.why}</p>
               </div>
             </div>
-            <div className="border-t pt-4">{content.main}</div>
+            <div className="flex flex-col gap-4 border-t pt-4">{content}</div>
           </div>
-          {content.added}
           {save.isError ? (
             <p role="alert" className="text-sm text-destructive">
               Could not save your place. Try again.

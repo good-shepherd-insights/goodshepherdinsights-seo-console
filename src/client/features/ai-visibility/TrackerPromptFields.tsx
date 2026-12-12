@@ -13,6 +13,7 @@ import {
   MAX_PROMPTS_PER_ADDITION,
   type TrackerDraft,
 } from "./TrackerTrackingFields";
+import { useKeywordSuggestions } from "@/client/features/projects/contextSuggestions";
 import { TopicField } from "./TopicField";
 
 export function TrackerPromptFields({
@@ -29,6 +30,7 @@ export function TrackerPromptFields({
   onGeneratingChange: (pending: boolean) => void;
 }) {
   const promptsId = useId();
+  const keywords = useKeywordSuggestions(projectId);
   const group = value.topic;
   const topicPrompts = state.prompts.filter(
     (prompt) => !prompt.archived && prompt.topic === group.name,
@@ -78,6 +80,7 @@ export function TrackerPromptFields({
         topics={state.topics}
         value={group.name}
         onChange={(name) => update({ name })}
+        suggestions={keywords}
       />
       {topicPrompts.length > 0 &&
         topicPrompts.every((prompt) => prompt.paused) && (

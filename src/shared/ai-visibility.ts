@@ -30,18 +30,6 @@ export function aiEngineUsesModelApi(
 ): engine is AiModelApiEngine {
   return engine === "claude" || engine === "perplexity";
 }
-/**
- * Raw DataForSEO USD for one answer, standard queue. AI Overviews is one
- * organic SERP page ($0.0006) plus the async overview load ($0.0006). AI Mode
- * is one AI Mode SERP task.
- */
-export const AI_RECORD_COST_USD = 0.0012;
-/**
- * Raw DataForSEO USD for one live answer, used by manual runs. AI Overviews is
- * one live organic SERP page ($0.002) plus the async overview load ($0.002).
- * AI Mode is one live AI Mode SERP task.
- */
-export const AI_LIVE_RECORD_COST_USD = 0.004;
 export type AiScheduleInterval = "daily" | "weekly" | "monthly";
 export type AiObservationStatus = "pending" | "completed" | "failed";
 /** Prompts without a chosen topic are grouped here. */
@@ -168,10 +156,9 @@ export interface AiCostEstimate {
   promptCount: number;
   engineCount: number;
   observations: number;
-  providerCostUsd: number;
   costUsd: number;
   costCredits: number;
-  /** A one-off Run now check collects live answers, at the live price. */
+  /** A one-off Run now check collects live answers; self-hosted, at the live price. */
   runNowCostUsd: number;
   runNowCostCredits: number;
   scheduleInterval: AiScheduleInterval;

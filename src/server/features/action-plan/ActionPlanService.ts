@@ -3,10 +3,12 @@ import { sortBy } from "remeda";
 import type { EnsuredProject } from "@/middleware/ensure-user/types";
 import { z } from "zod";
 import { ActionPlanRepository } from "@/server/features/action-plan/ActionPlanRepository";
+import { AiVisibilityRepository } from "@/server/features/ai-visibility/repositories/AiVisibilityRepository";
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
 import { DashboardToolRunService } from "@/server/features/dashboard/services/DashboardToolRunService";
 import { Ga4Service } from "@/server/features/ga4/services/Ga4Service";
 import { GscService } from "@/server/features/gsc/services/GscService";
+import { KeywordResearchRepository } from "@/server/features/keywords/repositories/KeywordResearchRepository";
 import { LocalSeoService } from "@/server/features/local-seo/services/LocalSeoService";
 import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
 import { SavedResultRepository } from "@/server/features/saved-results/SavedResultRepository";
@@ -66,7 +68,7 @@ async function buildPlan(project: Project): Promise<ActionPlan> {
       ProjectContextRepository.listSections(project.id),
       ProjectContextRepository.listCompetitors(project.id),
       readAudit(project),
-      readSearchConsole(project.id),
+      readSearchConsole(project),
       readLocal(project.id),
       readBacklinks(project),
       readAi(project.id),
@@ -505,13 +507,46 @@ async function readAudit(project: Project) {
   };
 }
 
-async function readSearchConsole(projectId: string) {
+const STOP_WORDS = new Set(
+  "the and for you your with this that are how what from near best".split(" "),
+);
+const wordsOf = (text: string) =>
+  (text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter(
+    (word) => !STOP_WORDS.has(word),
+  );
+
+/** Words from the business's topics, saved keywords, name and domain. */
+async function businessWords(project: Project) {
+  const [topics, saved] = await Promise.all([
+    AiVisibilityRepository.listResearchKeywords(project.id),
+    KeywordResearchRepository.listSavedKeywordsByProject({
+      projectId: project.id,
+    }),
+  ]);
+  return new Set(
+    wordsOf(
+      [
+        project.name,
+        project.domain?.split(".")[0] ?? "",
+        ...topics,
+        ...saved.rows.map(({ row }) => row.keyword),
+      ].join(" "),
+    ),
+  );
+}
+
+/** A search the plan may suggest: it shares a word with the business. */
+export const relatesToBusiness = (query: string, words: Set<string>) =>
+  wordsOf(query).some((word) => words.has(word));
+
+async function readSearchConsole(project: Project) {
+  const projectId = project.id;
   const connection = await GscService.getConnection(projectId).catch(
     () => null,
   );
   if (!connection) return null;
   try {
-    const [totals, queries] = await Promise.all([
+    const [totals, queries, words] = await Promise.all([
       GscService.getPerformance({ projectId, dateRange: "last_28_days" }),
       GscService.getPerformance({
         projectId,
@@ -519,13 +554,16 @@ async function readSearchConsole(projectId: string) {
         dimensions: ["query"],
         rowLimit: 1000,
       }),
+      businessWords(project),
     ]);
     const total = totals.rows[0];
     // Just past page 1, with the most searches: the quickest search to move.
     const nearPageOne = sortBy(
       queries.rows.flatMap((row) => {
         const query = row.keys?.[0];
+        // Searches unrelated to the business (e.g. Google's own snippet text) never become a step.
         return query &&
+          relatesToBusiness(query, words) &&
           row.position !== undefined &&
           row.position > 8 &&
           row.position <= 20 &&

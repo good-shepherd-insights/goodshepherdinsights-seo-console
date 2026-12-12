@@ -10,7 +10,7 @@ import {
   publicDomain,
   publicUrl,
 } from "@/server/lib/context/metered-call";
-import { contextPricing } from "@/server/lib/context/pricing";
+import { prices } from "@/shared/prices";
 import {
   getBrandProfile,
   searchNews,
@@ -91,8 +91,9 @@ async function searchWeb(
         timeoutOpts,
       },
     },
-    contextPricing.search(input),
-    WEB_RESEARCH_ERROR.searchNotFound,
+    prices.webSearch,
+    input,
+    { notFound: WEB_RESEARCH_ERROR.searchNotFound, detail: input.query },
   );
   const data = parseContextResponse("/web/search", searchResponseSchema, json);
   return {
@@ -160,8 +161,9 @@ async function mapWebsite(
         "timeoutOpts[behavior]": timeoutOpts.behavior,
       },
     },
-    contextPricing.map(input),
-    WEB_RESEARCH_ERROR.domainNotFound,
+    prices.webMap,
+    input,
+    { notFound: WEB_RESEARCH_ERROR.domainNotFound, detail: domain },
   );
   const data = parseContextResponse("/web/urls", mapResponseSchema, json);
   return {
@@ -227,8 +229,9 @@ async function crawlWebsite(
         timeoutOpts,
       },
     },
-    contextPricing.crawl({ maxPages }),
-    WEB_RESEARCH_ERROR.pageNotFound,
+    prices.webCrawl,
+    { maxPages },
+    { notFound: WEB_RESEARCH_ERROR.pageNotFound, detail: url },
   );
   const data = parseContextResponse("/web/crawl", crawlResponseSchema, json);
   return {

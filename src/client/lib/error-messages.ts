@@ -38,6 +38,7 @@ const STANDARD_MESSAGES: Record<ErrorCode, string> = {
     : "JavaScript rendering isn't available right now. Run the audit without it.",
   FORBIDDEN: "You do not have access to this resource.",
   NOT_FOUND: "The requested resource was not found.",
+  NOT_SAVED: "Nothing saved yet. Run it to get the result.",
   AUDIT_CAPACITY_REACHED:
     "You've reached audit capacity for your account. Delete old audits from your projects to start a new one.",
   AUDIT_PAGE_LIMIT_EXCEEDED: `Free plan audits are limited to ${FREE_MAX_AUDIT_PAGES} pages. Upgrade to run larger audits.`,

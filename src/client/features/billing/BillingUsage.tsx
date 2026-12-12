@@ -88,7 +88,7 @@ function Charges({ charges }: { charges: BillingUsageData["charges"] }) {
               </p>
             </div>
             <span className="shrink-0 tabular-nums">
-              {charge.credits.toLocaleString("en-US")} credits
+              {charge.credits.toLocaleString("en-US")} {charge.unit}
             </span>
           </li>
         ))}

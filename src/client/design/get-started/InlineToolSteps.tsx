@@ -1,7 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QueryError } from "@/client/components/QueryState";
 import { Button } from "@/client/components/ui/button";
+import {
+  SuggestionChips,
+  useSiteSuggestions,
+} from "@/client/features/projects/contextSuggestions";
 import { parseDbTimestamp } from "@/client/lib/db-timestamp";
 import {
   getErrorCode,
@@ -134,11 +138,17 @@ function LookupStep({
   domain,
   run,
   label,
-}: StepProps & { run: (domain: string) => Promise<unknown>; label: string }) {
+  suggestions = [],
+}: StepProps & {
+  run: (domain: string) => Promise<unknown>;
+  label: string;
+  /** Other domains to pick; the button runs the picked one. */
+  suggestions?: string[];
+}) {
   const queryClient = useQueryClient();
   const lookup = useMutation({
     meta: { errorToast: false },
-    mutationFn: () => run(domain!),
+    mutationFn: run,
     onSuccess: () =>
       Promise.all(
         [dashboardSetupKey(projectId), ["dashboardToolRuns", projectId]].map(
@@ -146,14 +156,24 @@ function LookupStep({
         ),
       ),
   });
+  const [picked, setPicked] = useState<string | null>(null);
   if (!domain) return <NoWebsite />;
+  const target = picked ?? domain;
   return (
     <>
       <div className={row}>
-        <Button onClick={() => lookup.mutate()} pending={lookup.isPending}>
-          {label} {domain}
+        <Button
+          onClick={() => lookup.mutate(target)}
+          pending={lookup.isPending}
+        >
+          {label} {target}
         </Button>
       </div>
+      <SuggestionChips
+        items={[domain, ...suggestions].filter((site) => site !== target)}
+        disabled={lookup.isPending}
+        onPick={setPicked}
+      />
       {lookup.isError ? (
         <QueryError
           variant="inline"
@@ -181,11 +201,13 @@ export function InlineBacklinksStep({ projectId, domain }: StepProps) {
 }
 
 export function InlineDomainStep({ projectId, domain }: StepProps) {
+  const { competitors } = useSiteSuggestions(projectId);
   return (
     <LookupStep
       projectId={projectId}
       domain={domain}
       label="Look up"
+      suggestions={competitors}
       run={(target) =>
         getDomainOverview({
           data: {

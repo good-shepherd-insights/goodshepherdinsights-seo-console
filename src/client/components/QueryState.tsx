@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { UseQueryResult } from "@tanstack/react-query";
+import type { QueryKey, UseQueryResult } from "@tanstack/react-query";
+import { isNotSaved, RunButton } from "@/client/components/SavedResult";
 import {
   getErrorCode,
   getStandardErrorMessage,
@@ -21,6 +22,7 @@ export function QueryError({
   isRetrying = false,
   variant,
   title,
+  runKeys,
 }: {
   /** Omit to always show `fallback`, for errors the page words itself. */
   error?: unknown;
@@ -35,7 +37,11 @@ export function QueryError({
   isRetrying?: boolean;
   variant?: "inline" | "card" | "page";
   title?: string;
+  /** A paid result's query keys: with no saved copy, Run fetches it. */
+  runKeys?: QueryKey[];
 }) {
+  if (runKeys && isNotSaved(error ?? cause))
+    return <RunButton queryKeys={runKeys} />;
   if (getErrorCode(error ?? cause) === "INSUFFICIENT_CREDITS") {
     return <InsufficientCreditsError variant={variant} title={title} />;
   }

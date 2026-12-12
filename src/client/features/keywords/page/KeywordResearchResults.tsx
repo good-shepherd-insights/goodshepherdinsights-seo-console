@@ -354,6 +354,7 @@ function KeywordDetailPanel({ controller }: Props) {
           canLoadMore={controller.canLoadMoreSerp}
           error={controller.serpError}
           outOfCredits={controller.serpOutOfCredits}
+          runKeys={controller.serpNotSaved ? [controller.serpQueryKey] : null}
           onRetry={controller.retrySerp}
           retrying={controller.serpRetrying}
           deepFetchFailed={controller.deepFetchFailed}

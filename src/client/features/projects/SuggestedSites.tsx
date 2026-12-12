@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { DomainFavicon } from "@/client/features/ai-visibility/DomainFavicon";
-import { projectContextQueryKey } from "@/client/features/projects/project-context/shared";
-import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
-import { getProjectContext } from "@/serverFunctions/projectContext";
+import { useSiteSuggestions } from "@/client/features/projects/contextSuggestions";
 
 const MAX_COMPETITORS = 3;
 
@@ -23,19 +20,12 @@ export function SuggestedSites({
   projectId: string;
   renderLink: (domain: string, props: ClickableProps) => ReactNode;
 }) {
-  const projectsQuery = useQuery(projectsQueryOptions());
-  const contextQuery = useQuery({
-    queryKey: projectContextQueryKey(projectId),
-    queryFn: () => getProjectContext({ data: { projectId } }),
-  });
-  const ownDomain = projectsQuery.data?.find(
-    (project) => project.id === projectId,
-  )?.domain;
+  const { domain, competitors } = useSiteSuggestions(projectId);
   const sites = [
-    ...(ownDomain ? [{ domain: ownDomain, note: "Your website" }] : []),
-    ...(contextQuery.data?.competitors ?? [])
+    ...(domain ? [{ domain, note: "Your website" }] : []),
+    ...competitors
       .slice(0, MAX_COMPETITORS)
-      .map((competitor) => ({ domain: competitor.domain, note: "Competitor" })),
+      .map((competitor) => ({ domain: competitor, note: "Competitor" })),
   ];
   if (sites.length === 0) return null;
 

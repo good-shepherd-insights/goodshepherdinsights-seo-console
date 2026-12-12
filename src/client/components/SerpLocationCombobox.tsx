@@ -29,6 +29,8 @@ type Props = {
   placeholder?: string;
   id?: string;
   invalid?: boolean;
+  /** Only these location types, listed by place with its region beside it. */
+  types?: readonly string[];
 };
 
 function useDebounce<T>(value: T, delayMs: number): T {
@@ -74,13 +76,19 @@ function selectedItem(value: string | undefined): LocationItem | null {
     : null;
 }
 
-function LocationResults() {
+function LocationResults({ byPlace }: { byPlace: boolean }) {
   return (
     <ComboboxList>
       {(item: LocationItem) => (
         <ComboboxItem key={item.locationName} value={item}>
-          <span className="truncate">{item.displayLabel}</span>
-          {item.locationType ? (
+          <span className="truncate">
+            {byPlace ? item.locationName.split(",")[0] : item.displayLabel}
+          </span>
+          {byPlace ? (
+            <span className="ml-auto text-[13px] text-muted-foreground">
+              {item.locationName.split(",")[1]}
+            </span>
+          ) : item.locationType ? (
             <Badge variant="secondary" size="sm" className="ml-auto">
               {item.locationType}
             </Badge>
@@ -99,6 +107,7 @@ export function SerpLocationCombobox({
   placeholder = "Search cities...",
   id,
   invalid,
+  types,
 }: Props) {
   // The list lines up with the whole field, not only the text input.
   const anchor = useComboboxAnchor();
@@ -107,7 +116,11 @@ export function SerpLocationCombobox({
 
   return (
     <Combobox
-      items={results}
+      items={
+        types
+          ? results.filter((item) => types.includes(item.locationType))
+          : results
+      }
       value={selectedItem(value)}
       // The server already matched the query.
       filter={null}
@@ -146,7 +159,7 @@ export function SerpLocationCombobox({
           wider than a compact field, so the list sizes to its content. */}
       <ComboboxContent anchor={anchor} className="w-max">
         <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
-        <LocationResults />
+        <LocationResults byPlace={Boolean(types)} />
       </ComboboxContent>
     </Combobox>
   );

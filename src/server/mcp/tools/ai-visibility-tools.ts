@@ -262,7 +262,7 @@ export const estimateAiVisibilityCostTool = defineAiTool({
   output: aiCostOutput,
   readOnly: true,
   description:
-    "Estimate what AI visibility checks cost, without collecting answers: one scheduled check, a one-off check, and a month of a daily, weekly, or monthly schedule. Pass patch to price proposed settings, or promptIds to price only those prompts. costUsd prices each scheduled check; runNowCostUsd prices a one-off check, which collects live answers sooner at a higher price. Uses no credits. To run a one-off check, pass runNowCostUsd to run_ai_visibility_check as maxCostUsd.",
+    "Estimate what AI visibility checks cost, without collecting answers: one scheduled check, a one-off check, and a month of a daily, weekly, or monthly schedule. Pass patch to price proposed settings, or promptIds to price only those prompts. costUsd prices each scheduled check; runNowCostUsd prices a one-off check, which collects live answers sooner (self-hosted, at DataForSEO's higher live price). Uses no credits. To run a one-off check, pass runNowCostUsd to run_ai_visibility_check as maxCostUsd.",
   execute: (s, a) => s.estimateCost(a),
   summarize: (d) =>
     `${d.observations} answers: $${d.costUsd.toFixed(4)} (${d.costCredits} credits) per scheduled check, $${d.runNowCostUsd.toFixed(4)} (${d.runNowCostCredits} credits) to run now. Estimate on the ${d.scheduleInterval} schedule: $${d.monthlyCostUsd.toFixed(2)}/month (${d.checksPerMonth} ${d.checksPerMonth === 1 ? "check" : "checks"}).${d.warnings.length ? ` Warnings: ${d.warnings.join("; ")}` : ""}`,

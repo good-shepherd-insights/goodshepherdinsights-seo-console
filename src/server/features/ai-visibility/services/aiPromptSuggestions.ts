@@ -4,10 +4,8 @@ import { aiTopics } from "./aiVisibilityConfiguration";
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
 import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
 import { type BillingCustomerContext } from "@/server/billing/subscription";
-import {
-  billResearchSpend,
-  withResearchAdmission,
-} from "@/server/billing/researchSpend";
+import { chargeResearch } from "@/server/billing/researchSpend";
+import { prices } from "@/shared/prices";
 import { requireOpenRouterCostUsd } from "@/server/lib/chatAgent";
 import {
   buildChatAgentModel,
@@ -63,10 +61,14 @@ export async function generateAiPrompts(
       "VALIDATION_ERROR",
       "Archive unused prompts before generating more.",
     );
-  const result = await withResearchAdmission(
+  const result = await chargeResearch(
     customer,
-    "You need usage credits to generate prompts.",
-    async () =>
+    prices.research,
+    {
+      detail: topicName ?? project.domain,
+      creditFeature: "ai_prompt_responses",
+    },
+    async (spend) =>
       generateText({
         model: buildChatAgentModel(
           await requireOpenRouterAccess(),
@@ -97,17 +99,8 @@ export async function generateAiPrompts(
           existingPrompts: config?.prompts.map((prompt) => prompt.text) ?? [],
           excludedPrompts: input.excludePrompts.filter(Boolean),
         }),
-        // Admitted above, so settle the actual cost even if credits ran out since.
         onStepFinish: async (step) => {
-          const costUsd = await requireOpenRouterCostUsd(step.providerMetadata);
-          await billResearchSpend({ ...customer, projectId: input.projectId }, [
-            {
-              provider: "openrouter",
-              creditFeature: "agent",
-              operation: "ai_prompt_generation",
-              costUsd,
-            },
-          ]);
+          spend(await requireOpenRouterCostUsd(step.providerMetadata));
         },
       }),
   );

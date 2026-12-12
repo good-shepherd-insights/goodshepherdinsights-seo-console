@@ -149,4 +149,24 @@ describe("assertOk", () => {
       }
     }
   });
+
+  it("throws an unbilled invalid field as VALIDATION_ERROR, logging the field but not its value", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const task = {
+      status_code: 40501,
+      status_message: "Invalid Field: 'target'.",
+      path: ["v3", "backlinks", "summary", "live"],
+      cost: 0,
+      result_count: 0,
+      data: { target: "customer.example" },
+    };
+    expect(() => assertOk({ status_code: 20000, tasks: [task] })).toThrow(
+      expect.objectContaining({ code: "VALIDATION_ERROR" }),
+    );
+    expect(warn).toHaveBeenCalledWith("dataforseo.invalid-field", {
+      event: "dataforseo.invalid-field",
+      path: "/v3/backlinks/summary/live",
+      field: "target",
+    });
+  });
 });

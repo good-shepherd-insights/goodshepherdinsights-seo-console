@@ -9,7 +9,6 @@ export const SETUP_CARDS: { id: OverviewCardId; label: string }[] = [
   { id: "newQueries", label: "New keywords" },
   { id: "audit", label: "Site health" },
   { id: "ga4", label: "Google Analytics" },
-  { id: "keywordResearch", label: "Keyword research" },
   { id: "savedKeywords", label: "Saved keywords" },
   { id: "rankTracking", label: "Rank tracking" },
   { id: "localSeo", label: "Local SEO" },
@@ -100,7 +99,7 @@ export const SETUP_STEPS: SetupStep[] = [
     get: "How often people search for a keyword and the ones related to it, how hard each is to rank for, and a list of the ones you save.",
     why: "Knowing what people search for tells you which pages to write and which words to use on them.",
     nudge: "research keywords to see what people search for.",
-    cards: ["keywordResearch", "savedKeywords"],
+    cards: ["savedKeywords"],
   },
   {
     id: "rank_tracking",

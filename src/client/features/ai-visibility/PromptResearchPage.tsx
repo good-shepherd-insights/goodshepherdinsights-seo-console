@@ -23,16 +23,13 @@ import { PromptResearchKeyword } from "./PromptResearchKeyword";
 import {
   AiQueryError,
   aiResearchKeywordsQueryOptions,
+  aiVisibilityKey,
   useAiVisibilityTracker,
 } from "./shared";
 import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 import { isHostedClientAuthMode } from "@/lib/auth-mode";
-import { applyBillingMarkupUsd } from "@/shared/billing";
-
-// One llm_mentions search of 100 prompts per keyword: $0.1 per request plus
-// $0.001 per row (RESEARCH_LIMIT in aiPromptResearch.ts). Hosted customers are
-// billed the marked-up USD; self-hosted users pay DataForSEO the raw rate.
-const KEYWORD_RESEARCH_RAW_COST_USD = 0.2;
+import { prices } from "@/shared/prices";
+import { runOnSubmit } from "@/client/components/SavedResult";
 
 export function PromptResearchPage({
   projectId,
@@ -101,6 +98,11 @@ export function PromptResearchPage({
               projectId={projectId}
               state={state}
               keyword={keyword}
+              runCredits={
+                isHostedClientAuthMode()
+                  ? prices.promptResearch.credits()
+                  : undefined
+              }
             />
           ) : (
             <KeywordList projectId={projectId} />
@@ -218,6 +220,9 @@ function KeywordSearch({
           setError("Enter a keyword.");
           return;
         }
+        runOnSubmit([
+          [...aiVisibilityKey(projectId), "research", draft.trim()],
+        ]);
         void navigate({
           to: "/p/$projectId/ai-visibility/research",
           params: { projectId },
@@ -227,17 +232,14 @@ function KeywordSearch({
       error={error}
       errorId="ai-keyword-research-error"
       secondRow={
-        <p
-          id="ai-keyword-research-cost"
-          className="text-xs text-muted-foreground"
-        >
-          About $
-          {(isHostedClientAuthMode()
-            ? applyBillingMarkupUsd(KEYWORD_RESEARCH_RAW_COST_USD)
-            : KEYWORD_RESEARCH_RAW_COST_USD
-          ).toFixed(2)}{" "}
-          in credits per keyword.
-        </p>
+        isHostedClientAuthMode() ? (
+          <p
+            id="ai-keyword-research-cost"
+            className="text-xs text-muted-foreground"
+          >
+            Up to {prices.promptResearch.credits()} credits per keyword.
+          </p>
+        ) : undefined
       }
     >
       <SearchInput

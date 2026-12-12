@@ -208,7 +208,7 @@ export function DashboardPage({ projectId }: { projectId: string }) {
         {setupOpen ? (
           <GetStartedPanel projectId={projectId} />
         ) : setupLoaded ? (
-          <ActionPlanStrip projectId={projectId} />
+          <ActionPlanStrip projectId={projectId} setup={setup} />
         ) : null}
 
         <WorkspaceMergeBanner />

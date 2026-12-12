@@ -7,7 +7,7 @@ import {
   parseContextResponse,
   WEB_RESEARCH_ERROR,
 } from "@/server/lib/context/metered-call";
-import { contextPricing } from "@/server/lib/context/pricing";
+import { prices } from "@/shared/prices";
 import { AppError } from "@/server/lib/errors";
 
 const companySearchResponseSchema = z.object({
@@ -131,8 +131,9 @@ export async function searchCompanies(
         ...(input.cursor && { cursor: input.cursor }),
       },
     },
-    contextPricing.companySearch({ mode: input.mode }),
-    WEB_RESEARCH_ERROR.companyNotFound,
+    prices.companySearch,
+    { mode: input.mode },
+    { notFound: WEB_RESEARCH_ERROR.companyNotFound, detail: input.query },
   );
   const data = parseContextResponse(
     "/company/search",

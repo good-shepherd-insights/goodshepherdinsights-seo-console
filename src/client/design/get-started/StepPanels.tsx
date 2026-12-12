@@ -1,7 +1,6 @@
-/* eslint-disable max-lines -- the get-started steps stay colocated */
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
@@ -17,20 +16,14 @@ import {
   BacklinksCard,
   CompetitorsCard,
   DomainOverviewCard,
-  KeywordResearchCard,
 } from "@/client/features/dashboard/ToolRunCards";
-import {
-  LocalSeoCard,
-  RankTrackingCard,
-  SavedKeywordsCard,
-} from "@/client/features/dashboard/TrackingCards";
-import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
-import type { DashboardActivation } from "@/server/features/dashboard/services/DashboardService";
-import type { DashboardSetup } from "@/server/features/dashboard/services/DashboardSetupService";
 import {
   getDashboardOverview,
   getDashboardToolRuns,
 } from "@/serverFunctions/dashboard";
+import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
+import type { DashboardActivation } from "@/server/features/dashboard/services/DashboardService";
+import type { DashboardSetup } from "@/server/features/dashboard/services/DashboardSetupService";
 import type { DashboardSetupStepId } from "@/types/schemas/dashboard";
 import {
   validateAnswer,
@@ -54,46 +47,6 @@ type Answers = ReturnType<typeof useProjectAnswers>;
 const fieldClass = "flex min-w-0 flex-[1_1_220px] flex-col gap-1.5";
 const fieldLabel = "text-sm text-muted-foreground";
 const fromOnboarding = "text-sm text-success";
-
-/** The dashboard cards a step filled, as the dashboard shows them. */
-function AddedToDashboard({
-  projectId,
-  children,
-}: {
-  projectId: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-medium">Added to your dashboard</h3>
-        <Link
-          to="/p/$projectId"
-          params={{ projectId }}
-          className="text-sm underline-offset-4 hover:underline"
-        >
-          See dashboard
-        </Link>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function useToolRuns(projectId: string) {
-  return useQuery({
-    queryKey: ["dashboardToolRuns", projectId],
-    queryFn: () => getDashboardToolRuns({ data: { projectId } }),
-    refetchOnMount: "always",
-  });
-}
-
-function useOverview(projectId: string) {
-  return useQuery({
-    queryKey: ["dashboardOverview", projectId],
-    queryFn: () => getDashboardOverview({ data: { projectId } }),
-  });
-}
 
 function WebsiteBody({
   projectId,
@@ -251,54 +204,40 @@ function BusinessBody({
   );
 }
 
-function AuditPreview({ projectId }: { projectId: string }) {
-  const overview = useOverview(projectId).data;
-  if (!overview) return null;
-  return (
-    <AddedToDashboard projectId={projectId}>
-      <AuditHealthCard projectId={projectId} audit={overview.audit} />
-    </AddedToDashboard>
-  );
+/** A finished run's results, as its dashboard card shows them. */
+function AuditResults({ projectId }: { projectId: string }) {
+  const overview = useQuery({
+    queryKey: ["dashboardOverview", projectId],
+    queryFn: () => getDashboardOverview({ data: { projectId } }),
+  }).data;
+  return overview ? (
+    <AuditHealthCard projectId={projectId} audit={overview.audit} />
+  ) : null;
 }
 
-function ToolRunsPreview({
+function ToolRunResults({
   projectId,
   step,
 }: {
   projectId: string;
-  step: "keywords" | "backlinks" | "competitors";
+  step: "backlinks" | "competitors";
 }) {
-  const runs = useToolRuns(projectId).data;
+  const runs = useQuery({
+    queryKey: ["dashboardToolRuns", projectId],
+    queryFn: () => getDashboardToolRuns({ data: { projectId } }),
+  }).data;
   if (!runs) return null;
-  return (
-    <AddedToDashboard projectId={projectId}>
-      {step === "keywords" ? (
-        <>
-          <KeywordResearchCard
-            projectId={projectId}
-            run={runs.keywordResearch}
-          />
-          <SavedKeywordsCard projectId={projectId} />
-        </>
-      ) : step === "backlinks" ? (
-        <BacklinksCard projectId={projectId} run={runs.backlinks} />
-      ) : (
-        <>
-          <DomainOverviewCard projectId={projectId} run={runs.domainOverview} />
-          <CompetitorsCard
-            projectId={projectId}
-            competitors={runs.competitors}
-          />
-        </>
-      )}
-    </AddedToDashboard>
+  return step === "backlinks" ? (
+    <BacklinksCard projectId={projectId} run={runs.backlinks} />
+  ) : (
+    <>
+      <DomainOverviewCard projectId={projectId} run={runs.domainOverview} />
+      <CompetitorsCard projectId={projectId} competitors={runs.competitors} />
+    </>
   );
 }
 
-/**
- * The current step's own content: what goes in its panel, and the dashboard
- * cards it filled, shown under the panel once they have something.
- */
+/** The current step's own content, shown in its panel. */
 export function stepContent({
   step,
   projectId,
@@ -311,121 +250,91 @@ export function stepContent({
   activation: DashboardActivation;
   setup: DashboardSetup;
   answers: Answers;
-}): { main: ReactNode; added?: ReactNode } {
-  const { ready, onboardingCompleted } = setup;
+}): ReactNode {
+  const { onboardingCompleted, ready } = setup;
+  const domain = activation.domain;
   switch (step) {
     case "website":
-      return {
-        main: (
-          <WebsiteBody
-            projectId={projectId}
-            answers={answers}
-            onboardingCompleted={onboardingCompleted}
-          />
-        ),
-      };
+      return (
+        <WebsiteBody
+          projectId={projectId}
+          answers={answers}
+          onboardingCompleted={onboardingCompleted}
+        />
+      );
     case "business":
-      return {
-        main: (
-          <BusinessBody
-            projectId={projectId}
-            answers={answers}
-            onboardingCompleted={onboardingCompleted}
-          />
-        ),
-      };
+      return (
+        <BusinessBody
+          projectId={projectId}
+          answers={answers}
+          onboardingCompleted={onboardingCompleted}
+        />
+      );
     case "gsc":
-      return {
-        main: <GoogleConnectionCard provider="gsc" projectId={projectId} />,
-        added: ready.gsc ? (
-          <AddedToDashboard projectId={projectId}>
-            <GscCard
-              projectId={projectId}
-              connected
-              siteUrl={activation.gsc.siteUrl}
-            />
-            <DashboardNewQueries
-              projectId={projectId}
-              connected
-              siteUrl={activation.gsc.siteUrl}
-            />
-          </AddedToDashboard>
-        ) : null,
-      };
+      return (
+        <>
+          <GoogleConnectionCard provider="gsc" projectId={projectId} />
+          {ready.gsc ? (
+            <>
+              <GscCard
+                projectId={projectId}
+                connected
+                siteUrl={activation.gsc.siteUrl}
+              />
+              <DashboardNewQueries
+                projectId={projectId}
+                connected
+                siteUrl={activation.gsc.siteUrl}
+              />
+            </>
+          ) : null}
+        </>
+      );
     case "ga4":
-      return {
-        main: <GoogleConnectionCard provider="ga4" projectId={projectId} />,
-        added: ready.ga4 ? (
-          <AddedToDashboard projectId={projectId}>
+      return (
+        <>
+          <GoogleConnectionCard provider="ga4" projectId={projectId} />
+          {ready.ga4 ? (
             <Ga4Card
               projectId={projectId}
               connected
               propertyName={activation.ga4.propertyDisplayName}
             />
-          </AddedToDashboard>
-        ) : null,
-      };
+          ) : null}
+        </>
+      );
     case "audit":
-      return {
-        main: (
-          <InlineAuditStep projectId={projectId} domain={activation.domain} />
-        ),
-        added: ready.audit ? <AuditPreview projectId={projectId} /> : null,
-      };
+      return (
+        <>
+          <InlineAuditStep projectId={projectId} domain={domain} />
+          {ready.audit ? <AuditResults projectId={projectId} /> : null}
+        </>
+      );
     case "keywords":
-      return {
-        main: <InlineKeywordsStep projectId={projectId} />,
-        added:
-          ready.keywordResearch || ready.savedKeywords ? (
-            <ToolRunsPreview projectId={projectId} step="keywords" />
-          ) : null,
-      };
+      return <InlineKeywordsStep projectId={projectId} />;
     case "rank_tracking":
-      return {
-        main: (
-          <InlineRankTrackingStep
-            projectId={projectId}
-            domain={activation.domain}
-          />
-        ),
-        added: ready.rankTracking ? (
-          <AddedToDashboard projectId={projectId}>
-            <RankTrackingCard projectId={projectId} />
-          </AddedToDashboard>
-        ) : null,
-      };
+      return <InlineRankTrackingStep projectId={projectId} domain={domain} />;
     case "local_seo":
-      return {
-        main: <InlineLocalSeoStep projectId={projectId} />,
-        added: ready.localSeo ? (
-          <AddedToDashboard projectId={projectId}>
-            <LocalSeoCard projectId={projectId} />
-          </AddedToDashboard>
-        ) : null,
-      };
+      return <InlineLocalSeoStep projectId={projectId} />;
     case "backlinks":
-      return {
-        main: (
-          <InlineBacklinksStep
-            projectId={projectId}
-            domain={activation.domain}
-          />
-        ),
-        added: ready.backlinks ? (
-          <ToolRunsPreview projectId={projectId} step="backlinks" />
-        ) : null,
-      };
+      return (
+        <>
+          <InlineBacklinksStep projectId={projectId} domain={domain} />
+          {ready.backlinks ? (
+            <ToolRunResults projectId={projectId} step="backlinks" />
+          ) : null}
+        </>
+      );
     case "competitors":
-      return {
-        main: (
-          <InlineDomainStep projectId={projectId} domain={activation.domain} />
-        ),
-        added:
-          ready.domainOverview || ready.competitors ? (
-            <ToolRunsPreview projectId={projectId} step="competitors" />
-          ) : null,
-      };
+      return (
+        <>
+          <InlineDomainStep projectId={projectId} domain={domain} />
+          {ready.domainOverview || ready.competitors ? (
+            <ToolRunResults projectId={projectId} step="competitors" />
+          ) : null}
+        </>
+      );
     case "agent":
-      return { main: <AgentStrip /> };
+      return <AgentStrip />;
   }
 }

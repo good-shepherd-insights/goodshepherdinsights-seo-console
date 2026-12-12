@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { NEWS_MAX_LIMIT } from "@/server/lib/context/company-research";
 import { WebResearchService } from "@/server/lib/context/web-research";
-import { WEB_RESEARCH_QUOTES as quote } from "@/server/lib/context/pricing";
+import { WEB_RESEARCH_QUOTES as quote } from "@/server/mcp/tools/web-research-cost-quotes";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { withMcpProjectAuth } from "@/server/mcp/project-auth";
 import { projectIdSchema } from "@/server/mcp/schemas";

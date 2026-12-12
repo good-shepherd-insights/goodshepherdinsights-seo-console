@@ -25,6 +25,7 @@ import {
   type BrandLookupInput,
   type BrandLookupResult,
 } from "@/types/schemas/ai-search";
+import { BRAND_LOOKUP_MENTIONS_PER_PLATFORM } from "@/shared/prices";
 import { detectTarget } from "@/shared/targetDetection";
 import {
   parseResearchTarget,
@@ -43,9 +44,6 @@ const BRAND_LOOKUP_TTL_SECONDS = 24 * 60 * 60;
 
 const PLATFORMS: LlmPlatform[] = ["chat_gpt", "google"];
 
-// Prompt rows supply explainable examples for cited pages. Ranked source rows
-// come from top_pages so the table is not limited to this sample.
-const MENTIONS_PER_PLATFORM = 100;
 const TOP_SOURCES_PER_PLATFORM = 10;
 
 export async function getBrandLookup(
@@ -240,7 +238,9 @@ async function fetchPlatformData(
       platform,
       locationCode,
       languageCode,
-      limit: MENTIONS_PER_PLATFORM,
+      // Prompt rows supply explainable examples for cited pages. Ranked
+      // source rows come from top_pages so the table is not limited to this.
+      limit: BRAND_LOOKUP_MENTIONS_PER_PLATFORM,
     }),
   ]);
 

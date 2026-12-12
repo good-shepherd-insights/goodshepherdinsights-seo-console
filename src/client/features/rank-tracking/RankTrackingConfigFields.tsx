@@ -6,6 +6,7 @@ import {
   FieldLabel,
 } from "@/client/components/ui/field";
 import type { RankTrackingConfig } from "@/types/schemas/rank-tracking";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
 import {
   estimateRankCheckCredits,
   pagesToDepth,
@@ -74,7 +75,7 @@ export function CostEstimate({
 }: Pick<SaveConfigInput, "devices" | "serpDepth" | "schedule"> & {
   keywordCount?: number;
 }) {
-  const { costUsd: costPerKeyword } = estimateRankCheckCredits(
+  const { costCredits: costPerKeyword } = estimateRankCheckCredits(
     ["plain keyword"],
     devices,
     serpDepth,
@@ -86,30 +87,31 @@ export function CostEstimate({
         Array<string>(keywordCount).fill("plain keyword"),
         devices,
         serpDepth,
-      ).costUsd
+      ).costCredits
     : null;
   const keywordsLabel = keywordCount
     ? `${keywordCount} ${keywordCount === 1 ? "keyword" : "keywords"}`
     : "50 keywords";
+  // Self-hosted has no credits, so it shows no estimate.
+  const hosted = isHostedClientAuthMode();
   return (
     <div className="space-y-0.5 rounded-lg bg-muted px-3 py-2.5 text-xs text-muted-foreground">
-      <div>
-        <span className="font-mono font-semibold text-foreground">
-          up to $
+      {hosted && (
+        <div>
+          <span className="font-mono font-semibold text-foreground">
+            up to {copiedCost ?? costPerKeyword} credits
+          </span>{" "}
           {copiedCost !== null
-            ? copiedCost.toFixed(2)
-            : costPerKeyword.toFixed(4)}
-        </span>{" "}
-        {copiedCost !== null
-          ? `for ${keywordsLabel} per check`
-          : "per keyword per check"}
-      </div>
+            ? `for ${keywordsLabel} per check`
+            : "per keyword per check"}
+        </div>
+      )}
       <div>{RANK_CHECK_DURATION_COPY}</div>
-      {schedule !== "manual" && (
+      {hosted && schedule !== "manual" && (
         <div>
           {keywordsLabel} would cost up to{" "}
           <span className="font-mono font-semibold text-foreground">
-            ${((copiedCost ?? costPerKeyword * 50) * checksPerMonth).toFixed(2)}
+            {(copiedCost ?? costPerKeyword * 50) * checksPerMonth} credits
           </span>
           /month
         </div>

@@ -17,7 +17,7 @@ import {
 } from "@/server/mcp/table";
 import { assertLanguageForLocation } from "@/server/lib/market";
 import { toolErrorMessage } from "@/server/mcp/tool-error-message";
-import { LOCAL_VOLUME_COST_USD, creditsForProviderUsd } from "@/shared/billing";
+import { prices } from "@/shared/prices";
 import { DATAFORSEO_QUOTES as quote } from "@/server/mcp/tools/dataforseo-cost-quotes";
 import {
   languageCodeSchema,
@@ -25,7 +25,7 @@ import {
   projectIdSchema,
 } from "@/server/mcp/schemas";
 
-const LOCAL_VOLUME_CREDITS = creditsForProviderUsd(LOCAL_VOLUME_COST_USD);
+const LOCAL_VOLUME_CREDITS = prices.adsSearchVolume.credits({});
 
 const seedSchema = z.object({
   seed: z

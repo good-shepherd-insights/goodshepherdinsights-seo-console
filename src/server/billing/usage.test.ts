@@ -102,27 +102,42 @@ describe("getOrganizationBillingUsage", () => {
     });
   });
 
-  it("lists each charge once, its hold and settle joined on lockId", async () => {
-    mocks.list.mockResolvedValue({
-      list: [
-        // Settle of a 23-credit hold that cost 15.
-        event("e2", 2000, -8, { lockId: "dfs_1", paths: ["ai/task_post"] }),
-        event("e1", 1000, 23, {
-          lockId: "dfs_1",
-          creditFeature: "ai_prompt_responses",
-          projectId: "p_live",
-          detail: "ChatGPT answers to 15 tracked prompts",
-        }),
-        // A hold released unspent nets to zero and is hidden.
-        event("e3", 3000, 25, { lockId: "task_1", purpose: "task_admission" }),
-        event("e4", 3500, -25, { lockId: "task_1" }),
-        event("e5", 4000, 2, {
-          creditFeature: "web_research",
-          operation: "project_website_research",
-        }),
-      ],
-      nextCursor: null,
-    });
+  it("lists each charge once, its hold and settle joined on lockId, and SAM steps in SAM credits", async () => {
+    mocks.list.mockImplementation(
+      async ({ featureId }: { featureId: string[] }) => ({
+        list: featureId.includes("sam_ai_credits")
+          ? [
+              event("s1", 3000, 40, {
+                creditFeature: "agent",
+                detail: "anthropic/claude",
+              }),
+            ]
+          : [
+              // Settle of a 23-credit hold that cost 15.
+              event("e2", 2000, -8, {
+                lockId: "dfs_1",
+                paths: ["ai/task_post"],
+              }),
+              event("e1", 1000, 23, {
+                lockId: "dfs_1",
+                creditFeature: "ai_prompt_responses",
+                projectId: "p_live",
+                detail: "ChatGPT answers to 15 tracked prompts",
+              }),
+              // A hold released unspent nets to zero and is hidden.
+              event("e3", 3000, 25, {
+                lockId: "task_1",
+                purpose: "task_admission",
+              }),
+              event("e4", 3500, -25, { lockId: "task_1" }),
+              event("e5", 4000, 2, {
+                creditFeature: "web_research",
+                operation: "project_website_research",
+              }),
+            ],
+        nextCursor: null,
+      }),
+    );
 
     const { charges } = await getOrganizationBillingUsage(
       "org_1",
@@ -137,6 +152,16 @@ describe("getOrganizationBillingUsage", () => {
         domain: null,
         detail: "project_website_research",
         credits: 2,
+        unit: "credits",
+      },
+      {
+        at: 3000,
+        tool: "SAM Agent",
+        project: "Workspace",
+        domain: null,
+        detail: "anthropic/claude",
+        credits: 40,
+        unit: "SAM credits",
       },
       {
         at: 1000,
@@ -145,6 +170,7 @@ describe("getOrganizationBillingUsage", () => {
         domain: "live.example",
         detail: "ChatGPT answers to 15 tracked prompts",
         credits: 15,
+        unit: "credits",
       },
     ]);
   });

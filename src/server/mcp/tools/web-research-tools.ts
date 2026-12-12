@@ -4,7 +4,7 @@ import {
   MAP_MAX_ROWS,
   WebResearchService,
 } from "@/server/lib/context/web-research";
-import { WEB_RESEARCH_QUOTES as quote } from "@/server/lib/context/pricing";
+import { WEB_RESEARCH_QUOTES as quote } from "@/server/mcp/tools/web-research-cost-quotes";
 import { mcpResponse } from "@/server/mcp/formatters";
 import {
   UNTRUSTED,

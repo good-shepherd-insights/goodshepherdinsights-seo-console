@@ -7,8 +7,7 @@ import { ProjectService } from "@/server/features/projects/services/ProjectServi
 import { SamSessionRepository } from "@/server/features/sam/SamSessionRepository";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { callSam } from "@/server/sam-api/pass";
-import { finalizeHold, holdCredits } from "@/server/billing/subscription";
-import { AUTUMN_SAM_CREDITS_FEATURE_ID } from "@/shared/billing";
+import { hasSamCredits } from "@/server/billing/charge/sam";
 
 // A short chat title from the first message.
 function deriveTitle(text: string): string {
@@ -123,20 +122,10 @@ export async function handleSamChatRequest(
   if (action !== "send" || !send.success) {
     return new Response("Bad Request", { status: 400 });
   }
-  // Holds SAM's credits for this message, so parallel messages cannot all
-  // start on one balance. shortcut: holds 1 unit, size it once the Autumn
-  // feature's unit is known.
-  const properties = { projectId: project.id, purpose: "sam_message" };
-  const { hold, allowed } = await holdCredits({
-    customerId: user.organizationId,
-    featureId: AUTUMN_SAM_CREDITS_FEATURE_ID,
-    estimatedCredits: 1,
-    callIndexes: [],
-    properties,
-    lockPrefix: "sam",
-  });
-  if (!allowed) return new Response("Payment Required", { status: 402 });
-  const release = () => finalizeHold(hold, 0, properties);
+  // Each step is charged as it finishes, and a step that leaves no credits
+  // stops the run (usage.ts), so a message only needs credits to start.
+  if (!(await hasSamCredits(user.organizationId)))
+    return new Response("Payment Required", { status: 402 });
 
   // SAM keeps the history, so only the new message goes. A go-ahead resumes the
   // paused run, streaming into the reply it paused (chatRoute's resumeData).
@@ -180,16 +169,5 @@ export async function handleSamChatRequest(
       ? SamSessionRepository.setTitle(sessionId, deriveTitle(send.data.text))
       : SamSessionRepository.touch(sessionId),
   );
-  // Steps are charged as they finish, so a failed run's hold guards nothing.
-  if (!response.ok || !response.body) {
-    waitUntil(release());
-    return response;
-  }
-  // A reader that leaves early keeps the hold until it expires on its own.
-  return new Response(
-    response.body.pipeThrough(
-      new TransformStream({ flush: () => waitUntil(release()) }),
-    ),
-    response,
-  );
+  return response;
 }

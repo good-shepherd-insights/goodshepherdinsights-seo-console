@@ -133,6 +133,7 @@ function renderPlaceholder(
         title="Could not load backlinks"
         cause={data.overviewQuery.error}
         fallback={data.overviewErrorMessage ?? "Please try again in a moment."}
+        runKeys={[["backlinksOverview", projectId]]}
         onRetry={() => void data.overviewQuery.refetch()}
         isRetrying={data.overviewQuery.isFetching}
       />

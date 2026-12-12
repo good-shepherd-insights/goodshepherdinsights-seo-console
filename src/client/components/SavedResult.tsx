@@ -1,5 +1,6 @@
 import {
   hashKey,
+  partialMatchKey,
   useMutation,
   useQueryClient,
   type QueryKey,
@@ -7,10 +8,16 @@ import {
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
 import { formatRelativeTimestamp } from "@/client/features/backlinks/backlinksPageUtils";
-import { REFRESH_HEADER } from "@/shared/saved-results";
+import { getErrorCode } from "@/client/lib/error-messages";
+import { REFRESH_HEADER, SAVED_ONLY_HEADER } from "@/shared/saved-results";
 
 // Queries a Refresh is re-running: their next fetch buys the result again.
 const refreshing = new Set<string>();
+// Queries a Run click is fetching: with nothing saved, they buy the result.
+const running = new Set<string>();
+// Key prefixes a submitted search opens: each one's next fetch may buy.
+// shortcut: an armed search that finds its result cached stays armed until the next submit; clear it on settle if that ever buys twice.
+let submitted: QueryKey[] = [];
 
 /**
  * Pass to a saved result's server function call. Opening a result shows its
@@ -22,8 +29,61 @@ export function refreshHeaders({ queryKey }: { queryKey: QueryKey }) {
     : undefined;
 }
 
+/**
+ * Pass to a paid result's server function call. Opening reads the saved copy
+ * only (NOT_SAVED when there is none); only Run or Refresh fetches.
+ */
+export function paidHeaders(ctx: { queryKey: QueryKey }) {
+  const armed = submitted.findIndex((prefix) =>
+    partialMatchKey(ctx.queryKey, prefix),
+  );
+  if (armed >= 0) submitted.splice(armed, 1);
+  if (armed >= 0 || running.has(hashKey(ctx.queryKey)))
+    return refreshHeaders(ctx);
+  return refreshHeaders(ctx) ?? { [SAVED_ONLY_HEADER]: "1" };
+}
+
+/**
+ * Call from a search form's submit, with the key prefixes of the results it
+ * opens: a submitted search is a click, so those fetch on a miss.
+ */
+export function runOnSubmit(prefixes: QueryKey[]) {
+  submitted = prefixes;
+}
+
+/** A paid query that found no saved copy: show Run, not an error. */
+export function isNotSaved(error: unknown) {
+  return getErrorCode(error) === "NOT_SAVED";
+}
+
 /** Re-runs the shown queries under these keys as a Refresh. */
 export function useRefresh(queryKeys: QueryKey[]) {
+  return useRerun(queryKeys, refreshing);
+}
+
+/** Runs the shown paid queries under these keys: they fetch on a miss. */
+function useRun(queryKeys: QueryKey[]) {
+  return useRerun(queryKeys, running);
+}
+
+/** The Run that fetches a paid result nothing has saved yet. */
+export function RunButton({
+  queryKeys,
+  credits,
+}: {
+  queryKeys: QueryKey[];
+  /** The page's own estimate, when it has one. */
+  credits?: number;
+}) {
+  const run = useRun(queryKeys);
+  return (
+    <Button disabled={run.isPending} onClick={() => run.mutate()}>
+      {credits === undefined ? "Run" : `Run for ${credits} credits`}
+    </Button>
+  );
+}
+
+function useRerun(queryKeys: QueryKey[], marks: Set<string>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
@@ -33,8 +93,8 @@ export function useRefresh(queryKeys: QueryKey[]) {
           .findAll({ queryKey, type: "active" })
           .map((query) => query.queryHash),
       );
-      for (const hash of hashes) refreshing.add(hash);
-      // The header stays on until the Refresh settles, so its retries fetch too.
+      for (const hash of hashes) marks.add(hash);
+      // The mark stays on until the run settles, so its retries fetch too.
       try {
         await Promise.all(
           queryKeys.map((queryKey) =>
@@ -45,7 +105,7 @@ export function useRefresh(queryKeys: QueryKey[]) {
           ),
         );
       } finally {
-        for (const hash of hashes) refreshing.delete(hash);
+        for (const hash of hashes) marks.delete(hash);
       }
     },
   });

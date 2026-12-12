@@ -9,6 +9,7 @@ const {
   listSections,
   listCompetitors,
   listKeywords,
+  spend,
 } = vi.hoisted(() => ({
   generateText:
     vi.fn<
@@ -23,6 +24,7 @@ const {
   listSections: vi.fn(),
   listCompetitors: vi.fn(),
   listKeywords: vi.fn(),
+  spend: vi.fn(),
 }));
 vi.mock("ai", async (importOriginal) => ({
   NoObjectGeneratedError: (await importOriginal<typeof Ai>())
@@ -46,7 +48,9 @@ vi.mock("@/server/lib/chatAgent", () => ({
   requireOpenRouterCostUsd: vi.fn(),
 }));
 vi.mock("@/server/billing/researchSpend", () => ({
-  billResearchSpend: vi.fn(),
+  chargeResearch: vi.fn((_c, _a, _o, work: (spend: unknown) => unknown) =>
+    work(spend),
+  ),
 }));
 vi.mock(
   "@/server/features/project-context/repositories/ProjectContextRepository",
@@ -59,7 +63,6 @@ vi.mock(
 
 import { NoObjectGeneratedError } from "ai";
 import { researchWebsite } from "./websiteResearch";
-import { billResearchSpend } from "@/server/billing/researchSpend";
 import { AppError } from "@/server/lib/errors";
 import { customer } from "@/server/features/ai-visibility/services/aiVisibilityTestFixtures";
 
@@ -161,7 +164,8 @@ describe("researchWebsite", () => {
       await researchWebsite("https://saved.com", project, customer, { billed });
 
       expect(search).toHaveBeenCalled();
-      expect(billResearchSpend).toHaveBeenCalledTimes(calls);
+      // Billed, the search's cost counts toward the one research charge.
+      expect(spend).toHaveBeenCalledTimes(calls);
     },
   );
 

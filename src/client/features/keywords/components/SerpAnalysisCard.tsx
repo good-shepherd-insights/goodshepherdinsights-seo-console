@@ -13,7 +13,11 @@ import { exportRows } from "@/client/lib/exportRows";
 import type { SerpResultItem } from "@/types/keywords";
 import { safeHttpUrl } from "@/shared/safe-url";
 import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
-import { SavedRefresh, savedLabel } from "@/client/components/SavedResult";
+import {
+  RunButton,
+  SavedRefresh,
+  savedLabel,
+} from "@/client/components/SavedResult";
 
 const columnHelper = createColumnHelper<SerpResultItem>();
 
@@ -75,6 +79,7 @@ export function SerpAnalysisCard({
   onPageChange,
   area,
   saved,
+  runKeys,
 }: {
   items: SerpResultItem[];
   keyword?: string | null;
@@ -96,6 +101,8 @@ export function SerpAnalysisCard({
   area?: string;
   /** When the results were fetched, and the queries their Refresh re-runs. */
   saved?: { savedAt: string; queryKeys: QueryKey[] } | null;
+  /** Nothing saved for this keyword: Run fetches these queries. */
+  runKeys?: QueryKey[] | null;
 }) {
   const totalPages = Math.ceil(items.length / pageSize);
   const pageItems = useMemo(
@@ -214,6 +221,7 @@ export function SerpAnalysisCard({
           ? { kind: "error", title: error, action: errorAction }
           : {
               title: "No SERP details available for this keyword yet.",
+              action: runKeys ? <RunButton queryKeys={runKeys} /> : undefined,
               description: keyword
                 ? "Try clicking another keyword to load data."
                 : undefined,

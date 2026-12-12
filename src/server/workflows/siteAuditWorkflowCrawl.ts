@@ -22,7 +22,7 @@ import {
   estimateRenderingCredits,
   renderUsageCredits,
   type RenderUsage,
-} from "@/shared/audit-rendering";
+} from "@/shared/prices";
 import type { CRAWL_STOP_ISSUE_TYPES } from "@/shared/audit-issues";
 import type { CrawlerAccess } from "@/shared/crawler-access";
 import { pgStep } from "@/server/workflows/pgStep";

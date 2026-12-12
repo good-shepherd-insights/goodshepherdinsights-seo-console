@@ -1,6 +1,4 @@
 import { useId, useState } from "react";
-import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
-import { useQuery } from "@tanstack/react-query";
 import { revalidateLogic, useStore } from "@tanstack/react-form";
 import { Info } from "lucide-react";
 import { useAppForm } from "@/client/components/form/useAppForm";
@@ -23,9 +21,8 @@ import {
   isSupportedLocationCode,
 } from "@/shared/keyword-locations";
 import type { ProjectMarket } from "@/client/features/projects/types";
-import { QueryError } from "@/client/components/QueryState";
-import { Spinner } from "@/client/components/Spinner";
 import { getFieldError } from "@/client/lib/forms";
+import { AddWebsiteModal } from "./AddWebsiteModal";
 import { SearchTargetingField } from "./SearchTargetingField";
 import { KeywordSuggestionStep } from "./KeywordSuggestionStep";
 import {
@@ -82,48 +79,11 @@ function validateConfig(values: ConfigFormValues) {
 }
 
 export function RankTrackingConfigModal(props: Props) {
-  const { projectId, existingConfig, addLocationFrom, onClose } = props;
-  // A new domain starts from the project's market, so it waits for projects.
-  const projectsQuery = useQuery({
-    ...projectsQueryOptions(),
-    enabled: !existingConfig && !addLocationFrom,
-  });
-  const initialMarket =
-    existingConfig ??
-    addLocationFrom?.config ??
-    projectsQuery.data?.find((project) => project.id === projectId);
-
-  if (!initialMarket) {
-    return (
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-      >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="sr-only">Add Domain</DialogTitle>
-          </DialogHeader>
-          <div className="flex min-h-40 items-center justify-center">
-            {projectsQuery.isPending ? (
-              <Spinner />
-            ) : (
-              <QueryError
-                error={projectsQuery.error}
-                fallback="Failed to load the project."
-                onRetry={() => void projectsQuery.refetch()}
-                isRetrying={projectsQuery.isFetching}
-              />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
-  return (
-    <RankTrackingConfigModalContent {...props} initialMarket={initialMarket} />
+  const market = props.existingConfig ?? props.addLocationFrom?.config;
+  return market ? (
+    <RankTrackingConfigModalContent {...props} initialMarket={market} />
+  ) : (
+    <AddWebsiteModal {...props} />
   );
 }
 
@@ -257,11 +217,7 @@ function RankTrackingConfigModalContent({
             <form.Form className="flex flex-col gap-4">
               <DialogHeader>
                 <DialogTitle>
-                  {isEdit
-                    ? "Edit Domain Config"
-                    : isAddLocation
-                      ? "Add a location"
-                      : "Add Domain"}
+                  {isEdit ? "Edit Domain Config" : "Add a location"}
                 </DialogTitle>
                 {isAddLocation && sourceConfig ? (
                   <DialogDescription>
@@ -416,11 +372,7 @@ function RankTrackingConfigModalContent({
                   Cancel
                 </Button>
                 <form.SubmitButton>
-                  {isEdit
-                    ? "Save Changes"
-                    : isAddLocation
-                      ? "Add Location"
-                      : "Add Domain"}
+                  {isEdit ? "Save Changes" : "Add Location"}
                 </form.SubmitButton>
               </DialogFooter>
             </form.Form>

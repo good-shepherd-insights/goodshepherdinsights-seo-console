@@ -2,6 +2,10 @@ import { z } from "zod";
 import { serviceUnavailable } from "@/shared/errors";
 import { supportsWebSearchCountry } from "@/shared/prompt-search-countries";
 import {
+  LLM_RESPONSE_WEB_SEARCH_DEFAULT,
+  resolveLlmMentionsLimit,
+} from "@/shared/prices";
+import {
   llmAggregatedTotalSchema,
   llmCrossAggregatedItemSchema,
   llmMentionItemSchema,
@@ -42,13 +46,6 @@ const assertOptions = (path: string) =>
 function clampLimit(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.floor(value)));
 }
-
-// Request defaults shared with pricing.ts, whose estimates must reserve for
-// what this module actually sends.
-export function resolveLlmMentionsLimit(limit?: number): number {
-  return clampLimit(limit ?? 100, 1, 1000);
-}
-export const LLM_RESPONSE_WEB_SEARCH_DEFAULT = true;
 
 function targetList(target: LlmTarget): LlmTarget[] {
   return [target];

@@ -1,4 +1,4 @@
-import { refreshHeaders } from "@/client/components/SavedResult";
+import { paidHeaders, runOnSubmit } from "@/client/components/SavedResult";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -123,7 +123,7 @@ export function PromptExplorerPage({
   const exploreQuery = useQuery({
     queryKey: buildPromptExplorerQueryKey(projectId, urlState),
     queryFn: (ctx) =>
-      promptExplorerQueryFn(projectId, urlState, refreshHeaders(ctx)),
+      promptExplorerQueryFn(projectId, urlState, paidHeaders(ctx)),
     // Client-side gate is a UX optimization only; the paywall is enforced
     // in the shared service before any DataForSEO spend,
     // so a stale free-plan window here just yields a rejected request, not cost.
@@ -159,11 +159,13 @@ export function PromptExplorerPage({
       return;
     }
     setValidationError(null);
-    onSubmit({
+    const search = {
       ...form,
       prompt: trimmed,
       highlightBrand: form.highlightBrand.trim(),
-    });
+    };
+    runOnSubmit([buildPromptExplorerQueryKey(projectId, search)]);
+    onSubmit(search);
   };
 
   const updateForm = <K extends keyof PromptExplorerFormValues>(
@@ -229,6 +231,7 @@ export function PromptExplorerPage({
       query={exploreQuery}
       hasActiveQuery={hasActivePrompt}
       errorFallback="Failed to load prompt results"
+      runKeys={[["prompt-explorer", projectId]]}
       // Covers browser back/forward and history links. The route builds a
       // fresh `urlState` object on every render, so compare by value.
       urlKey={`${projectId}:${JSON.stringify(urlState)}`}

@@ -134,10 +134,6 @@ export const autoReloadSettingsSchema = z
   });
 export type AutoReloadSettings = z.infer<typeof autoReloadSettingsSchema>;
 
-// DataForSEO's raw price for one Google Ads search_volume live call (up to
-// 1,000 keywords). Local keyword research adds one call to each search.
-export const LOCAL_VOLUME_COST_USD = 0.09;
-
 // Passed through to Stripe's checkout.sessions.create so checkout collects the
 // legal business name, tax ID (EU VAT etc.), and full billing address — makes
 // invoices valid for business customers. Display only, no Stripe Tax. Stripe
@@ -148,7 +144,7 @@ export const AUTUMN_CHECKOUT_SESSION_PARAMS = {
   customer_update: { name: "auto", address: "auto" },
 } as const;
 
-export function roundUsdForBilling(value: number) {
+function roundUsdForBilling(value: number) {
   return Math.round(value * 100000) / 100000;
 }
 

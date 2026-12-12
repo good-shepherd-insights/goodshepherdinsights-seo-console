@@ -22,6 +22,12 @@ import {
 import { SerpLocationCombobox } from "@/client/components/SerpLocationCombobox";
 import { usePrewarmSerpLocations } from "@/client/components/usePrewarmSerpLocations";
 import { Field, FieldError, FieldLabel } from "@/client/components/ui/field";
+import { useKeywordArea } from "@/client/features/keywords/hooks/useKeywordArea";
+import {
+  SuggestionChips,
+  useKeywordSuggestions,
+  useSiteSuggestions,
+} from "@/client/features/projects/contextSuggestions";
 import { useProjectMarket } from "@/client/features/projects/useProjectMarket";
 import { getIsoCountryCode } from "@/shared/keyword-locations";
 import { LocalListingChoices, type Listing } from "./LocalListingChoices";
@@ -70,6 +76,10 @@ function ListingLookup({
   const countryCode = market ? getIsoCountryCode(market.locationCode) : "us";
   usePrewarmSerpLocations(countryCode, Boolean(market));
   const [selected, setSelected] = useState(0);
+  const { brand } = useSiteSuggestions(projectId);
+  // The business's own state, from its stored context. It is a US state.
+  const area = useKeywordArea(projectId).data;
+  const businessState = countryCode === "us" ? area?.businessState : null;
   const lookup = useMutation({
     mutationFn: (data: { query: string; locationName: string }) =>
       lookupLocalBusiness({ data: { projectId, ...data } }),
@@ -80,7 +90,7 @@ function ListingLookup({
     },
   });
   const form = useAppForm({
-    defaultValues: { query: "", locationName: "" },
+    defaultValues: { query: "", locationName: businessState ?? "" },
     validationLogic: revalidateLogic(),
     validators: {
       onDynamic: z.object({
@@ -153,6 +163,11 @@ function ListingLookup({
                 />
               )}
             </form.AppField>
+            <SuggestionChips
+              items={brand ? [brand] : []}
+              disabled={lookup.isPending}
+              onPick={(name) => form.setFieldValue("query", name)}
+            />
             <form.Field name="locationName">
               {(field) => {
                 const error = field.state.meta.errors[0]?.message;
@@ -208,6 +223,7 @@ function TrackerSettings({
   onCreated: (id: string) => void;
 }) {
   const { business, suggestedKeywords } = listing;
+  const keywords = useKeywordSuggestions(projectId);
   const queryClient = useQueryClient();
   const unit = useDistanceUnit();
   const create = useMutation({
@@ -274,6 +290,7 @@ function TrackerSettings({
                 maxLength={MAX_LOCAL_KEYWORD_LENGTH}
                 value={field.state.value}
                 onChange={field.handleChange}
+                suggestions={keywords}
               />
             )}
           </form.Field>

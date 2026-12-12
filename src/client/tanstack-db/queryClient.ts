@@ -1,5 +1,6 @@
 import { MutationCache, QueryClient } from "@tanstack/query-core";
 import { showErrorToast } from "@/client/lib/errorToast";
+import { getErrorCode } from "@/client/lib/error-messages";
 
 declare module "@tanstack/query-core" {
   interface Register {
@@ -25,6 +26,9 @@ export const queryClient = new QueryClient({
     queries: {
       gcTime: 1000 * 60 * 60,
       staleTime: 1000 * 60 * 5, // 5 minutes — show cached data instantly, refetch in background after
+      // A paid result not saved yet shows Run at once; a retry won't save it.
+      retry: (failureCount, error) =>
+        getErrorCode(error) !== "NOT_SAVED" && failureCount < 3,
     },
   },
 });

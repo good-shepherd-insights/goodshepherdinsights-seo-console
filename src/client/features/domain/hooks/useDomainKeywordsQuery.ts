@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { refreshHeaders } from "@/client/components/SavedResult";
+import { paidHeaders } from "@/client/components/SavedResult";
 import { getDomainKeywordsPage } from "@/serverFunctions/domain";
 import type { ResearchScope } from "@/shared/researchScope";
 import type {
@@ -65,7 +65,7 @@ export function useDomainKeywordsQuery(input: DomainKeywordsQueryInput) {
     ],
     queryFn: (ctx) =>
       getDomainKeywordsPage({
-        headers: refreshHeaders(ctx),
+        headers: paidHeaders(ctx),
         data: {
           projectId: input.projectId,
           domain: input.domain,

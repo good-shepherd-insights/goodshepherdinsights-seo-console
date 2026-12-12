@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery, type QueryKey } from "@tanstack/react-query";
-import { refreshHeaders } from "@/client/components/SavedResult";
+import { paidHeaders } from "@/client/components/SavedResult";
 import type {
   BacklinksPageProps,
   BacklinksSearchState,
@@ -116,7 +116,7 @@ export function useBacklinksPageData({
     ...BILLED_QUERY,
     queryFn: (ctx) =>
       getBacklinksOverview({
-        headers: refreshHeaders(ctx),
+        headers: paidHeaders(ctx),
         data: { projectId, target, scope },
       }),
   });
@@ -156,7 +156,7 @@ export function useBacklinksPageData({
     placeholderData: rowsFilterError ? undefined : keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksRows({
-        headers: refreshHeaders(ctx),
+        headers: paidHeaders(ctx),
         data: {
           ...pageInputBase,
           sortField: rowsSort.field,
@@ -194,7 +194,7 @@ export function useBacklinksPageData({
     placeholderData: keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksReferringDomains({
-        headers: refreshHeaders(ctx),
+        headers: paidHeaders(ctx),
         data: {
           ...pageInputBase,
           sortField: domainsSort.field,
@@ -230,7 +230,7 @@ export function useBacklinksPageData({
     placeholderData: keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksTopPages({
-        headers: refreshHeaders(ctx),
+        headers: paidHeaders(ctx),
         data: {
           ...pageInputBase,
           sortField: pagesSort.field,

@@ -8,6 +8,8 @@ const {
   workflow,
   prepareWebsiteTracking,
   startWebsiteTrackingRun,
+  isHosted,
+  balance,
 } = vi.hoisted(() => ({
   getTracker: vi.fn(),
   listCompetitors: vi.fn(),
@@ -16,6 +18,8 @@ const {
   workflow: { get: vi.fn(), create: vi.fn() },
   prepareWebsiteTracking: vi.fn(),
   startWebsiteTrackingRun: vi.fn(),
+  isHosted: vi.fn(),
+  balance: vi.fn(),
 }));
 
 vi.mock("cloudflare:workers", () => ({
@@ -24,10 +28,11 @@ vi.mock("cloudflare:workers", () => ({
 
 vi.mock("@/db/runBatch", () => ({ runBatch: vi.fn() }));
 vi.mock("@/server/billing/subscription", () => ({
-  checkUsageCreditsDepleted: vi.fn(),
+  getOrCreateOrganizationCustomer: async () => ({ id: "org" }),
+  getUsageCreditsRemaining: balance,
 }));
 vi.mock("@/server/lib/runtime-env", () => ({
-  isHostedServerAuthMode: async () => false,
+  isHostedServerAuthMode: isHosted,
 }));
 vi.mock("../repositories/aiVisibilityConfigurationRepository", () => ({
   writeConfiguration: vi.fn(),
@@ -197,6 +202,36 @@ describe("getAiResearchSetup", () => {
 });
 
 describe("startAiResearchSetup", () => {
+  beforeEach(() => {
+    isHosted.mockResolvedValue(false);
+  });
+
+  it.each([
+    { credits: 24, started: false },
+    { credits: 25, started: true },
+  ])(
+    "starts a hosted run only when $credits credits cover the research quote",
+    async ({ credits, started }) => {
+      isHosted.mockResolvedValue(true);
+      balance.mockResolvedValue({
+        monthlyRemaining: 0,
+        topupRemaining: credits,
+      });
+      listResearchKeywords.mockResolvedValue([]);
+      listCompetitors.mockResolvedValue([]);
+      workflow.get.mockRejectedValue(new Error("not found"));
+
+      const start = startAiResearchSetup({ projectId: "project" }, customer);
+
+      if (started) await start;
+      else
+        await expect(start).rejects.toMatchObject({
+          code: "INSUFFICIENT_CREDITS",
+        });
+      expect(workflow.create).toHaveBeenCalledTimes(started ? 1 : 0);
+    },
+  );
+
   it("does not start a second paid run while one is running, such as after a reload", async () => {
     listResearchKeywords.mockResolvedValue([]);
     listCompetitors.mockResolvedValue([]);

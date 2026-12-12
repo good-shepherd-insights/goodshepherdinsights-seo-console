@@ -7,6 +7,7 @@ import { createDataforseoBillingClassifier } from "@/server/lib/dataforseoBillin
 import { AppError } from "@/server/lib/errors";
 import { dataforseoPost } from "@/server/lib/dataforseo/core";
 import { serviceUnavailable } from "@/shared/errors";
+import { BACKLINKS_DEFAULT_LIMIT } from "@/shared/prices";
 import {
   assertOk,
   buildTaskBilling,
@@ -202,10 +203,6 @@ export async function fetchBacklinksSummary(input: BacklinksRequest) {
     billing: buildTaskBilling(task),
   };
 }
-
-// Shared with pricing.ts, whose estimate must reserve for the rows this
-// module actually requests.
-export const BACKLINKS_DEFAULT_LIMIT = 100;
 
 export async function fetchBacklinksRows(input: BacklinksListRequest) {
   const filters = combineFilters(

@@ -68,7 +68,6 @@ export const aiCostOutput = z.looseObject({
   promptCount: count,
   engineCount: count,
   observations: count,
-  providerCostUsd: money,
   costUsd: money,
   costCredits: money,
   runNowCostUsd: money,

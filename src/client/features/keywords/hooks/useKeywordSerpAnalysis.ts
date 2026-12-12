@@ -1,4 +1,8 @@
-import { refreshHeaders } from "@/client/components/SavedResult";
+import {
+  isNotSaved,
+  paidHeaders,
+  refreshHeaders,
+} from "@/client/components/SavedResult";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import {
@@ -42,7 +46,11 @@ export function useKeywordSerpAnalysis(
     queryKey: [...snapshotKey, requestedDepth],
     queryFn: (ctx) =>
       getSerpAnalysis({
-        headers: refreshHeaders(ctx),
+        // Only "Load top 100" asks for the deep crawl: that click buys it.
+        headers:
+          requestedDepth === SERP_DEEP_DEPTH
+            ? refreshHeaders(ctx)
+            : paidHeaders(ctx),
         data: {
           projectId,
           keyword: serpKeyword!,
@@ -76,9 +84,11 @@ export function useKeywordSerpAnalysis(
   const activeSerpKeyword =
     serpKeyword ?? serpQuery.data?.requestedKeyword ?? null;
   const serpLoading = !!serpKeyword && serpQuery.isLoading;
-  const serpError = serpQuery.isError
-    ? getStandardErrorMessage(serpQuery.error, "Failed to load SERP data.")
-    : null;
+  const serpNotSaved = isNotSaved(serpQuery.error);
+  const serpError =
+    serpQuery.isError && !serpNotSaved
+      ? getStandardErrorMessage(serpQuery.error, "Failed to load SERP data.")
+      : null;
 
   // A deeper fetch is available until the loaded snapshot is the deep one.
   const canLoadMoreSerp =
@@ -152,6 +162,7 @@ export function useKeywordSerpAnalysis(
     canLoadMoreSerp,
     deepFetchFailed,
     serpError,
+    serpNotSaved,
     serpOutOfCredits,
     // `isLoading` stays false while a failed query refetches.
     serpRetrying: serpQuery.isFetching,

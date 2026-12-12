@@ -63,7 +63,7 @@ interface DataforseoUserData {
  * /v3/appendix/user_data. This is the standard, non-billable way to inspect
  * cost — unlike the other billing scripts, it does NOT make a live billable
  * call to observe spend, so there is nothing to meter and it is deliberately
- * NOT wired through meterDataforseoCall / client.ts.
+ * NOT wired through the charge seam / client.ts.
  *
  * The result carries `money.total` (lifetime deposited), `money.balance`
  * (remaining), and `money.statistics.day` / `.minute` — spend grouped by

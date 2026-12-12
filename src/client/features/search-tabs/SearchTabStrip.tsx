@@ -1,4 +1,4 @@
-import { refreshHeaders } from "@/client/components/SavedResult";
+import { isNotSaved, paidHeaders } from "@/client/components/SavedResult";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
@@ -135,7 +135,8 @@ function SearchTabStatus({
 
   const isLoading = query.fetchStatus === "fetching";
   const hasResult = query.dataUpdatedAt > 0;
-  const hasError = query.status === "error";
+  // Nothing saved yet is not a failure: the tab's page offers Run.
+  const hasError = query.status === "error" && !isNotSaved(query.error);
   const unviewed =
     !active &&
     hasResult &&
@@ -190,7 +191,7 @@ function getSearchTabQueryConfig(
       queryKey: ["backlinksOverview", projectId, input.scope, input.target],
       queryFn: (ctx) =>
         getBacklinksOverview({
-          headers: refreshHeaders(ctx),
+          headers: paidHeaders(ctx),
           data: {
             projectId,
             target: input.target,
@@ -205,7 +206,7 @@ function getSearchTabQueryConfig(
     return {
       queryKey: buildPromptExplorerQueryKey(projectId, input),
       queryFn: (ctx) =>
-        promptExplorerQueryFn(projectId, input, refreshHeaders(ctx)),
+        promptExplorerQueryFn(projectId, input, paidHeaders(ctx)),
       staleTime: PROMPT_EXPLORER_STALE_TIME_MS,
       gcTime: PROMPT_EXPLORER_STALE_TIME_MS,
     };
@@ -225,7 +226,7 @@ function getSearchTabQueryConfig(
       ],
       queryFn: (ctx) =>
         getDomainOverview({
-          headers: refreshHeaders(ctx),
+          headers: paidHeaders(ctx),
           data: {
             projectId,
             domain: trimmedDomain,
@@ -253,7 +254,7 @@ function getSearchTabQueryConfig(
     queryKey: buildKeywordResearchQueryKey(request),
     queryFn: (ctx) => {
       if (!request) throw new Error("Tab is missing a research request");
-      return keywordResearchQueryFn(request, refreshHeaders(ctx));
+      return keywordResearchQueryFn(request, paidHeaders(ctx));
     },
     staleTime: KEYWORD_RESEARCH_STALE_TIME_MS,
     gcTime: KEYWORD_RESEARCH_STALE_TIME_MS,

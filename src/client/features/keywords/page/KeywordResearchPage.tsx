@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { ErrorState } from "@/client/components/ErrorState";
+import { isNotSaved, RunButton } from "@/client/components/SavedResult";
 import { FormDialog } from "@/client/components/FormDialog";
 import { BackButton, PageHeader } from "@/client/components/PageHeader";
 import { Button } from "@/client/components/ui/button";
@@ -300,7 +301,9 @@ function ResearchErrorCard({
 
   return (
     <div className="mx-auto w-full max-w-xl pt-1">
-      {errorCode === "INSUFFICIENT_CREDITS" ? (
+      {isNotSaved(controller.researchMutationError) ? (
+        <RunButton queryKeys={[["keywordResearch"]]} />
+      ) : errorCode === "INSUFFICIENT_CREDITS" ? (
         <InsufficientCreditsError />
       ) : (
         <ErrorState

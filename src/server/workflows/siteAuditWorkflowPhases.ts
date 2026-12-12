@@ -21,7 +21,7 @@ import { runMultipageChecks } from "@/server/lib/audit/issues/multipage";
 import type { DetectedIssue } from "@/server/lib/audit/issues/page-reporters";
 import type { AuditConfig } from "@/server/lib/audit/types";
 import type { CrawlerAccess } from "@/shared/crawler-access";
-import type { RenderUsage } from "@/shared/audit-rendering";
+import type { RenderUsage } from "@/shared/prices";
 import { auditRefusalReason, AuditStatus } from "@/shared/audit-status";
 import { captureServerEvent } from "@/server/lib/posthog";
 import {

@@ -3,7 +3,7 @@ import type { Response as BrowserResponse } from "@cloudflare/workers-types";
 import {
   CLOUDFLARE_RENDER_TIMEOUT_MS,
   type RenderUsage,
-} from "@/shared/audit-rendering";
+} from "@/shared/prices";
 import { callContext } from "@/server/lib/context/client";
 import { classifyFetch } from "./classify-fetch";
 import { MAX_HTML_BYTES, readTextUpTo, truncateToBytes } from "./html-response";

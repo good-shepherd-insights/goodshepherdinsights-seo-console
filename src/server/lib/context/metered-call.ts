@@ -1,30 +1,19 @@
 import { z } from "zod";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
-import {
-  getOrCreateOrganizationCustomer,
-  reserveUsageCredits,
-  settleUsageCredits,
-} from "@/server/billing/subscription";
+import { charge } from "@/server/billing/charge";
 import { isEveryAppAuthMode } from "@/lib/auth-mode";
 import {
   callContext,
   type ContextRequest,
   type ContextResponse,
 } from "@/server/lib/context/client";
-import { webResearchCredits } from "@/server/lib/context/pricing";
 import { isCrawlableUrl } from "@/server/lib/audit/url-policy";
 import { normalizeDomainInput } from "@/server/lib/domainUtils";
-import {
-  inDataforseoSlot,
-  settleAfterCalls,
-} from "@/server/lib/dataforseo/request-slots";
+import { inDataforseoSlot } from "@/server/lib/dataforseo/request-slots";
 import { AppError } from "@/server/lib/errors";
 import { getContextFetch } from "@/server/lib/provider-access";
-import {
-  getOptionalEnvValue,
-  isHostedServerAuthMode,
-} from "@/server/lib/runtime-env";
-import { CONTEXT_USD_PER_CREDIT } from "@/shared/audit-rendering";
+import { getOptionalEnvValue } from "@/server/lib/runtime-env";
+import { CONTEXT_USD_PER_CREDIT, type PaidAction } from "@/shared/prices";
 
 // The web research tools' calls to Context: metering and the errors users
 // see. Users never see Context's name, so its own error copy is not shown.
@@ -156,75 +145,57 @@ function transportError(error: unknown, path: string): AppError {
 }
 
 /**
- * A web research call, metered on hosted deployments: holds the estimate,
- * calls Context, and settles on the credits Context reports, whether the
- * call succeeded or not. Self-hosted and Every App deployments pay Context
- * directly and are not metered. Resolves with the response JSON.
+ * A web research call, charged on hosted deployments: holds the action's
+ * quote, calls Context, and settles once at the lower of the quote and the
+ * credits Context reports. A failed call is released, never charged.
+ * Self-hosted and Every App deployments pay Context directly and are not
+ * metered. Resolves with the response JSON.
  */
-export async function meteredContextCall(
+export async function meteredContextCall<I>(
   customer: BillingCustomerContext,
   request: ContextRequest,
-  estimatedContextCredits: number,
-  notFound: string,
+  action: PaidAction<I>,
+  input: I,
+  /** What wasn't found, and what was checked for the usage row. */
+  { notFound, detail }: { notFound: string; detail?: string },
 ): Promise<unknown> {
   const contextFetch = await getContextFetch();
   if (!contextFetch) throw await notSetUpError();
 
-  let billedCredits = 0;
-  const call = () =>
-    inDataforseoSlot(async () => {
-      let response: ContextResponse;
-      try {
-        response = await callContext(contextFetch, {
-          ...request,
-          body: request.body && {
-            ...request.body,
-            tags: [customer.organizationId],
-          },
-          query: request.query && {
-            ...request.query,
-            tags: customer.organizationId,
-          },
-        });
-      } catch (error) {
-        throw transportError(error, request.path);
-      }
-      // A success that omits its usage is charged the estimate, never more.
-      billedCredits =
-        response.credits ?? (response.ok ? estimatedContextCredits : 0);
-      if (!response.ok) throw contextError(response, request.path, notFound);
-      return response.json;
-    });
-
-  if (!(await isHostedServerAuthMode())) return call();
-
-  const billingCustomer = await getOrCreateOrganizationCustomer(customer);
-  const { holds } = await reserveUsageCredits({
+  return charge(
     customer,
-    customerId: billingCustomer.id,
-    callCredits: [webResearchCredits(estimatedContextCredits)],
-    creditFeature: "web_research",
-  });
-  return settleAfterCalls(call(), async () => {
-    await Promise.all(
-      holds.map((hold) =>
-        settleUsageCredits({
-          customer,
-          hold,
-          creditFeature: "web_research",
-          costs:
-            billedCredits > 0
-              ? [
-                  {
-                    costUsd: billedCredits * CONTEXT_USD_PER_CREDIT,
-                    path: ["context", ...request.path.split("/").slice(1)],
-                  },
-                ]
-              : [],
-        }),
-      ),
-    );
-  });
+    action,
+    input,
+    () =>
+      inDataforseoSlot(async () => {
+        let response: ContextResponse;
+        try {
+          response = await callContext(contextFetch, {
+            ...request,
+            body: request.body && {
+              ...request.body,
+              tags: [customer.organizationId],
+            },
+            query: request.query && {
+              ...request.query,
+              tags: customer.organizationId,
+            },
+          });
+        } catch (error) {
+          throw transportError(error, request.path);
+        }
+        if (!response.ok) throw contextError(response, request.path, notFound);
+        // A success that omits its usage is charged the quote, never more.
+        return {
+          data: response.json,
+          billing:
+            response.credits === null
+              ? undefined
+              : { costUsd: response.credits * CONTEXT_USD_PER_CREDIT },
+        };
+      }),
+    { detail },
+  );
 }
 
 /** Text clipped to `max` characters, with whether anything was cut. */
