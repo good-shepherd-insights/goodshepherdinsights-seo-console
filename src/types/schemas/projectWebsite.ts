@@ -4,9 +4,50 @@ import { PROSE_MAX_CHARS } from "./projectContext";
 
 const domain = z.string().trim().min(1).max(255);
 export const MAX_SUGGESTED_KEYWORDS = 15;
-// AI visibility setup matches this text to tell users why its workflow failed.
-export const WEBSITE_UNREADABLE_MESSAGE =
+const WEBSITE_UNREADABLE_MESSAGE =
   "We couldn't read this website. Check the URL and try again.";
+
+/** Why a website gave us nothing to read: what happened, then what to do. */
+export const WEBSITE_READ_FAILURES = {
+  not_found: {
+    said: (host: string) => `We couldn't find ${host}.`,
+    next: "Check the spelling of the address and try again.",
+  },
+  unreachable: {
+    said: (host: string) => `We couldn't connect to ${host}.`,
+    next: "Check that it opens in your browser, then try again.",
+  },
+  blocked: {
+    said: (host: string) => `${host} turned our reader away.`,
+    next: "Some sites block automated visits. Try again later, or describe your business instead.",
+  },
+  site_error: {
+    said: (host: string) => `${host} answered with a server error.`,
+    next: "The site may be down for a moment. Try again in a few minutes.",
+  },
+  page_missing: {
+    said: (host: string) => `${host} has no page at that address.`,
+    next: "Check the address, or enter the page your business is on.",
+  },
+  empty: {
+    said: (host: string) => `We couldn't find any text on ${host}.`,
+    next: "The site may build its pages with scripts we can't read. Describe your business instead.",
+  },
+} as const;
+export type WebsiteReadFailure = keyof typeof WEBSITE_READ_FAILURES;
+
+export const websiteReadFailureMessage = (
+  failure: WebsiteReadFailure,
+  host: string,
+) =>
+  `${WEBSITE_READ_FAILURES[failure].said(host)} ${WEBSITE_READ_FAILURES[failure].next}`;
+
+// AI visibility setup matches these to tell users why its workflow failed.
+export const isWebsiteUnreadableMessage = (message: string) =>
+  message.includes(WEBSITE_UNREADABLE_MESSAGE) ||
+  Object.values(WEBSITE_READ_FAILURES).some(({ next }) =>
+    message.includes(next),
+  );
 const researchKeywordSchema = z
   .string()
   .trim()
@@ -74,6 +115,8 @@ export const saveProjectWebsiteSetupSchema = websiteResearchSchema
         }),
       )
       .max(100),
+    // Only the AI visibility setup, where the person confirms the spend, starts the first check.
+    runTracking: z.boolean().optional(),
   });
 export type WebsiteResearch = z.infer<typeof websiteResearchSchema>;
 export type SaveProjectWebsiteSetup = z.infer<

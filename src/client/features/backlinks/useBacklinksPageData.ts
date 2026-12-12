@@ -41,6 +41,12 @@ type UseBacklinksPageDataArgs = {
 // Five-minute client staleness on top of the server's 6h R2 cache, so window
 // refocus doesn't re-run the server functions for bytes that can't change.
 const BACKLINKS_QUERY_STALE_TIME_MS = 5 * 60 * 1000;
+// Billed: a failed fetch is never re-bought without the user asking.
+const BILLED_QUERY = {
+  retry: false,
+  refetchOnReconnect: false,
+  refetchOnWindowFocus: false,
+} as const;
 
 function getBacklinksErrorMessage(
   error: unknown,
@@ -107,6 +113,7 @@ export function useBacklinksPageData({
     queryKey: ["backlinksOverview", ...baseQueryKeyParts],
     enabled: targetReady,
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
+    ...BILLED_QUERY,
     queryFn: (ctx) =>
       getBacklinksOverview({
         headers: refreshHeaders(ctx),
@@ -143,6 +150,7 @@ export function useBacklinksPageData({
     ],
     enabled: targetReady && tab === "backlinks" && !rowsFilterError,
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
+    ...BILLED_QUERY,
     // Over-budget filters never run the query, so no rows (and no export) may
     // stand in for them.
     placeholderData: rowsFilterError ? undefined : keepSameTarget,
@@ -182,6 +190,7 @@ export function useBacklinksPageData({
     ],
     enabled: targetReady && tab === "domains",
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
+    ...BILLED_QUERY,
     placeholderData: keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksReferringDomains({
@@ -217,6 +226,7 @@ export function useBacklinksPageData({
     ],
     enabled: targetReady && tab === "pages",
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
+    ...BILLED_QUERY,
     placeholderData: keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksTopPages({

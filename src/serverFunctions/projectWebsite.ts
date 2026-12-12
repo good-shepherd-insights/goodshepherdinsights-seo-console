@@ -27,7 +27,7 @@ export const saveProjectWebsiteSetup = createServerFn({ method: "POST" })
       { ...data, projectId: context.projectId },
       context,
       "user",
-      { runSeededTracking: true },
+      { runSeededTracking: data.runTracking === true },
     );
     if (!context.project.domain) {
       await captureMetaSetupStep(

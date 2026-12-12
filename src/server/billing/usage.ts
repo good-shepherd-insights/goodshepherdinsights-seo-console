@@ -1,4 +1,5 @@
 import { sort, sumBy } from "remeda";
+import { z } from "zod";
 import {
   AUTUMN_SEO_DATA_BALANCE_FEATURE_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
@@ -38,13 +39,21 @@ export async function getOrganizationBillingUsage(
       // own "Other". Past 20 projects in a day, the rest land in Other.
       maxGroups: 20,
     });
-  const [byDay, byFeature, byProject, projects, archivedProjects] =
+  const [byDay, byFeature, byProject, events, projects, archivedProjects] =
     await Promise.all([
       autumn.events.aggregate(params),
       // Every billed usage event names its feature, and its project when it
       // has one.
       groupedBy("creditFeature"),
       groupedBy("projectId"),
+      // shortcut: the newest 1000 events only; page with nextCursor if an
+      // organization outgrows that in 30 days.
+      autumn.events.list({
+        customerId: organizationId,
+        featureId: USAGE_FEATURE_IDS,
+        customRange: params.customRange,
+        limit: 1000,
+      }),
       ProjectRepository.listProjects(organizationId),
       ProjectRepository.listArchivedProjects(organizationId),
     ]);
@@ -54,6 +63,9 @@ export async function getOrganizationBillingUsage(
     ...projects.map((p) => [p.id, p.name] as const),
     ...archivedProjects.map((p) => [p.id, `${p.name} (archived)`] as const),
   ]);
+  const projectDomains = new Map(
+    [...projects, ...archivedProjects].map((p) => [p.id, p.domain] as const),
+  );
 
   return {
     days: byDay.list.map((bin) => ({
@@ -69,7 +81,65 @@ export async function getOrganizationBillingUsage(
       (id) => projectNames.get(id) ?? "Other",
       "Workspace",
     ),
+    charges: chargeRows(events.list).map(({ projectId, ...charge }) => ({
+      ...charge,
+      project: projectId
+        ? (projectNames.get(projectId) ?? "Other")
+        : "Workspace",
+      domain: projectId ? (projectDomains.get(projectId) ?? null) : null,
+    })),
   };
+}
+
+// What our charge sites put on an event (subscription.ts); anything else on
+// it, or a value of another type, is ignored.
+const chargePropertiesSchema = z.object({
+  lockId: z.string().optional().catch(undefined),
+  creditFeature: z.string().optional().catch(undefined),
+  projectId: z.string().optional().catch(undefined),
+  detail: z.string().optional().catch(undefined),
+  operation: z.string().optional().catch(undefined),
+  paths: z.array(z.string()).optional().catch(undefined),
+});
+
+type UsageEvent = Awaited<
+  ReturnType<typeof autumn.events.list>
+>["list"][number];
+
+/** One row per charge, newest first. A hold and its settle are separate
+ *  Autumn events sharing a lockId, so they make one row whose credits are
+ *  their sum; a released hold sums to zero and is hidden. */
+function chargeRows(events: UsageEvent[]) {
+  const groups = new Map<string, UsageEvent[]>();
+  for (const event of events) {
+    const { lockId } = chargePropertiesSchema.parse(event.properties ?? {});
+    const key = lockId ?? event.id;
+    groups.set(key, [...(groups.get(key) ?? []), event]);
+  }
+  const rows = [...groups.values()].map((group) => {
+    const properties = group.map((event) =>
+      chargePropertiesSchema.parse(event.properties ?? {}),
+    );
+    const first = <K extends keyof (typeof properties)[number]>(key: K) =>
+      properties.map((p) => p[key]).find((value) => value !== undefined);
+    const feature = first("creditFeature");
+    return {
+      at: Math.min(...group.map((event) => event.timestamp)),
+      tool: feature ? creditFeatureLabel(feature) : "Other",
+      projectId: first("projectId") ?? null,
+      // The caller's description, else the billed provider endpoints.
+      detail:
+        first("detail") ??
+        first("operation") ??
+        first("paths")?.join(", ") ??
+        null,
+      credits: sumBy(group, (event) => event.value),
+    };
+  });
+  return sort(
+    rows.filter((row) => row.credits > 0),
+    (a, b) => b.at - a.at,
+  );
 }
 
 type GroupedUsage = Awaited<ReturnType<typeof autumn.events.aggregate>>;

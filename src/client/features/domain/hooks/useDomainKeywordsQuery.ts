@@ -79,5 +79,9 @@ export function useDomainKeywordsQuery(input: DomainKeywordsQueryInput) {
         },
       }),
     staleTime: 60_000,
+    // Billed: a failed fetch is never re-bought without the user asking.
+    retry: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
 }

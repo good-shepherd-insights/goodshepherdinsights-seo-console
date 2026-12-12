@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- the get-started steps stay colocated */
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -25,8 +25,6 @@ import {
   SavedKeywordsCard,
 } from "@/client/features/dashboard/TrackingCards";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
-import { parseDbTimestamp } from "@/client/lib/db-timestamp";
-import { AuditStatus } from "@/shared/audit-status";
 import type { DashboardActivation } from "@/server/features/dashboard/services/DashboardService";
 import type { DashboardSetup } from "@/server/features/dashboard/services/DashboardSetupService";
 import {
@@ -39,6 +37,17 @@ import {
   type ProjectAnswers,
 } from "@/client/design/dashboard/projectQuestions";
 import type { useProjectAnswers } from "@/client/design/dashboard/useProjectAnswers";
+
+import {
+  InlineAuditStep,
+  InlineBacklinksStep,
+  InlineDomainStep,
+} from "./InlineToolSteps";
+import {
+  InlineKeywordsStep,
+  InlineLocalSeoStep,
+  InlineRankTrackingStep,
+} from "./InlineFormSteps";
 
 type Answers = ReturnType<typeof useProjectAnswers>;
 
@@ -67,24 +76,6 @@ function AddedToDashboard({
         </Link>
       </div>
       {children}
-    </div>
-  );
-}
-
-const tool = (label: string, link: ReactElement) => (
-  <OpenTool label={label} link={link} />
-);
-
-/** A tool runs on its own page, where it shows what it uses; never here. */
-function OpenTool({ link, label }: { link: ReactElement; label: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3.5">
-      <span className="flex-1 text-sm text-muted-foreground">
-        It runs on its own page, where you choose what to look up.
-      </span>
-      <Button variant="outline" nativeButton={false} render={link}>
-        {label}
-      </Button>
     </div>
   );
 }
@@ -260,59 +251,6 @@ function BusinessBody({
   );
 }
 
-function AuditStatusLine({
-  projectId,
-  domain,
-}: {
-  projectId: string;
-  domain: string | null;
-}) {
-  const audit = useOverview(projectId).data?.audit ?? null;
-  const status = audit
-    ? audit.status === AuditStatus.Running
-      ? { tone: "text-muted-foreground", text: "Scan running" }
-      : audit.status === AuditStatus.Completed
-        ? { tone: "text-success", text: "Scan finished" }
-        : { tone: "text-destructive", text: "Scan didn’t finish" }
-    : null;
-  return (
-    <>
-      <div className="flex flex-wrap gap-3">
-        <div className={fieldClass}>
-          <span className={fieldLabel}>Website</span>
-          <span className="rounded-lg border bg-background px-3.5 py-2.5">
-            {domain ? `https://${domain}` : "Add your website first"}
-          </span>
-        </div>
-      </div>
-      {audit && status ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
-        >
-          <span className={status.tone}>{status.text}</span>
-          <span className="text-muted-foreground">
-            {audit.pagesCrawled} pages checked ·{" "}
-            {parseDbTimestamp(audit.startedAt).toLocaleDateString(undefined, {
-              dateStyle: "medium",
-            })}
-          </span>
-        </div>
-      ) : null}
-      <OpenTool
-        label={audit ? "Scan again in Site audit" : "Open Site audit"}
-        link={
-          <Link
-            to="/p/$projectId/audit"
-            params={{ projectId }}
-            search={domain ? { url: `https://${domain}` } : {}}
-          />
-        }
-      />
-    </>
-  );
-}
-
 function AuditPreview({ projectId }: { projectId: string }) {
   const overview = useOverview(projectId).data;
   if (!overview) return null;
@@ -430,16 +368,13 @@ export function stepContent({
     case "audit":
       return {
         main: (
-          <AuditStatusLine projectId={projectId} domain={activation.domain} />
+          <InlineAuditStep projectId={projectId} domain={activation.domain} />
         ),
         added: ready.audit ? <AuditPreview projectId={projectId} /> : null,
       };
     case "keywords":
       return {
-        main: tool(
-          "Open Keyword research",
-          <Link to="/p/$projectId/keywords" params={{ projectId }} />,
-        ),
+        main: <InlineKeywordsStep projectId={projectId} />,
         added:
           ready.keywordResearch || ready.savedKeywords ? (
             <ToolRunsPreview projectId={projectId} step="keywords" />
@@ -447,9 +382,11 @@ export function stepContent({
       };
     case "rank_tracking":
       return {
-        main: tool(
-          "Open Rank tracking",
-          <Link to="/p/$projectId/rank-tracking" params={{ projectId }} />,
+        main: (
+          <InlineRankTrackingStep
+            projectId={projectId}
+            domain={activation.domain}
+          />
         ),
         added: ready.rankTracking ? (
           <AddedToDashboard projectId={projectId}>
@@ -459,10 +396,7 @@ export function stepContent({
       };
     case "local_seo":
       return {
-        main: tool(
-          "Open Local SEO",
-          <Link to="/p/$projectId/local-seo" params={{ projectId }} />,
-        ),
+        main: <InlineLocalSeoStep projectId={projectId} />,
         added: ready.localSeo ? (
           <AddedToDashboard projectId={projectId}>
             <LocalSeoCard projectId={projectId} />
@@ -471,9 +405,11 @@ export function stepContent({
       };
     case "backlinks":
       return {
-        main: tool(
-          "Open Backlinks",
-          <Link to="/p/$projectId/backlinks" params={{ projectId }} />,
+        main: (
+          <InlineBacklinksStep
+            projectId={projectId}
+            domain={activation.domain}
+          />
         ),
         added: ready.backlinks ? (
           <ToolRunsPreview projectId={projectId} step="backlinks" />
@@ -481,9 +417,8 @@ export function stepContent({
       };
     case "competitors":
       return {
-        main: tool(
-          "Open Domain overview",
-          <Link to="/p/$projectId/domain" params={{ projectId }} />,
+        main: (
+          <InlineDomainStep projectId={projectId} domain={activation.domain} />
         ),
         added:
           ready.domainOverview || ready.competitors ? (

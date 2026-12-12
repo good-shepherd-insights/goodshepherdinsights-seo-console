@@ -75,9 +75,6 @@ export function useSaveConfigMutations(input: {
           `${notAdded} keyword${notAdded === 1 ? "" : "s"} not copied. ${keywordLimitMessage(limit)}`,
         );
       }
-      if (result.checkScheduledSoon) {
-        toast.info("The scheduled check within the hour covers these keywords");
-      }
       onCreated(result.id, { copiedFromSource });
     },
   });

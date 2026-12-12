@@ -9,7 +9,7 @@ import { ProjectContextRepository } from "@/server/features/project-context/repo
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
 import { researchWebsite } from "@/server/features/projects/services/websiteResearch";
 import {
-  WEBSITE_UNREADABLE_MESSAGE,
+  isWebsiteUnreadableMessage,
   websiteResearchSchema,
   type WebsiteResearch,
 } from "@/types/schemas/projectWebsite";
@@ -75,7 +75,7 @@ async function readSetupRun(projectId: string) {
     return {
       instance,
       status: "failed" as const,
-      failure: message.includes(WEBSITE_UNREADABLE_MESSAGE)
+      failure: isWebsiteUnreadableMessage(message)
         ? ("website_unreadable" as const)
         : // Setup can make more outgoing requests than the 50
           // Cloudflare Workers Free allows, so self-hosts there fail here.

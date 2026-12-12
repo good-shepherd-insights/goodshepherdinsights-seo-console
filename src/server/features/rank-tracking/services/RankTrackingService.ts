@@ -60,7 +60,7 @@ async function saveConfig(
     input,
     input.projectMarket,
   );
-  const scheduleInterval = input.scheduleInterval ?? "weekly";
+  const scheduleInterval = input.scheduleInterval ?? "manual";
   const nextCheckAt = resolveNextCheckAt(scheduleInterval, input.scheduleTime);
 
   const locationName = input.locationName ?? null;

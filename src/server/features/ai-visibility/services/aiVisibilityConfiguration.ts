@@ -7,7 +7,6 @@ import {
   type AiBrand,
   type AiEngine,
 } from "@/shared/ai-visibility";
-import { computeNextCheckAt } from "@/shared/rank-tracking";
 import { applyMarket } from "./aiVisibilityMarket";
 import type {
   ConfigurationRows,
@@ -91,18 +90,6 @@ export function aiBrands(
   return [...brands.values()];
 }
 
-/**
- * A new tracker's first check, at least a full week out. The shared weekly
- * slot is seven calendar days ahead at 04:00–10:00 UTC, which lands short of
- * a week for trackers created later in the UTC day.
- */
-function firstWeeklyCheckAt() {
-  const next = new Date(computeNextCheckAt("weekly"));
-  if (next.getTime() < Date.now() + 7 * 86_400_000)
-    next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString();
-}
-
 export function projectAiConfiguration(input: {
   previous: ConfigurationRows | null;
   projectId: string;
@@ -122,13 +109,13 @@ export function projectAiConfiguration(input: {
         tracker: {
           id: crypto.randomUUID(),
           projectId: input.projectId,
-          // New tracking runs weekly. The first check is a week out, so
-          // creating a tracker never charges on its own.
-          enabled: true,
+          // A new tracker never runs on its own: the weekly schedule starts
+          // only when the person turns it on.
+          enabled: false,
           ...engineColumns(["chatgpt", "gemini"]),
           ...input.projectMarket,
           scheduleInterval: "weekly",
-          nextCheckAt: firstWeeklyCheckAt(),
+          nextCheckAt: null,
           lastSkipReason: null,
           createdAt: now,
         },

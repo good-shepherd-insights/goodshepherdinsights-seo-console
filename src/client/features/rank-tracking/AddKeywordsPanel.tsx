@@ -19,8 +19,6 @@ export function AddKeywordsPanel({
   onSuccess: (result: {
     added: number;
     overLimit?: { limit: number; notAdded: number };
-    checkTriggered: boolean;
-    checkScheduledSoon: boolean;
   }) => void;
   onCancel: () => void;
 }) {

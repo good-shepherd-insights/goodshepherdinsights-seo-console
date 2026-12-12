@@ -1,4 +1,3 @@
-import { hasKeywordWildcard } from "@/shared/keyword-wildcard";
 import {
   useCallback,
   useEffect,
@@ -153,7 +152,6 @@ export function useKeywordResearchController(
     : null;
 
   const previousSearchKeyRef = useRef<string | null>(null);
-  const handledSerpSearchKeyRef = useRef<string | null>(null);
 
   const clearActiveKeywordResult = useCallback(() => {
     setSelectedRows(new Set());
@@ -180,31 +178,9 @@ export function useKeywordResearchController(
   useEffect(() => {
     if (activeSearchKey === previousSearchKeyRef.current) return;
     previousSearchKeyRef.current = activeSearchKey;
-    handledSerpSearchKeyRef.current = null;
 
     clearActiveKeywordResult();
   }, [activeSearchKey, clearActiveKeywordResult]);
-
-  useEffect(() => {
-    if (!activeSearchKey || !researchQuery.isSuccess) return;
-    if (handledSerpSearchKeyRef.current === activeSearchKey) return;
-
-    handledSerpSearchKeyRef.current = activeSearchKey;
-    // A wildcard pattern isn't a real query; show the top match's SERP.
-    const firstRow = rows.at(0);
-    if (!firstRow) setSerpKeyword(null);
-    else if (hasKeywordWildcard(searchedKeyword))
-      setSerpKeyword(firstRow.keyword);
-    else setSerpKeyword(searchedKeyword);
-    setSerpPage(0);
-  }, [
-    activeSearchKey,
-    researchQuery.isSuccess,
-    rows,
-    searchedKeyword,
-    setSerpKeyword,
-    setSerpPage,
-  ]);
 
   const { filteredRows, activeFilterCount } = useKeywordFiltering({
     groupKeywords,

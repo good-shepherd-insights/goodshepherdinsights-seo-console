@@ -56,6 +56,10 @@ export function useBacklinksDomainExpansion({
         hidesSpam(includeSpam),
       ] as const,
       staleTime: DOMAIN_LINKS_STALE_TIME_MS,
+      // Billed: a failed fetch is never re-bought without the user asking.
+      retry: false,
+      refetchOnReconnect: false,
+      refetchOnWindowFocus: false,
       queryFn: () =>
         getBacklinksRows({
           data: {

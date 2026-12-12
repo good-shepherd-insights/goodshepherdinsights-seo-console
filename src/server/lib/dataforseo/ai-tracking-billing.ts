@@ -11,6 +11,7 @@ import {
 } from "@/server/lib/dataforseo/ai-tracking";
 import { dataforseoPricing } from "@/server/lib/dataforseo/pricing";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
+import { AI_ENGINE_LABELS } from "@/shared/ai-visibility";
 import { creditsForProviderUsd } from "@/shared/billing";
 
 // Queued AI visibility answers are billed on arrival. DataForSEO charges at
@@ -50,6 +51,9 @@ export async function postAiTrackingTasksOnHold(
     ],
     creditFeature: "ai_prompt_responses",
     ttlMs: AI_TRACKING_HOLD_TTL_MS,
+    properties: {
+      detail: `${AI_ENGINE_LABELS[input.engine]} answers to ${input.tasks.length} tracked prompts`,
+    },
   });
   try {
     const response = await postAiTrackingTasks(input);

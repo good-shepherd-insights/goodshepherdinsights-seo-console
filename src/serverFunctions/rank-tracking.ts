@@ -5,7 +5,7 @@ import { RankTrackingRepository } from "@/server/features/rank-tracking/reposito
 import { RankTrackingService } from "@/server/features/rank-tracking/services/RankTrackingService";
 import { RankTrackingKeywordService } from "@/server/features/rank-tracking/services/RankTrackingKeywordService";
 import { getLatestResults } from "@/server/features/rank-tracking/services/rankTrackingResults";
-import { AppError, asAppError } from "@/server/lib/errors";
+import { AppError } from "@/server/lib/errors";
 import { FeatureFlag, isFeatureFlagOn } from "@/server/lib/featureFlags";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { markOnboardingMilestone } from "@/server/email/onboarding-drip";
@@ -111,26 +111,8 @@ export const createRankTrackingConfig = createServerFn({ method: "POST" })
         : undefined,
     });
 
-    // Re-adding an archived domain or copying keywords from another location
-    // leaves the keyword step with nothing new to add, so start its check here.
-    const autoCheck = await runAutoCheck({
-      configId: result.id,
-      projectId: context.projectId,
-      billingCustomer: context,
-    });
-
-    if (copiedKeywords > 0) {
-      try {
-        await RankTrackingService.refreshKeywordMetrics(
-          result.id,
-          context.projectId,
-          context,
-        );
-      } catch (err) {
-        logAutoActionFailure("auto-metrics-refresh", err);
-      }
-    }
-
+    // Checks and keyword metrics are billed: they run only from their own
+    // buttons (Check rankings, Refresh metrics), never as a side effect.
     await markOnboardingMilestone(context, "rankTrackingSetUp");
     waitUntil(
       captureServerEvent({
@@ -140,7 +122,7 @@ export const createRankTrackingConfig = createServerFn({ method: "POST" })
         properties: {
           project_id: context.projectId,
           devices: data.devices ?? "both",
-          schedule: data.scheduleInterval ?? "weekly",
+          schedule: data.scheduleInterval ?? "manual",
         },
       }),
     );
@@ -149,8 +131,6 @@ export const createRankTrackingConfig = createServerFn({ method: "POST" })
       ...result,
       copiedKeywords,
       overLimit,
-      checkScheduledSoon:
-        autoCheck?.ok === false && autoCheck.reason === "scheduled_soon",
     };
   });
 
@@ -230,37 +210,12 @@ export const estimateRankCheckCost = createServerFn({ method: "POST" })
     );
   });
 
-function logAutoActionFailure(action: string, err: unknown) {
-  const appErr = asAppError(err);
-  if (appErr?.code === "PAYMENT_REQUIRED") {
-    console.info(`[rank-tracking] ${action} skipped: paid plan required`);
-  } else if (appErr?.code === "INSUFFICIENT_CREDITS") {
-    console.info(`[rank-tracking] ${action} skipped: insufficient credits`);
-  } else {
-    console.error(`[rank-tracking] ${action} failed:`, err);
-  }
-}
-
-async function runAutoCheck(
-  input: Parameters<typeof RankTrackingService.triggerAutoCheck>[0],
-) {
-  try {
-    const result = await RankTrackingService.triggerAutoCheck(input);
-    if (!result.ok && result.reason !== "no_keywords") {
-      console.info("[rank-tracking] auto-check skipped: %s", result.reason);
-    }
-    return result;
-  } catch (err) {
-    logAutoActionFailure("auto-check", err);
-    return null;
-  }
-}
-
 export const addTrackingKeywords = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(addKeywordsSchema)
   .handler(async ({ data, context }) => {
-    const result = await RankTrackingService.addKeywords(
+    // No check or metrics fetch here: both are billed and have their own buttons.
+    return RankTrackingService.addKeywords(
       {
         configId: data.configId,
         projectId: context.projectId,
@@ -270,36 +225,6 @@ export const addTrackingKeywords = createServerFn({ method: "POST" })
       { kind: "direct_user_action" },
       data.matchCase,
     );
-
-    const autoCheck =
-      result.addedIds.length > 0
-        ? await runAutoCheck({
-            configId: data.configId,
-            projectId: context.projectId,
-            billingCustomer: context,
-            keywordIds: result.addedIds,
-          })
-        : null;
-
-    // Fetch keyword metrics (awaited so they're in the DB before client re-fetches)
-    if (result.added > 0) {
-      try {
-        await RankTrackingService.refreshKeywordMetrics(
-          data.configId,
-          context.projectId,
-          context,
-        );
-      } catch (err) {
-        logAutoActionFailure("auto-metrics-refresh", err);
-      }
-    }
-
-    return {
-      ...result,
-      checkTriggered: autoCheck?.ok ?? false,
-      checkScheduledSoon:
-        autoCheck?.ok === false && autoCheck.reason === "scheduled_soon",
-    };
   });
 
 export const removeTrackingKeywords = createServerFn({ method: "POST" })

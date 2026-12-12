@@ -72,9 +72,6 @@ export function TrackRankingsMenu({
       toast.success(
         `Tracking ${result.added} new keyword${result.added === 1 ? "" : "s"}${skipped > 0 ? ` (${skipped} already tracked, too long, or over the limit)` : ""}`,
       );
-      if (result.checkScheduledSoon) {
-        toast.info("The scheduled check within the hour covers these keywords");
-      }
       onAdded?.();
     },
   });

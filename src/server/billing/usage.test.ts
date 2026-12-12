@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   aggregate: vi.fn(),
+  list: vi.fn(),
   listProjects: vi.fn(),
   listArchivedProjects: vi.fn(),
 }));
 
 vi.mock("@/server/billing/autumn", () => ({
-  autumn: { events: { aggregate: mocks.aggregate } },
+  autumn: { events: { aggregate: mocks.aggregate, list: mocks.list } },
 }));
 vi.mock("@/server/features/projects/repositories/ProjectRepository", () => ({
   ProjectRepository: {
@@ -40,7 +41,10 @@ function grouped(
 }
 
 beforeEach(() => {
-  mocks.listProjects.mockResolvedValue([{ id: "p_live", name: "Live site" }]);
+  mocks.list.mockResolvedValue({ list: [], nextCursor: null });
+  mocks.listProjects.mockResolvedValue([
+    { id: "p_live", name: "Live site", domain: "live.example" },
+  ]);
   mocks.listArchivedProjects.mockResolvedValue([
     { id: "p_old", name: "Old site" },
   ]);
@@ -63,6 +67,13 @@ beforeEach(() => {
     };
   });
 });
+
+const event = (
+  id: string,
+  timestamp: number,
+  value: number,
+  properties: Record<string, unknown>,
+) => ({ id, timestamp, value, properties });
 
 describe("getOrganizationBillingUsage", () => {
   it("totals both balances by day, by feature and by project", async () => {
@@ -87,6 +98,54 @@ describe("getOrganizationBillingUsage", () => {
         { label: "Old site (archived)", usd: 0.1 },
         { label: "Other", usd: 0.02 },
       ],
+      charges: [],
     });
+  });
+
+  it("lists each charge once, its hold and settle joined on lockId", async () => {
+    mocks.list.mockResolvedValue({
+      list: [
+        // Settle of a 23-credit hold that cost 15.
+        event("e2", 2000, -8, { lockId: "dfs_1", paths: ["ai/task_post"] }),
+        event("e1", 1000, 23, {
+          lockId: "dfs_1",
+          creditFeature: "ai_prompt_responses",
+          projectId: "p_live",
+          detail: "ChatGPT answers to 15 tracked prompts",
+        }),
+        // A hold released unspent nets to zero and is hidden.
+        event("e3", 3000, 25, { lockId: "task_1", purpose: "task_admission" }),
+        event("e4", 3500, -25, { lockId: "task_1" }),
+        event("e5", 4000, 2, {
+          creditFeature: "web_research",
+          operation: "project_website_research",
+        }),
+      ],
+      nextCursor: null,
+    });
+
+    const { charges } = await getOrganizationBillingUsage(
+      "org_1",
+      "America/New_York",
+    );
+
+    expect(charges).toEqual([
+      {
+        at: 4000,
+        tool: "Web Research",
+        project: "Workspace",
+        domain: null,
+        detail: "project_website_research",
+        credits: 2,
+      },
+      {
+        at: 1000,
+        tool: "AI Prompt Responses",
+        project: "Live site",
+        domain: "live.example",
+        detail: "ChatGPT answers to 15 tracked prompts",
+        credits: 15,
+      },
+    ]);
   });
 });

@@ -380,7 +380,8 @@ export async function holdCredits(args: {
         featureId,
         requiredBalance: estimatedCredits,
         sendEvent: true,
-        properties,
+        // The billing page joins a hold's event to its settle on lockId.
+        properties: { ...properties, lockId },
         lock: { lockId, enabled: true, expiresAt: Date.now() + ttlMs },
       },
       AUTUMN_TRACK_RETRY_OPTIONS,
@@ -485,6 +486,8 @@ export async function reserveUsageCredits(args: {
   creditFeature?: CreditFeature;
   /** How long an unsettled hold keeps its credits; see holdCredits. */
   ttlMs?: number;
+  /** Shown on the charge's Billing > Usage row, e.g. `detail`. */
+  properties?: Record<string, unknown>;
 }): Promise<{ holds: UsageCreditHold[]; refusedCalls: number[] }> {
   const callCredits = args.callCredits.map((credits) => Math.max(1, credits));
   const allCalls = callCredits.map((_, index) => index);
@@ -496,6 +499,7 @@ export async function reserveUsageCredits(args: {
     projectId: args.customer.projectId,
     provider: "dataforseo",
     estimatedCredits: creditsFor(allCalls),
+    ...args.properties,
   };
   // Holds `featureId` for the calls, in order, that fit `remaining`; null
   // when none does. A refusal here means the balance moved since the read.
@@ -650,7 +654,7 @@ export async function finalizeHold(
         ...(credits > 0
           ? { action: "confirm", overrideValue: credits }
           : { action: "release" }),
-        properties,
+        properties: { ...properties, lockId: hold.lockId },
       },
       AUTUMN_TRACK_RETRY_OPTIONS,
     );

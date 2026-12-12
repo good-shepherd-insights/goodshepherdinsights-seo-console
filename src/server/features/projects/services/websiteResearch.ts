@@ -21,10 +21,9 @@ import {
   requireOpenRouterAccess,
 } from "@/server/lib/openrouter";
 import { getOptionalEnvValue } from "@/server/lib/runtime-env";
-import { readSite } from "@/server/lib/scrape";
+import { explainUnreadableSite, readSite } from "@/server/lib/scrape";
 import {
   MAX_SUGGESTED_KEYWORDS,
-  WEBSITE_UNREADABLE_MESSAGE,
   websiteResearchSchema,
 } from "@/types/schemas/projectWebsite";
 import { generatedAiTopicSchema } from "@/types/schemas/aiPromptSuggestions";
@@ -161,16 +160,20 @@ export async function researchWebsite(
     missingTopics,
   });
   try {
+    const siteUrl = project.domain ? `https://${domain}` : website;
     const site = readsSite
       ? await readSite(
-          project.domain ? `https://${domain}` : website,
+          siteUrl,
           // Ten reaches the about, services, pricing and contact pages of
           // most small business sites.
           10,
         )
       : null;
     if (missingOverview && site && site.pages.length === 0)
-      throw new AppError("VALIDATION_ERROR", WEBSITE_UNREADABLE_MESSAGE);
+      throw new AppError(
+        "VALIDATION_ERROR",
+        await explainUnreadableSite(siteUrl),
+      );
     const result = await retryInvalidOutput(async (abortSignal) => {
       // Each attempt is a new conversation: fresh tool budgets and evidence.
       let searched = false;

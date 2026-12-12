@@ -7,7 +7,8 @@ import { QueryState } from "@/client/components/QueryState";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { useBillingUsage } from "@/client/features/billing/useBillingUsage";
 
-/** The billing Usage tab: the last 30 days by day, feature and project. */
+/** The billing Usage tab: the last 30 days by day, feature and project,
+ *  and each charge. */
 export function BillingUsage() {
   const usageQuery = useBillingUsage();
 
@@ -32,7 +33,7 @@ function UsageReport({ usage }: { usage: BillingUsageData }) {
         variant="plain"
         icon={ChartColumn}
         title="No usage recorded yet"
-        description="What you spend over the last 30 days shows up here, by day, feature and project."
+        description="What you spend over the last 30 days shows up here, by day, feature and project, with each charge listed."
       />
     );
   }
@@ -45,7 +46,54 @@ function UsageReport({ usage }: { usage: BillingUsageData }) {
         <Breakdown title="By feature" rows={usage.features} />
         <Breakdown title="By project" rows={usage.projects} />
       </div>
+
+      <Charges charges={usage.charges} />
     </div>
+  );
+}
+
+function Charges({ charges }: { charges: BillingUsageData["charges"] }) {
+  return (
+    <section className="space-y-3">
+      <h3 className="text-sm font-medium">Charges</h3>
+      <ul>
+        {charges.map((charge) => (
+          <li
+            key={`${charge.at}-${charge.tool}-${charge.detail}`}
+            className="flex items-baseline justify-between gap-4 border-t border-border py-2.5 text-sm"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <p>
+                {charge.tool}
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {charge.project}
+                  {charge.domain && charge.domain !== charge.project
+                    ? ` (${charge.domain})`
+                    : ""}
+                </span>
+              </p>
+              {charge.detail && (
+                <p className="truncate text-muted-foreground">
+                  {charge.detail}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {new Date(charge.at).toLocaleString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </p>
+            </div>
+            <span className="shrink-0 tabular-nums">
+              {charge.credits.toLocaleString("en-US")} credits
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

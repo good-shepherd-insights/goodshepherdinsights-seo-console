@@ -5,8 +5,11 @@ import { Button } from "@/client/components/ui/button";
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldLabel,
+  FieldSeparator,
 } from "@/client/components/ui/field";
+import { Input } from "@/client/components/ui/input";
 import { Textarea } from "@/client/components/ui/textarea";
 import { InsufficientCreditsError } from "@/client/features/billing/InsufficientCreditsError";
 import { WizardFooter } from "@/client/features/onboarding/WizardFooter";
@@ -14,8 +17,12 @@ import { projectsQueryOptions } from "@/client/features/projects/projectQueries"
 import type { ProjectSummary } from "@/client/features/projects/types";
 import { WebsiteResearchProgress } from "@/client/features/projects/WebsiteResearchProgress";
 import { WebsiteSetupReview } from "@/client/features/projects/WebsiteSetupReview";
-import { getErrorCode } from "@/client/lib/error-messages";
+import {
+  getErrorCode,
+  getStandardErrorMessage,
+} from "@/client/lib/error-messages";
 import { updateProjectContext } from "@/serverFunctions/projectContext";
+import { saveOnboardingWebsite } from "@/serverFunctions/projects";
 import {
   researchProjectWebsite,
   saveProjectWebsiteSetup,
@@ -145,6 +152,10 @@ function BusinessContext({
     );
   if (research.isFetching)
     return <WebsiteResearchProgress missingOverview missingCompetitors />;
+  const readFailed =
+    research.isError &&
+    Boolean(project.domain) &&
+    getErrorCode(research.error) !== "INSUFFICIENT_CREDITS";
   return (
     <form
       className="flex flex-col gap-5"
@@ -153,16 +164,24 @@ function BusinessContext({
         describe.mutate();
       }}
     >
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Tell us about your business
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {research.isError
-            ? "We couldn’t read your website, so describe it in a few lines."
-            : "Without a website, a few lines are enough to get started."}
-        </p>
-      </div>
+      {readFailed ? (
+        <SiteReadFailed
+          project={project}
+          error={research.error}
+          onRetry={() => void research.refetch()}
+        />
+      ) : (
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Tell us about your business
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {research.isError
+              ? "We couldn’t read your website, so describe it in a few lines."
+              : "Without a website, a few lines are enough to get started."}
+          </p>
+        </div>
+      )}
       {getErrorCode(research.error) === "INSUFFICIENT_CREDITS" && (
         <InsufficientCreditsError title="We couldn’t read your website" />
       )}
@@ -184,7 +203,7 @@ function BusinessContext({
         onBack={onBack}
         continueAction={
           <div className="flex gap-2">
-            {research.isError && project.domain && (
+            {research.isError && project.domain && !readFailed && (
               <Button
                 type="button"
                 variant="outline"
@@ -203,5 +222,91 @@ function BusinessContext({
         }
       />
     </form>
+  );
+}
+
+/**
+ * Why the website couldn't be read, with its address to fix and read again.
+ * A new address is saved to the project, which starts the read over; the
+ * same one just reads again. The description and goals below stay as typed.
+ */
+function SiteReadFailed({
+  project,
+  error,
+  onRetry,
+}: {
+  project: ProjectSummary;
+  error: unknown;
+  onRetry: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [address, setAddress] = useState(project.domain ?? "");
+  // The server says what happened, then what to do, as two sentences.
+  const [said, ...next] = getStandardErrorMessage(error).split(/(?<=\.) /);
+  const retry = useMutation({
+    mutationFn: async () => {
+      const domain = address.trim();
+      if (domain === project.domain) return onRetry();
+      const saved = await saveOnboardingWebsite({
+        data: {
+          projectId: project.id,
+          domain,
+          locationCode: project.locationCode,
+          languageCode: project.languageCode,
+        },
+      });
+      // A new domain is a new read: the research query is keyed on it.
+      queryClient.setQueryData(projectsQueryOptions().queryKey, (projects) =>
+        projects?.map((p) => (p.id === saved.id ? saved : p)),
+      );
+    },
+    meta: { errorToast: false },
+  });
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{said}</h1>
+        {next.length > 0 && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {next.join(" ")}
+          </p>
+        )}
+      </div>
+      <Field data-invalid={retry.isError || undefined}>
+        <FieldLabel htmlFor="onboarding-retry-website">Website</FieldLabel>
+        <div className="flex gap-2">
+          <Input
+            id="onboarding-retry-website"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter retries the read; the form around it is the description.
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              if (address.trim()) retry.mutate();
+            }}
+            placeholder="example.com"
+            maxLength={255}
+            aria-invalid={retry.isError || undefined}
+          />
+          <Button
+            type="button"
+            disabled={!address.trim()}
+            pending={retry.isPending}
+            onClick={() => retry.mutate()}
+          >
+            Try again
+          </Button>
+        </div>
+        {retry.isError && (
+          <FieldError>
+            {getErrorCode(retry.error) === "VALIDATION_ERROR"
+              ? "Enter a valid domain, like acme.com."
+              : getStandardErrorMessage(retry.error)}
+          </FieldError>
+        )}
+      </Field>
+      <FieldSeparator>or describe your business</FieldSeparator>
+    </div>
   );
 }

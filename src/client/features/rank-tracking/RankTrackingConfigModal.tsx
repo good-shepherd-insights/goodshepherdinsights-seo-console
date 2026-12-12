@@ -187,7 +187,7 @@ function RankTrackingConfigModalContent({
     schedule:
       existingConfig?.scheduleInterval ??
       sourceConfig?.scheduleInterval ??
-      "weekly",
+      "manual",
     // Shown and edited in the browser's timezone; the server converts it to UTC.
     scheduleTime: localScheduleTimeFrom(
       existingConfig?.nextCheckAt

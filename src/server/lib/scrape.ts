@@ -5,7 +5,14 @@
 import { z } from "zod";
 import { DASHBOARD_URL } from "@/shared/branding";
 import { publicFetch } from "@/server/lib/public-fetch";
-import { normalizeAndValidateStartUrl } from "@/server/lib/audit/url-policy";
+import {
+  hostnameExists,
+  normalizeAndValidateStartUrl,
+} from "@/server/lib/audit/url-policy";
+import {
+  type WebsiteReadFailure,
+  websiteReadFailureMessage,
+} from "@/types/schemas/projectWebsite";
 import { getOptionalEnvValue } from "@/server/lib/runtime-env";
 
 const MAX_PAGES = 5;
@@ -353,4 +360,46 @@ export async function readSite(
   // The setter ignores invalid hosts, so IP literals keep their original host.
   if (!root.hostname.startsWith("www.")) return site;
   return readSite(root.toString(), maxPages);
+}
+
+/**
+ * Why `readSite` found nothing to read on a website, as the sentence to show:
+ * one DNS lookup and one plain request to the homepage, on the failure path
+ * only.
+ */
+export async function explainUnreadableSite(website: string): Promise<string> {
+  const host = new URL(
+    /^https?:\/\//.test(website) ? website : `https://${website}`,
+  ).hostname.replace(/^www\./, "");
+  return websiteReadFailureMessage(await siteReadFailure(host), host);
+}
+
+async function siteReadFailure(host: string): Promise<WebsiteReadFailure> {
+  const [bare, www] = await Promise.all([
+    hostnameExists(host),
+    hostnameExists(`www.${host}`),
+  ]);
+  if (!bare && !www) return "not_found";
+  let startUrl: string;
+  try {
+    startUrl = await normalizeAndValidateStartUrl(bare ? host : `www.${host}`);
+  } catch {
+    return "unreachable";
+  }
+  try {
+    // A redirect is not followed: it could point anywhere, and it already
+    // shows the site answers.
+    const response = await fetch(startUrl, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(8_000),
+    });
+    if ([401, 403, 429].includes(response.status)) return "blocked";
+    if (response.status === 404 || response.status === 410)
+      return "page_missing";
+    if (response.status >= 500) return "site_error";
+    return "empty";
+  } catch {
+    // Timeouts, refused connections and certificate errors all land here.
+    return "unreachable";
+  }
 }

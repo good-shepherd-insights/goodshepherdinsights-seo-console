@@ -309,29 +309,15 @@ export function GetStartedPage({ projectId }: { projectId: string }) {
               </Button>
             )}
             <span className="flex-auto" />
-            {next ? (
-              currentDone ? (
-                <Button
-                  type="button"
-                  className="h-11 px-4.5"
-                  onClick={() => goTo(next.id)}
-                >
-                  Next: {next.title}
-                </Button>
-              ) : (
-                <span className="text-sm text-muted-foreground">
-                  Up next: {next.title}
-                </span>
-              )
-            ) : currentDone ? (
-              <Button
-                type="button"
-                className="h-11 px-4.5"
-                onClick={toDashboard}
-              >
-                See dashboard
-              </Button>
-            ) : null}
+            {/* Always shown; disabled until the step is done, then the primary action. */}
+            <Button
+              type="button"
+              className="h-11 px-4.5"
+              disabled={!currentDone}
+              onClick={next ? () => goTo(next.id) : toDashboard}
+            >
+              {next ? `Next: ${next.title}` : "See dashboard"}
+            </Button>
           </div>
         </section>
       </div>

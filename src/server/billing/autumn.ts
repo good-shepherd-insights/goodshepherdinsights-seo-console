@@ -61,6 +61,8 @@ export const autumn = {
       loadAutumn().then((client) => client.customers.delete(...args)),
   },
   events: {
+    list: (...args: Parameters<Autumn["events"]["list"]>) =>
+      loadAutumn().then((client) => client.events.list(...args)),
     aggregate: (...args: Parameters<Autumn["events"]["aggregate"]>) =>
       loadAutumn().then((client) => client.events.aggregate(...args)),
   },

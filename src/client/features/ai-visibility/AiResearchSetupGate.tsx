@@ -107,7 +107,9 @@ export function AiResearchSetupGate({
   };
   const save = useMutation({
     mutationFn: (accepted: Omit<SaveProjectWebsiteSetup, "projectId">) =>
-      saveProjectWebsiteSetup({ data: { ...accepted, projectId } }),
+      saveProjectWebsiteSetup({
+        data: { ...accepted, projectId, runTracking: true },
+      }),
     onSuccess: loadSetupResults,
   });
   const status = setup.data?.status;

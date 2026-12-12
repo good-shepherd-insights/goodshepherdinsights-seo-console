@@ -159,8 +159,6 @@ export function RankTrackingDomainDetail({
   const handleKeywordsAdded = (result: {
     added: number;
     overLimit?: { limit: number; notAdded: number };
-    checkTriggered: boolean;
-    checkScheduledSoon: boolean;
   }) => {
     void queryClient.invalidateQueries({
       queryKey: ["rankTrackingCostEstimate", projectId, config.id],
@@ -184,13 +182,7 @@ export function RankTrackingDomainDetail({
         `${notAdded} keyword${notAdded !== 1 ? "s" : ""} not added. ${keywordLimitMessage(limit)}`,
       );
     }
-    if (result.checkScheduledSoon) {
-      toast.info("The scheduled check within the hour covers these keywords");
-    } else if (
-      !result.checkTriggered &&
-      result.added > 0 &&
-      planStatus === "paid"
-    ) {
+    if (result.added > 0 && planStatus === "paid") {
       toast.info("Use 'Check rankings' to check these keywords");
     }
   };

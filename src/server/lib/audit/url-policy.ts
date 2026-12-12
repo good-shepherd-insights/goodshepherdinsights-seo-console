@@ -168,6 +168,27 @@ async function resolveAddressRecords(
   ).map((answer) => normalizeHost(answer.data));
 }
 
+/**
+ * False only when DNS says the name doesn't exist (NXDOMAIN). Any other
+ * answer, or a failed lookup, counts as existing: callers just explain errors.
+ */
+export async function hostnameExists(hostname: string): Promise<boolean> {
+  try {
+    const response = await fetch(
+      `${DOH_ENDPOINT}?name=${encodeURIComponent(normalizeHost(hostname))}&type=A`,
+      {
+        headers: { Accept: "application/dns-json" },
+        signal: AbortSignal.timeout(2_500),
+      },
+    );
+    if (!response.ok) return true;
+    const body: DnsJsonResponse = await response.json();
+    return body.Status !== 3;
+  } catch {
+    return true;
+  }
+}
+
 async function hostnameResolvesToBlockedAddress(
   hostname: string,
 ): Promise<boolean> {
