@@ -211,7 +211,7 @@ export async function runCheck(
   if (Math.round(costUsd * 1e6) > Math.round(input.maxCostUsd * 1e6))
     throw new AiVisibilityError(
       "COST_LIMIT_EXCEEDED",
-      `This check now costs $${costUsd.toFixed(4)}, more than the approved maximum. Review the new estimate before running it.`,
+      "This check now costs more than you approved. Review the new estimate before running it.",
     );
   return startRun(config, "manual", billing, input.promptIds);
 }

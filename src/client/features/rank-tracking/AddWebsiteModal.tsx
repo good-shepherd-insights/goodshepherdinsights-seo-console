@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
 import { useQuery } from "@tanstack/react-query";
 import { revalidateLogic, useStore } from "@tanstack/react-form";
 import { toast } from "sonner";
@@ -355,9 +356,12 @@ function AddWebsiteForm({
               </Button>
               <form.SubmitButton className="h-11">
                 Track {count} {count === 1 ? "keyword" : "keywords"}
-                <span className="font-normal opacity-80">
-                  · up to {credits.toLocaleString()} credits a check
-                </span>
+                {/* Self-hosted has no credits, so it shows no estimate. */}
+                {isHostedClientAuthMode() && (
+                  <span className="font-normal opacity-80">
+                    · up to {credits.toLocaleString()} credits a check
+                  </span>
+                )}
               </form.SubmitButton>
             </DialogFooter>
           </form.Form>

@@ -7,6 +7,7 @@ import {
 import { RankTrackingService } from "@/server/features/rank-tracking/services/RankTrackingService";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { asAppError } from "@/server/lib/errors";
+import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { buildProjectMeta } from "@/server/mcp/context";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
@@ -80,10 +81,10 @@ export const addRankTrackingKeywordsTool = {
         scheduledEstimate: z
           .looseObject({
             scheduleInterval: z.enum(["daily", "weekly", "monthly"]),
-            costUsd: z.number(),
+            costUsd: z.number().optional(),
             costCredits: z.number(),
             checksPerMonth: z.number(),
-            monthlyCostUsd: z.number(),
+            monthlyCostUsd: z.number().optional(),
             monthlyCostCredits: z.number(),
           })
           .optional(),
@@ -125,6 +126,16 @@ export const addRankTrackingKeywordsTool = {
         trackerId: args.trackerId,
         requested,
         ...result,
+        // Hosted users see credits only; self-hosted keeps its provider USD.
+        ...(result.scheduledEstimate &&
+          (await isHostedServerAuthMode()) && {
+            scheduledEstimate: {
+              scheduleInterval: result.scheduledEstimate.scheduleInterval,
+              costCredits: result.scheduledEstimate.costCredits,
+              checksPerMonth: result.scheduledEstimate.checksPerMonth,
+              monthlyCostCredits: result.scheduledEstimate.monthlyCostCredits,
+            },
+          }),
       },
     });
   }),
