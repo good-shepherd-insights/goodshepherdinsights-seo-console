@@ -179,6 +179,7 @@ function renderLinks(
         pageSize: searchState.pageSize,
         totalCount: page?.fetchedCount ?? null,
         providerTotalCount: page?.totalCount ?? null,
+        savedCount: page?.savedCount ?? null,
         hasNextPage: page?.hasMore ?? false,
         isFetching: data.activeTabQuery.isFetching,
       }}

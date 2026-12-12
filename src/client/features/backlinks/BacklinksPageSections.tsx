@@ -119,6 +119,8 @@ export function BacklinksResultsCard({
     totalCount: number | null;
     /** DataForSEO's total, which can be more than one run fetches. */
     providerTotalCount: number | null;
+    /** Rows the saved run holds, before sort and filters. */
+    savedCount: number | null;
     hasNextPage: boolean;
     isFetching: boolean;
   };
@@ -290,11 +292,12 @@ export function BacklinksResultsCard({
     // Kept visible on tab errors so a failing page still offers a way back.
     footer: (
       <>
-        {pagination.totalCount != null &&
+        {pagination.savedCount != null &&
         pagination.providerTotalCount != null &&
-        pagination.providerTotalCount > pagination.totalCount ? (
+        pagination.providerTotalCount > pagination.savedCount ? (
           <p className="px-4 py-2 text-sm text-muted-foreground">
-            Showing the first {pagination.totalCount.toLocaleString()} of{" "}
+            Sorting and filters apply to the first{" "}
+            {pagination.savedCount.toLocaleString()} of{" "}
             {pagination.providerTotalCount.toLocaleString()} {tabInfo.rowName}
           </p>
         ) : null}

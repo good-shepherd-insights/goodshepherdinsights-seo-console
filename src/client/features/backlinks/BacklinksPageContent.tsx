@@ -214,6 +214,7 @@ export function BacklinksBody({
               pageSize: searchState.pageSize,
               totalCount: activeTabPage?.fetchedCount ?? null,
               providerTotalCount: activeTabPage?.totalCount ?? null,
+              savedCount: activeTabPage?.savedCount ?? null,
               hasNextPage: activeTabPage?.hasMore ?? false,
               isFetching: data.activeTabQuery.isFetching,
             }}

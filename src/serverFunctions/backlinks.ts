@@ -4,6 +4,7 @@ import { requireProjectContext } from "@/serverFunctions/middleware";
 import { DashboardToolRunService } from "@/server/features/dashboard/services/DashboardToolRunService";
 import { savedResult } from "@/server/features/saved-results/savedResult";
 import {
+  BACKLINKS_DEFAULT_SORT,
   BACKLINKS_FETCH_LIMIT,
   BACKLINKS_PAGE_SIZES,
   backlinksOverviewInputSchema,
@@ -16,25 +17,40 @@ import {
 const WEB_SPAM_OPTIONS = { hideSpam: false };
 
 /**
- * A table tab is one saved run of the first BACKLINKS_FETCH_LIMIT rows; the
- * client pages through it, so page and page size are kept out of the saved
- * key and the provider call. Copies saved per page before this still open.
+ * A table tab is one saved run of its first BACKLINKS_FETCH_LIMIT rows, in
+ * the tab's default sort with nothing filtered out (`run`). The client sorts,
+ * filters, groups and pages it, so none of that reaches the saved key or the
+ * provider. Copies saved under the earlier per-view keys (`before`, the tab's
+ * default view) still open, free, until the next Run or Refresh.
  */
 function savedTab<T extends { page: number; pageSize: number }>(
   data: T,
+  run: Partial<T>,
+  before: Partial<T>,
   limit = BACKLINKS_FETCH_LIMIT,
 ) {
-  const { page: _page, pageSize: _pageSize, ...request } = data;
+  const { page: _page, pageSize: _pageSize, ...rest } = data;
+  const request = { ...rest, ...run };
+  const old = { ...rest, ...before };
   return {
     request,
-    legacyRequests: BACKLINKS_PAGE_SIZES.map((pageSize) => ({
-      ...request,
-      page: 1,
-      pageSize,
-    })),
-    fetchInput: { ...data, page: 1, pageSize: limit },
+    legacyRequests: [
+      old,
+      ...BACKLINKS_PAGE_SIZES.map((pageSize) => ({
+        ...old,
+        page: 1,
+        pageSize,
+      })),
+    ],
+    fetchInput: { ...data, ...run, page: 1, pageSize: limit },
   };
 }
+
+const tableDefault = (tab: "domains" | "pages") => ({
+  sortField: BACKLINKS_DEFAULT_SORT[tab].field,
+  sortOrder: BACKLINKS_DEFAULT_SORT[tab].order,
+  filters: {},
+});
 
 export const getBacklinksOverview = createServerFn({
   method: "POST",
@@ -68,11 +84,20 @@ export const getBacklinksRows = createServerFn({
   .middleware(requireProjectContext)
   .validator(backlinksRowsPageRequestSchema)
   .handler(async ({ data, context }) => {
-    // Expanding one referring domain is its own click, capped at its pageSize.
-    const tab = savedTab(
-      data,
-      data.filters.domainFrom ? data.pageSize : BACKLINKS_FETCH_LIMIT,
-    );
+    const defaultSort = {
+      sortField: BACKLINKS_DEFAULT_SORT.backlinks.field,
+      sortOrder: BACKLINKS_DEFAULT_SORT.backlinks.order,
+      filters: {},
+    };
+    const tab = data.filters.domainFrom
+      ? // Expanding one referring domain is its own click, capped at its pageSize.
+        savedTab(data, {}, {}, data.pageSize)
+      : // Every link, spam included, so each view can be derived from the run.
+        savedTab(
+          data,
+          { ...defaultSort, mode: "as_is", hideSpam: false },
+          { ...defaultSort, mode: "one_per_domain", hideSpam: true },
+        );
     return savedResult({
       kind: "backlinks",
       context,
@@ -81,7 +106,7 @@ export const getBacklinksRows = createServerFn({
       legacyRequests: tab.legacyRequests,
       fetch: () =>
         BacklinksService.profileBacklinksPage(tab.fetchInput, context, {
-          hideSpam: data.hideSpam ?? true,
+          hideSpam: tab.fetchInput.hideSpam ?? true,
         }),
     });
   });
@@ -92,7 +117,11 @@ export const getBacklinksReferringDomains = createServerFn({
   .middleware(requireProjectContext)
   .validator(referringDomainsPageRequestSchema)
   .handler(async ({ data, context }) => {
-    const tab = savedTab(data);
+    const tab = savedTab(
+      data,
+      tableDefault("domains"),
+      tableDefault("domains"),
+    );
     return savedResult({
       kind: "referring_domains",
       context,
@@ -114,7 +143,7 @@ export const getBacklinksTopPages = createServerFn({
   .middleware(requireProjectContext)
   .validator(topPagesPageRequestSchema)
   .handler(async ({ data, context }) => {
-    const tab = savedTab(data);
+    const tab = savedTab(data, tableDefault("pages"), tableDefault("pages"));
     return savedResult({
       kind: "top_pages",
       context,
