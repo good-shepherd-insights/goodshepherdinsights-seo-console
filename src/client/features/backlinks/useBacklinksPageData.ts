@@ -28,7 +28,6 @@ import {
 } from "@/types/schemas/backlinks";
 import {
   toBacklinksFiltersPayload,
-  backlinksFilterBudgetError,
   toReferringDomainsFiltersPayload,
   toTopPagesFiltersPayload,
 } from "./backlinksFilterTypes";
@@ -148,14 +147,9 @@ export function useBacklinksPageData({
     () => toBacklinksFiltersPayload(filters.backlinks.values),
     [filters.backlinks.values],
   );
-  const rowsFilterError = backlinksFilterBudgetError(
-    filters.backlinks.values,
-    scope,
-    hidesSpam(searchState.includeSpam),
-  );
   const rowsQuery = useQuery({
     queryKey: ["backlinksRows", ...baseQueryKeyParts],
-    enabled: targetReady && tab === "backlinks" && !rowsFilterError,
+    enabled: targetReady && tab === "backlinks",
     staleTime: BACKLINKS_QUERY_STALE_TIME_MS,
     ...BILLED_QUERY,
     select: (saved: BacklinksRowsPageData) =>
@@ -169,9 +163,7 @@ export function useBacklinksPageData({
           hideSpam: hidesSpam(searchState.includeSpam),
         }),
       ),
-    // Over-budget filters never run the query, so no rows (and no export) may
-    // stand in for them.
-    placeholderData: rowsFilterError ? undefined : keepSameTarget,
+    placeholderData: keepSameTarget,
     queryFn: (ctx) =>
       getBacklinksRows({
         headers: paidHeaders(ctx),
@@ -253,14 +245,13 @@ export function useBacklinksPageData({
       : tab === "domains"
         ? referringDomainsQuery
         : topPagesQuery;
-  const activeTabFilterError = tab === "backlinks" ? rowsFilterError : null;
-  const activeTabErrorMessage =
-    activeTabFilterError ??
-    getBacklinksErrorMessage(activeTabQuery.error, "Could not load this tab.");
+  const activeTabErrorMessage = getBacklinksErrorMessage(
+    activeTabQuery.error,
+    "Could not load this tab.",
+  );
 
   return {
     activeTabErrorMessage,
-    activeTabFilterError,
     activeTabQuery,
     overviewErrorMessage,
     overviewQuery,

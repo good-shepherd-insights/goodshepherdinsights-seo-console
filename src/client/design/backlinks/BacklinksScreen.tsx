@@ -149,7 +149,6 @@ function renderLinks(
   const { data, overview } = screen;
   if (!overview) return undefined;
   const page = data.activeTabQuery.data;
-  const filterError = data.activeTabFilterError;
   return (
     <BacklinksResultsCard
       projectId={projectId}
@@ -162,16 +161,13 @@ function renderLinks(
       hideSpam={hidesSpam(searchState.includeSpam)}
       onHideSpamChange={screen.onHideSpamChange}
       domainExpansion={screen.domainExpansion}
-      isTabLoading={data.activeTabQuery.isPending && !filterError}
+      isTabLoading={data.activeTabQuery.isPending}
       isTabRefreshing={data.activeTabQuery.isPlaceholderData}
-      // A failed refetch keeps the loaded rows; a filter budget error hides
-      // them because the query never ran for the current filters.
-      showTable={page !== undefined && !filterError}
+      // A failed refetch keeps the loaded rows.
+      showTable={page !== undefined}
       tabErrorMessage={data.activeTabErrorMessage}
-      tabError={filterError ? undefined : data.activeTabQuery.error}
-      onRetryTab={
-        filterError ? undefined : () => void data.activeTabQuery.refetch()
-      }
+      tabError={data.activeTabQuery.error}
+      onRetryTab={() => void data.activeTabQuery.refetch()}
       isTabRetrying={data.activeTabQuery.isFetching}
       exportTarget={overview.displayTarget || searchState.target}
       pagination={{

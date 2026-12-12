@@ -125,16 +125,6 @@ export function backlinksFilterConditionLimit(
   );
 }
 
-export function backlinksFilterBudgetError(
-  values: BacklinksTabFilterValues,
-  scope: ResearchScope,
-  hideSpam: boolean,
-): string | null {
-  const limit = backlinksFilterConditionLimit(scope, hideSpam);
-  if (countFilterConditions(values) <= limit) return null;
-  return `These filters exceed the ${limit}-condition limit for this view. Remove conditions in Filters${hideSpam ? " or choose All links (spammy included) from Best links" : ""}. Your filters have been kept.`;
-}
-
 /**
  * Mirrors how the server translates filters to DataForSEO conditions: each
  * include/exclude term is one condition, every other non-empty field is one.

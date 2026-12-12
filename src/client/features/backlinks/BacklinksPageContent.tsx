@@ -189,24 +189,13 @@ export function BacklinksBody({
             hideSpam={hidesSpam(searchState.includeSpam)}
             onHideSpamChange={onHideSpamChange}
             domainExpansion={domainExpansion}
-            isTabLoading={
-              data.activeTabQuery.isPending && !data.activeTabFilterError
-            }
+            isTabLoading={data.activeTabQuery.isPending}
             isTabRefreshing={data.activeTabQuery.isPlaceholderData}
-            // A failed refetch keeps the loaded rows; a filter budget error hides
-            // them because the query never ran for the current filters.
-            showTable={
-              activeTabPage !== undefined && !data.activeTabFilterError
-            }
+            // A failed refetch keeps the loaded rows.
+            showTable={activeTabPage !== undefined}
             tabErrorMessage={data.activeTabErrorMessage}
-            tabError={
-              data.activeTabFilterError ? undefined : data.activeTabQuery.error
-            }
-            onRetryTab={
-              data.activeTabFilterError
-                ? undefined
-                : () => void data.activeTabQuery.refetch()
-            }
+            tabError={data.activeTabQuery.error}
+            onRetryTab={() => void data.activeTabQuery.refetch()}
             isTabRetrying={data.activeTabQuery.isFetching}
             exportTarget={overviewData.displayTarget || searchState.target}
             pagination={{
