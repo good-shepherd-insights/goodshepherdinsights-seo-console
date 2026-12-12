@@ -58,6 +58,8 @@ import { assertNotScheduledForDeletion } from "@/server/account-deletion/signInB
 import { claimGuestFromCookie } from "@/server/auth/guest-accounts";
 import { RETURNING_BROWSER_COOKIE } from "@/server/auth/guest-cookies";
 import { isGuestEmail } from "@/shared/guest-account";
+import { withTenant } from "@/db";
+import { ProjectService } from "@/server/features/projects/services/ProjectService";
 import { runAfterResponse } from "@/server/lib/background";
 import {
   sendHostedPasswordResetEmail,
@@ -65,6 +67,13 @@ import {
   upsertHostedSignupContact,
 } from "@/server/email/loops";
 
+// Better Auth deep-merges the hook's body over the client's, so a client's
+// metadata.projectId survives the merge and is checked here first.
+const apiKeyScopeSchema = z.looseObject({
+  metadata: z
+    .looseObject({ projectId: z.string().min(1).optional() })
+    .optional(),
+});
 const hostedBaseUrlSchema = z
   .string()
   .url()
@@ -344,6 +353,8 @@ function createAuth() {
         // gains nothing: a key pointed at an org they are not in fails the
         // membership check on its next /mcp call, and one pointed at an org
         // they are in is no different from a key created there.
+        // The same goes for metadata.projectId: the scope is a limit the
+        // owner sets on their own key, and every tool still checks access.
         // Marked when the user creates an MCP API key, the API-key counterpart
         // of OAuth's authorize step. Not on each /mcp request: isolates share
         // no memory, so every one would re-send it and hit Loops' team-wide
@@ -364,6 +375,26 @@ function createAuth() {
           throw new APIError("FORBIDDEN", {
             message: "Select an organization before creating an API key.",
           });
+        }
+        // An optional single project the key is limited to (enforced per call
+        // in instrumentMcpToolHandler). It must be one the user can open.
+        const scope = apiKeyScopeSchema.safeParse(ctx.body);
+        if (!scope.success) throw new APIError("BAD_REQUEST");
+        const projectId = scope.data.metadata?.projectId;
+        if (projectId) {
+          const access = {
+            organizationId,
+            userId: session.user.id,
+            role: membership.role,
+          };
+          const project = await withTenant(access, () =>
+            ProjectService.getAccessibleProject(access, projectId),
+          );
+          if (!project) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Pick a project you can open.",
+            });
+          }
         }
         return { context: { body: { metadata: { organizationId } } } };
       }),

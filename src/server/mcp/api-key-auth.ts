@@ -15,6 +15,8 @@ import {
 // client. The plugin stores it as JSON text and parses it on read.
 const apiKeyMetadataSchema = z.looseObject({
   organizationId: z.string().min(1),
+  // Set when the key was created for one project (lib/auth.ts).
+  projectId: z.string().min(1).optional(),
 });
 
 export function getApiKey(request: Request) {
@@ -174,8 +176,8 @@ export async function authenticateApiKey(
   // is never stored on the key. A key with no organization predates the
   // binding and was not backfilled, so it fails the same way rather than
   // being rebound to some other org.
-  const organizationId = apiKeyMetadataSchema.safeParse(result.key.metadata)
-    .data?.organizationId;
+  const metadata = apiKeyMetadataSchema.safeParse(result.key.metadata).data;
+  const organizationId = metadata?.organizationId;
   const membership = organizationId
     ? await AuthRepository.getMembership(userId, organizationId)
     : null;
@@ -198,6 +200,7 @@ export async function authenticateApiKey(
     scopes: [...MCP_OAUTH_SCOPES],
     clientId: "api_key",
     userAgent: request.headers.get("user-agent") ?? undefined,
+    projectId: metadata?.projectId,
   });
 
   await recordMcpAuthorized(organizationId);

@@ -113,6 +113,28 @@ describe("handleMcpApiKeyRequest", () => {
     },
   );
 
+  it("carries a key's project limit into the tool context", async () => {
+    mocks.verifyApiKey.mockResolvedValue({
+      ...boundKey,
+      key: {
+        referenceId: "user-1",
+        metadata: { organizationId: "org-1", projectId: "project-1" },
+      },
+    });
+
+    await handleMcpApiKeyRequest(
+      request({ Authorization: "Bearer oseo_secret" }),
+      env,
+      ctx,
+    );
+
+    const [, props] =
+      mocks.handleAuthenticatedOpenSeoMcpRequest.mock.calls[0] ?? [];
+    expect(props).toMatchObject({
+      [MCP_AUTH_CONTEXT_PROP]: { projectId: "project-1" },
+    });
+  });
+
   // A key that predates the org binding and was not backfilled is dead, not
   // rebound to whatever org the user is in now.
   it("returns 403 for a key with no organization in its metadata", async () => {

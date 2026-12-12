@@ -30,6 +30,25 @@ type ToolHandler<TArgs> = (
   context: ToolContext,
 ) => CallToolResult | Promise<CallToolResult>;
 
+// Tools with no project that read no customer data: Google's location names.
+// The only tools a SAM pass or a project-limited API key may call without
+// naming its project.
+export const PUBLIC_LOOKUPS = new Set(["search_serp_locations"]);
+
+/** A credential limited to one project (an API key, a SAM pass) calls only that project's tools. */
+function assertProjectScope(
+  toolName: string,
+  args: unknown,
+  scope: string | undefined,
+) {
+  if (!scope || PUBLIC_LOOKUPS.has(toolName)) return;
+  if (isRecord(args) && args.projectId === scope) return;
+  throw new AppError(
+    "FORBIDDEN",
+    "This connection works only on one project. Pass that projectId.",
+  );
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -158,6 +177,7 @@ export function instrumentMcpToolHandler<TArgs>(
   return async (args, context) => {
     const startedAt = performance.now();
     try {
+      assertProjectScope(toolName, args, context.auth.projectId);
       const result = await handler(args, context);
       // The SDK converts an output-schema mismatch into a client-visible
       // JSON-RPC error, so count it as a failed call, not a success.

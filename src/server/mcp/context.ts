@@ -31,6 +31,10 @@ export type ToolAuthContext = {
   // (src/server/auth/guest-accounts.ts). Tools read it as "this is a guest";
   // the value is the claim cookie's secret and never goes in a response.
   guestClaimToken?: string;
+  // Set for an API key limited to one project and for SAM's chat project:
+  // every call must name that project (instrumentMcpToolHandler), except the
+  // public lookups.
+  projectId?: string;
 };
 
 export type ToolContext = {
@@ -67,6 +71,8 @@ const applicationAuthContextSchema = z.object({
   userAgent: z.string().optional(),
   // Baked into a guest account's grant when it is created; see ToolAuthContext.
   guestClaimToken: z.string().min(1).optional(),
+  // The one project a credential is limited to; see ToolAuthContext.
+  projectId: z.string().min(1).optional(),
 });
 
 type ApplicationAuthContext = z.infer<typeof applicationAuthContextSchema>;
