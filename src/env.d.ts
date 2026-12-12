@@ -108,6 +108,16 @@ declare namespace Cloudflare {
     TURNSTILE_SECRET_KEY?: string;
     TURNSTILE_SITE_KEY?: string;
 
+    // Openfort embedded wallets (hosted only). The publishable keys are
+    // public and inlined into the client build; the Shield secret and the
+    // encryption share stay on the server, for automatic wallet recovery.
+    OPENFORT_PUBLISHABLE_KEY?: string;
+    SHIELD_PUBLISHABLE_KEY?: string;
+    SHIELD_SECRET_KEY?: string;
+    SHIELD_ENCRYPTION_SHARE?: string;
+    // Where x402 pay-as-you-go payments go; unset turns pay-as-you-go off.
+    X402_PAY_TO?: string;
+
     // DataForSEO API Basic auth value (base64 of login:password)
     DATAFORSEO_API_KEY: string;
     // Alternative to DATAFORSEO_API_KEY: buy DataForSEO calls through treg.to.
@@ -153,6 +163,8 @@ interface ImportMetaEnv {
   readonly POSTHOG_PUBLIC_KEY?: string;
   readonly POSTHOG_HOST?: string;
   readonly TURNSTILE_SITE_KEY?: string;
+  readonly OPENFORT_PUBLISHABLE_KEY?: string;
+  readonly SHIELD_PUBLISHABLE_KEY?: string;
   readonly OPENAI_SIWC_CLIENT_ID?: string;
   readonly VITE_E2E_DOMAIN_FIXTURES?: string;
   readonly VITE_E2E_KEYWORD_FIXTURES?: string;

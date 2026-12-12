@@ -11,6 +11,7 @@ import {
 } from "@/shared/billing";
 import type { AUTUMN_SAM_CREDITS_FEATURE_ID } from "@/shared/billing";
 import type { CreditFeature } from "@/shared/billing-credit-features";
+import type { X402Payer } from "@/server/mcp/context";
 import { autumn, AUTUMN_TRACK_RETRY_OPTIONS } from "@/server/billing/autumn";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { runAfterResponse } from "@/server/lib/background";
@@ -22,6 +23,10 @@ export type BillingCustomerContext = Pick<
   "organizationId" | "userEmail" | "userId"
 > & {
   projectId?: string;
+  /** An agent wallet's spending cap applies (ToolAuthContext). */
+  agentWalletId?: string;
+  /** Paid by x402, not the org's credits (ToolAuthContext). */
+  payer?: X402Payer;
 };
 
 // Existence is monotonic and the Autumn customer id is always the org id we

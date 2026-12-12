@@ -222,9 +222,22 @@ export function ApiKeySettings() {
       ) : null}
 
       {renaming ? (
-        <RenameKeyDialog
-          keyId={renaming.id}
+        <RenameDialog
+          title="Rename API key"
           name={renaming.name}
+          onRename={async (name) => {
+            const result = await authClient.apiKey.update({
+              keyId: renaming.id,
+              name,
+            });
+            if (result.error) {
+              throw new Error(
+                result.error.message ?? "Failed to rename the key",
+              );
+            }
+            toast.success("API key renamed");
+            void queryClient.invalidateQueries({ queryKey: ["apiKeys"] });
+          }}
           onClose={() => setRenaming(null)}
         />
       ) : null}
@@ -239,28 +252,21 @@ export function ApiKeySettings() {
   );
 }
 
-function RenameKeyDialog({
-  keyId,
+/** Renames an API key or an agent wallet. */
+export function RenameDialog({
+  title,
   name,
+  onRename,
   onClose,
 }: {
-  keyId: string;
+  title: string;
   name: string;
+  onRename: (name: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
   const renameMutation = useMutation({
-    mutationFn: async (newName: string) => {
-      const result = await authClient.apiKey.update({ keyId, name: newName });
-      if (result.error) {
-        throw new Error(result.error.message ?? "Failed to rename the key");
-      }
-    },
-    onSuccess: () => {
-      toast.success("API key renamed");
-      void queryClient.invalidateQueries({ queryKey: ["apiKeys"] });
-      onClose();
-    },
+    mutationFn: onRename,
+    onSuccess: onClose,
   });
   const form = useAppForm({
     defaultValues: { name },
@@ -273,7 +279,7 @@ function RenameKeyDialog({
 
   return (
     <FormDialog
-      title="Rename API key"
+      title={title}
       onClose={onClose}
       actions={
         <>
@@ -286,7 +292,7 @@ function RenameKeyDialog({
           </Button>
           <Button
             type="submit"
-            form="rename-api-key"
+            form="rename-dialog"
             pending={renameMutation.isPending}
           >
             Save
@@ -295,7 +301,7 @@ function RenameKeyDialog({
       }
     >
       <form.AppForm>
-        <form.Form id="rename-api-key">
+        <form.Form id="rename-dialog">
           <form.AppField name="name">
             {(field) => (
               <field.TextField

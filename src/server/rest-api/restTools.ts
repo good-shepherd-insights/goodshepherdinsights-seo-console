@@ -2,9 +2,22 @@ import { z } from "zod";
 import { describeError, asAppError } from "@/server/lib/errors";
 import { statusForAppError } from "@/server/lib/http-errors";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
+import {
+  authenticateAgentWallet,
+  getAgentWalletProof,
+  signInChallenge,
+} from "@/server/mcp/agent-wallet-auth";
 import { authenticateApiKey, getApiKey } from "@/server/mcp/api-key-auth";
 import { createMcpToolContext } from "@/server/mcp/context";
 import { textOf } from "@/server/mcp/formatters";
+import { X402_MAX_USD } from "@/server/x402/config";
+import {
+  isPayAsYouGoEnabled,
+  paymentQuote,
+  settlePayment,
+  verifyPayment,
+  type VerifiedPayment,
+} from "@/server/x402/payments";
 import { isRecord } from "@/server/mcp/instrumentation";
 import { registerOpenSeoTools } from "@/server/mcp/server";
 import {
@@ -72,12 +85,26 @@ export async function handleRestToolRequest(
     return restError(404, "not_found", "The REST API needs hosted mode.");
   }
   const apiKey = getApiKey(request);
-  if (!apiKey) {
-    return restError(401, "invalid_api_key", "Send an API key from Settings.");
+  const walletProof = apiKey ? null : getAgentWalletProof(request);
+  if (!apiKey && !walletProof) {
+    // 402, not 401: x402 clients read the sign-in challenge from it.
+    return signInChallenge(request, {
+      error: "invalid_api_key",
+      error_description:
+        "Send an API key from Settings, or sign in with an approved agent wallet.",
+    });
   }
 
+  let payment: VerifiedPayment | undefined;
+  // null: the payment was made out but could not be charged.
+  let paymentResponse: string | null | undefined;
   try {
-    const props = await authenticateApiKey(apiKey, request, env);
+    let props;
+    if (apiKey) {
+      props = await authenticateApiKey(apiKey, request, env);
+    } else {
+      props = await authenticateAgentWallet(walletProof!, request, env);
+    }
     if (props instanceof Response) return props;
     const tool = restTools().get(toolName);
     if (!tool) {
@@ -98,17 +125,71 @@ export async function handleRestToolRequest(
     if (!args.success) {
       return restError(400, "invalid_request", z.prettifyError(args.error));
     }
-    const result = await tool.run(args.data, createMcpToolContext({}, props));
+    const context = createMcpToolContext({}, props);
+    const paymentHeader = request.headers.get("PAYMENT-SIGNATURE");
+    if (paymentHeader && isPayAsYouGoEnabled()) {
+      const verified = await verifyPayment(request, paymentHeader);
+      if (verified instanceof Response) return verified;
+      payment = verified;
+      context.auth.payer = { maxUsd: X402_MAX_USD, usedUsd: 0 };
+    }
+    let result;
+    try {
+      result = await tool.run(args.data, context);
+    } finally {
+      // Whatever the lookups cost is charged, even when the tool then failed.
+      // A call that cost nothing settles nothing.
+      if (payment && context.auth.payer && context.auth.payer.usedUsd > 0) {
+        paymentResponse = await settlePayment(
+          payment,
+          context.auth.payer.usedUsd,
+        );
+      }
+    }
+    if (paymentResponse === null) {
+      // shortcut: the lookups ran and were kept in history but went unpaid;
+      // block the payer if this shows up in the settle-failure logs.
+      return restError(
+        402,
+        "payment_failed",
+        "The payment could not be charged. Nothing is returned.",
+      );
+    }
+    const headers = paymentResponse
+      ? { "PAYMENT-RESPONSE": paymentResponse }
+      : undefined;
     if (result.isError) {
-      return restError(422, "tool_error", textOf(result) || "The tool failed.");
+      return Response.json(
+        {
+          error: "tool_error",
+          error_description: textOf(result) || "The tool failed.",
+        },
+        { status: 422, headers },
+      );
     }
     return Response.json(
       isRecord(result.structuredContent)
         ? result.structuredContent
         : { text: textOf(result) },
+      { headers },
     );
   } catch (error) {
     const appError = asAppError(error);
+    // No plan or credits left: offer to run this call for a payment. Not on
+    // a paid call, which would only ask again.
+    if (
+      !payment &&
+      (appError?.code === "INSUFFICIENT_CREDITS" ||
+        appError?.code === "PAYMENT_REQUIRED")
+    ) {
+      if (isPayAsYouGoEnabled()) {
+        return paymentQuote(
+          request,
+          appError.code.toLowerCase(),
+          appError.message,
+        );
+      }
+    }
     if (appError) {
       return restError(
         statusForAppError(appError.code),

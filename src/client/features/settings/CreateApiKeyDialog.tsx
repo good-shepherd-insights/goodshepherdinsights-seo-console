@@ -25,7 +25,7 @@ const DAY_SECONDS = 24 * 60 * 60;
 const ALL_PROJECTS = "all";
 
 /** A local calendar date, YYYY-MM-DD, some days from today. */
-function localDate(daysFromToday: number) {
+export function localDate(daysFromToday: number) {
   const date = new Date();
   date.setDate(date.getDate() + daysFromToday);
   return date.toLocaleDateString("en-CA");

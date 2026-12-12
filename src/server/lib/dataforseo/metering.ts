@@ -1,11 +1,17 @@
 import type { CreditFeature } from "@/shared/billing-credit-features";
-import { creditsForProviderUsd } from "@/shared/billing";
+import {
+  applyBillingMarkupUsd,
+  AUTUMN_SEO_DATA_CREDITS_PER_USD,
+  creditsForProviderUsd,
+} from "@/shared/billing";
+import { AgentWalletRepository } from "@/server/features/agent-wallets/AgentWalletRepository";
 import {
   getOrCreateOrganizationCustomer,
   reserveUsageCredits,
   settleUsageCredits,
 } from "@/server/billing/subscription";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
+import type { X402Payer } from "@/server/mcp/context";
 import {
   DataforseoChargedTaskError,
   type DataforseoApiCallCost,
@@ -89,6 +95,29 @@ export async function meterDataforseoCalls<T>(
     );
   }
 
+  if (customer.agentWalletId) {
+    const wallet = await AgentWalletRepository.getById(customer.agentWalletId);
+    const estimateUsd =
+      callCredits.reduce((sum, credits) => sum + credits, 0) /
+      AUTUMN_SEO_DATA_CREDITS_PER_USD;
+    // shortcut: concurrent calls each read the same total and can pass the cap
+    // by one batch; make it an atomic conditional update if caps get large.
+    // The cap covers these per-call lookups only: research tools, audits and
+    // rank tracking bill the org's credits without it (Settings says so).
+    if (
+      wallet?.spendCapUsd != null &&
+      wallet.spentUsd + estimateUsd > wallet.spendCapUsd
+    ) {
+      throw new AppError(
+        "PLAN_LIMIT_REACHED",
+        "This agent wallet has reached the spending cap set in Settings.",
+      );
+    }
+  }
+  if (customer.payer) {
+    return meterPaidCalls(customer, customer.payer, executes, callCredits);
+  }
+
   const billingCustomer = await getOrCreateOrganizationCustomer(customer);
   const { holds, refusedCalls } = await reserveUsageCredits({
     customer,
@@ -107,6 +136,8 @@ export async function meterDataforseoCalls<T>(
         try {
           const result = await execute();
           billed[index] = result.billing;
+          // Before the response, so the agent's next call sees it.
+          await recordAgentSpend(customer, [result.billing]);
           return result.data;
         } catch (error) {
           // Transport / auth / upstream failure: nothing was billed.
@@ -127,6 +158,7 @@ export async function meterDataforseoCalls<T>(
             throw new AppError("VALIDATION_ERROR", error.message);
           }
           billed[index] = error.billing;
+          await recordAgentSpend(customer, [error.billing]);
           throw error;
         }
       }),
@@ -147,6 +179,66 @@ export async function meterDataforseoCalls<T>(
         ),
       );
     },
+  );
+}
+
+/**
+ * A call paid by x402 (see server/x402): Autumn is skipped, and each lookup's
+ * retail cost is added to what the payment will settle. A lookup whose
+ * estimate would take the total past what the payer signed for is refused.
+ */
+async function meterPaidCalls<T>(
+  customer: BillingCustomerContext,
+  payer: X402Payer,
+  executes: Array<() => Promise<DataforseoApiResponse<T>>>,
+  callCredits: number[],
+): Promise<PromiseSettledResult<T>[]> {
+  const billed: DataforseoApiCallCost[] = [];
+  const results = await Promise.allSettled(
+    executes.map(async (execute, index) => {
+      const estimateUsd =
+        (callCredits[index] ?? 0) / AUTUMN_SEO_DATA_CREDITS_PER_USD;
+      if (payer.usedUsd + estimateUsd > payer.maxUsd) {
+        throw new AppError(
+          "PLAN_LIMIT_REACHED",
+          "This call costs more than one payment covers. Send fewer items.",
+        );
+      }
+      // Held until the real cost is known, like an Autumn hold.
+      payer.usedUsd += estimateUsd;
+      let cost: DataforseoApiCallCost | null = null;
+      try {
+        const result = await execute();
+        cost = result.billing;
+        return result.data;
+      } catch (error) {
+        if (error instanceof DataforseoChargedTaskError) cost = error.billing;
+        throw error;
+      } finally {
+        payer.usedUsd -= estimateUsd;
+        if (cost) {
+          payer.usedUsd += applyBillingMarkupUsd(cost.costUsd);
+          billed.push(cost);
+        }
+      }
+    }),
+  );
+  await recordAgentSpend(customer, billed);
+  return results;
+}
+
+/** Counts paid lookups toward the agent wallet's spending cap. */
+async function recordAgentSpend(
+  customer: BillingCustomerContext,
+  costs: DataforseoApiCallCost[],
+) {
+  if (!customer.agentWalletId || costs.length === 0) return;
+  const usd = costs.reduce(
+    (sum, cost) => sum + applyBillingMarkupUsd(cost.costUsd),
+    0,
+  );
+  await AgentWalletRepository.addSpent(customer.agentWalletId, usd).catch(
+    (error: unknown) => console.error("agent-wallet.spend failed:", error),
   );
 }
 

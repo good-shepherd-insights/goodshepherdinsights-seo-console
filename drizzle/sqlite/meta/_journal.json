@@ -645,6 +645,13 @@
       "when": 1797087323325,
       "tag": "0091_storage_history",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "6",
+      "when": 1797096139028,
+      "tag": "0092_agent_wallets",
+      "breakpoints": true
     }
   ]
 }

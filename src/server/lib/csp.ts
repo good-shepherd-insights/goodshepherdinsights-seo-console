@@ -12,6 +12,9 @@ export const ENFORCED_CSP =
 const CSP_REPORT_PATH = "/api/csp-report";
 
 const TURNSTILE = "https://challenges.cloudflare.com";
+// The embedded wallet: its API, its key-share service, and its signer frame.
+const OPENFORT_API = "https://api.openfort.io https://shield.openfort.io";
+const OPENFORT_FRAME = "https://embed.openfort.io";
 
 /** Where posthog-js sends events and loads its lazy bundles from. */
 function posthogSources(posthogHost: string | undefined) {
@@ -38,9 +41,10 @@ function posthogSources(posthogHost: string | undefined) {
  * - images: the app's own, plus Google's favicon service (which redirects to
  *   gstatic.com) for the domains in AI visibility.
  * - connections: the app (the SAM chat socket is named because older Safari
- *   does not count wss: as 'self'), PostHog, and Turnstile, whose script
- *   reports back to its own host.
- * - frames: saved reports (same origin) and the Turnstile challenge.
+ *   does not count wss: as 'self'), PostHog, Turnstile, whose script
+ *   reports back to its own host, and Openfort (the embedded wallet).
+ * - frames: saved reports (same origin), the Turnstile challenge and
+ *   Openfort's wallet signer.
  */
 export function reportOnlyCsp(options: {
   nonce: string;
@@ -54,8 +58,8 @@ export function reportOnlyCsp(options: {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://www.google.com https://*.gstatic.com",
     "font-src 'self' data:",
-    `connect-src 'self' wss://${options.host} ${posthog} ${TURNSTILE}`,
-    `frame-src 'self' ${TURNSTILE}`,
+    `connect-src 'self' wss://${options.host} ${posthog} ${TURNSTILE} ${OPENFORT_API}`,
+    `frame-src 'self' ${TURNSTILE} ${OPENFORT_FRAME}`,
     "worker-src 'self' blob:",
     "form-action 'self'",
     ENFORCED_CSP,

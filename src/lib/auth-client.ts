@@ -35,6 +35,11 @@ export function signOutAndRedirect() {
   // open the next account straight into the app shell, past the onboarding
   // gate in the app layout.
   clearLastProjectId();
+  // The Openfort SDK remembers its user and wallet; left behind, the next
+  // account on this browser would try to open this one's wallet.
+  for (const key of Object.keys(localStorage)) {
+    if (key.includes("openfort")) localStorage.removeItem(key);
+  }
   void authClient.signOut({
     fetchOptions: {
       onSuccess: () => {

@@ -1,6 +1,7 @@
 /* eslint-disable max-lines */
 import { describe, expect, it, vi } from "vitest";
 import {
+  applyBillingMarkupUsd,
   AUTUMN_SEO_DATA_BALANCE_FEATURE_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
   creditsForProviderUsd,
@@ -30,7 +31,9 @@ const {
   getOrCreateMock,
   isHostedServerAuthModeMock,
   mockEnv,
+  agentWallets,
 } = vi.hoisted(() => ({
+  agentWallets: { getById: vi.fn(), addSpent: vi.fn() },
   checkMock: vi.fn<(arg: CheckCallArg) => Promise<CheckResult>>(),
   finalizeMock:
     vi.fn<(arg: FinalizeCallArg) => Promise<{ success: boolean }>>(),
@@ -62,6 +65,10 @@ vi.mock("@/server/billing/subscription", async (importOriginal) => {
     getOrCreateOrganizationCustomer: getOrCreateMock,
   };
 });
+
+vi.mock("@/server/features/agent-wallets/AgentWalletRepository", () => ({
+  AgentWalletRepository: agentWallets,
+}));
 
 vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: isHostedServerAuthModeMock,
@@ -225,6 +232,37 @@ describe("meterDataforseoCall", () => {
 
     expect(result).toEqual({ items: [], totalCount: 0 });
     expect(keepBacklinks).toHaveBeenCalled();
+  });
+
+  it("bills an x402-paid call to the payment, not the org's credits", async () => {
+    setupHostedMode();
+    mockDataforseoResult(RAW_COST);
+    const payer = { maxUsd: 2, usedUsd: 0 };
+
+    const client = createDataforseoClient({ ...billingCustomer, payer });
+    expect(await client.backlinks.summary(backlinksInput)).toEqual({
+      rank: 42,
+    });
+
+    expect(payer.usedUsd).toBeCloseTo(applyBillingMarkupUsd(RAW_COST));
+    expect(checkMock).not.toHaveBeenCalled();
+    expect(finalizeMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses an agent wallet's call past its spending cap before the provider runs", async () => {
+    setupHostedMode();
+    mockMonthlyBalance(5000);
+    mockDataforseoResult(RAW_COST);
+    agentWallets.getById.mockResolvedValue({ spendCapUsd: 1, spentUsd: 1 });
+
+    const client = createDataforseoClient({
+      ...billingCustomer,
+      agentWalletId: "wallet_1",
+    });
+    await expect(
+      client.backlinks.summary(backlinksInput),
+    ).rejects.toMatchObject({ code: "PLAN_LIMIT_REACHED" });
+    expect(fetchBacklinksSummary).not.toHaveBeenCalled();
   });
 
   it("never calls the provider when the hold is refused", async () => {

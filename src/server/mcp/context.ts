@@ -35,7 +35,16 @@ export type ToolAuthContext = {
   // every call must name that project (instrumentMcpToolHandler), except the
   // public lookups.
   projectId?: string;
+  // Set when an approved agent wallet signed the request: its spending cap
+  // applies to every paid lookup (metering.ts).
+  agentWalletId?: string;
+  // Set when the caller paid for this call with x402 instead of the org's
+  // credits; metering adds each lookup's retail cost to it.
+  payer?: X402Payer;
 };
+
+/** A call paid by x402: what it has used so far, in USD. */
+export type X402Payer = { maxUsd: number; usedUsd: number };
 
 export type ToolContext = {
   auth: ToolAuthContext;
@@ -73,6 +82,8 @@ const applicationAuthContextSchema = z.object({
   guestClaimToken: z.string().min(1).optional(),
   // The one project a credential is limited to; see ToolAuthContext.
   projectId: z.string().min(1).optional(),
+  // The approved agent wallet that signed in; see ToolAuthContext.
+  agentWalletId: z.string().min(1).optional(),
 });
 
 type ApplicationAuthContext = z.infer<typeof applicationAuthContextSchema>;
@@ -172,7 +183,10 @@ export function createMcpToolContext(
 }
 
 export function buildBillingCustomer(
-  auth: Pick<ToolAuthContext, "userId" | "userEmail" | "organizationId">,
+  auth: Pick<
+    ToolAuthContext,
+    "userId" | "userEmail" | "organizationId" | "agentWalletId" | "payer"
+  >,
   projectId: string,
 ): BillingCustomerContext {
   return {
@@ -180,6 +194,8 @@ export function buildBillingCustomer(
     userEmail: auth.userEmail,
     organizationId: auth.organizationId,
     projectId,
+    agentWalletId: auth.agentWalletId,
+    payer: auth.payer,
   };
 }
 

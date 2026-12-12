@@ -6,7 +6,7 @@ import {
   createAuthMiddleware,
   getSessionFromCtx,
 } from "better-auth/api";
-import { captcha } from "better-auth/plugins";
+import { bearer, captcha } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { assertSignUpEmailAccepted } from "@/server/auth/disposable-email";
@@ -323,6 +323,11 @@ function createAuth() {
       ...baseAuthConfig.plugins,
       ...(usesBetterAuth(env.AUTH_MODE) ? [createApiKeyPlugin()] : []),
       ...(isHostedAuthMode(env.AUTH_MODE) ? chatGptSignInPlugins(env) : []),
+      // Openfort's embedded wallet checks the person's session by calling
+      // /api/auth/get-session with the session token as a Bearer token.
+      ...(isHostedAuthMode(env.AUTH_MODE) && env.OPENFORT_PUBLISHABLE_KEY
+        ? [bearer()]
+        : []),
       ...(turnstileSecretKey
         ? [
             captcha({

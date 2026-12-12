@@ -100,10 +100,19 @@ export async function handleMcpApiKeyRequest(
   if (url.pathname !== MCP_ROUTE || request.method === "OPTIONS") return null;
 
   const apiKey = getApiKey(request);
-  if (!apiKey) return null;
+  const walletProof = apiKey ? null : request.headers.get("SIGN-IN-WITH-X");
+  if (!apiKey && !walletProof) return null;
 
   try {
-    const props = await authenticateApiKey(apiKey, request, env);
+    let props;
+    if (apiKey) {
+      props = await authenticateApiKey(apiKey, request, env);
+    } else {
+      // Lazy: keeps viem off the API key and OAuth paths.
+      const { authenticateAgentWallet } =
+        await import("@/server/mcp/agent-wallet-auth");
+      props = await authenticateAgentWallet(walletProof!, request, env);
+    }
     if (props instanceof Response) return props;
     const { handleAuthenticatedOpenSeoMcpRequest } =
       await import("@/server/mcp/transport");
@@ -147,6 +156,51 @@ export async function authenticateApiKey(
 
   const userId = result.key.referenceId;
 
+  // A key is bound to the organization that was active when it was created
+  // and bills that org. The member row is the authorization fact, re-read
+  // per request so removing a member kills their keys immediately; the role
+  // is never stored on the key. A key with no organization predates the
+  // binding and was not backfilled, so it fails the same way rather than
+  // being rebound to some other org.
+  const metadata = apiKeyMetadataSchema.safeParse(result.key.metadata).data;
+  if (!metadata?.organizationId) {
+    return apiKeyErrorResponse({
+      code: "FORBIDDEN",
+      message:
+        "This API key's organization access was revoked. Create a new key in Settings.",
+    });
+  }
+  // clientId "api_key" satisfies the hosted transport's fail-closed props
+  // schema and counts these calls as external MCP clients in telemetry.
+  return credentialProps(
+    {
+      userId,
+      organizationId: metadata.organizationId,
+      projectId: metadata.projectId,
+      clientId: "api_key",
+    },
+    request,
+    env,
+  );
+}
+
+/**
+ * The props for a verified credential (an API key or an approved agent
+ * wallet): its user in the organization it was made in, after the rate limit
+ * and a live member check. A Response is the refusal to send back.
+ */
+export async function credentialProps(
+  credential: {
+    userId: string;
+    organizationId: string;
+    projectId: string | null | undefined;
+    clientId: string;
+    agentWalletId?: string;
+  },
+  request: Request,
+  env: unknown,
+): Promise<McpProps | Response> {
+  const { userId, organizationId } = credential;
   // Per-user request throttle. The binding is declared in deploy/alchemy/alchemy.run.ts
   // (hosted prod only); local dev and self-host run without it and skip
   // limiting, which is fine single-user. This replaces the better-auth
@@ -169,28 +223,15 @@ export async function authenticateApiKey(
 
   const user = await AuthRepository.getHostedUser(userId);
   if (!user?.email) return apiKeyErrorResponse(null);
-
-  // A key is bound to the organization that was active when it was created
-  // and bills that org. The member row is the authorization fact, re-read
-  // per request so removing a member kills their keys immediately; the role
-  // is never stored on the key. A key with no organization predates the
-  // binding and was not backfilled, so it fails the same way rather than
-  // being rebound to some other org.
-  const metadata = apiKeyMetadataSchema.safeParse(result.key.metadata).data;
-  const organizationId = metadata?.organizationId;
-  const membership = organizationId
-    ? await AuthRepository.getMembership(userId, organizationId)
-    : null;
-  if (!organizationId || !membership) {
+  const membership = await AuthRepository.getMembership(userId, organizationId);
+  if (!membership) {
     return apiKeyErrorResponse({
       code: "FORBIDDEN",
       message:
-        "This API key's organization access was revoked. Create a new key in Settings.",
+        "This credential's organization access was revoked. Create a new one in Settings.",
     });
   }
 
-  // clientId "api_key" satisfies the hosted transport's fail-closed props
-  // schema and counts these calls as external MCP clients in telemetry.
   const props = createWorkersOAuthMcpProps({
     userId,
     userEmail: user.email,
@@ -198,9 +239,10 @@ export async function authenticateApiKey(
     role: membership.role,
     baseUrl: getHostedBaseUrl(),
     scopes: [...MCP_OAUTH_SCOPES],
-    clientId: "api_key",
+    clientId: credential.clientId,
     userAgent: request.headers.get("user-agent") ?? undefined,
-    projectId: metadata?.projectId,
+    projectId: credential.projectId ?? undefined,
+    agentWalletId: credential.agentWalletId,
   });
 
   await recordMcpAuthorized(organizationId);

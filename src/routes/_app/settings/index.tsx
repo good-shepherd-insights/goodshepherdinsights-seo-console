@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { AgentWalletSettings } from "@/client/features/settings/AgentWalletSettings";
+import { isEmbeddedWalletEnabled } from "@/client/features/wallet/useEmbeddedWallet";
+import { WalletSettings } from "@/client/features/wallet/WalletSettings";
 import { ApiKeySettings } from "@/client/features/settings/ApiKeySettings";
 import { SectionHeader } from "@/client/components/PageHeader";
 import { Button } from "@/client/components/ui/button";
@@ -38,6 +41,10 @@ function PersonalSettings() {
       {isHosted ? <McpConnectionsSettings /> : null}
 
       {isHosted ? <ApiKeySettings /> : null}
+
+      {isHosted && isEmbeddedWalletEnabled ? <WalletSettings /> : null}
+
+      {isHosted ? <AgentWalletSettings /> : null}
 
       {isHosted ? (
         <PrivacySettings />

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { z } from "zod";
 import { AppError } from "@/server/lib/errors";
 import {
@@ -16,6 +17,8 @@ vi.mock("cloudflare:workers", () => ({ env: {}, waitUntil: vi.fn() }));
 vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: async () => true,
 }));
+vi.mock("@/lib/auth", () => ({ getHostedBaseUrl: () => "https://app.test" }));
+vi.mock("@/server/features/agent-wallets/AgentWalletRepository", () => ({}));
 vi.mock("@/server/mcp/api-key-auth", () => ({
   getApiKey: (request: Request) =>
     request.headers.get("Authorization")?.replace("Bearer ", "") ?? null,
@@ -65,9 +68,16 @@ describe("handleRestToolRequest", () => {
     });
   });
 
-  it("refuses a call without an API key and runs nothing", async () => {
+  it("answers a call without a credential with a wallet sign-in challenge", async () => {
     const response = await call("get_thing", { projectId: "p" }, "");
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(402);
+    const challenge = decodePaymentRequiredHeader(
+      response.headers.get("PAYMENT-REQUIRED") ?? "",
+    );
+    expect(challenge.extensions?.["sign-in-with-x"]).toMatchObject({
+      info: { domain: "app.test", uri: "https://app.test/api/v1/get_thing" },
+      supportedChains: [{ chainId: "eip155:84532", type: "eip191" }],
+    });
     expect(mocks.handler).not.toHaveBeenCalled();
   });
 

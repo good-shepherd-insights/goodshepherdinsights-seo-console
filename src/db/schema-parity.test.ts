@@ -20,6 +20,7 @@ import * as sqliteAiVisibility from "./ai-visibility.schema";
 import * as sqliteLocalSeo from "./local-seo.schema";
 import * as sqliteHistory from "./history.schema";
 import * as sqliteHistoryOffsite from "./history-offsite.schema";
+import * as sqliteAgentWallets from "./agent-wallets.schema";
 import * as pgApp from "./pg/app.schema";
 import * as pgProjectContext from "./pg/project-context.schema";
 import * as pgReports from "./pg/reports.schema";
@@ -35,6 +36,7 @@ import * as pgAiVisibility from "./pg/ai-visibility.schema";
 import * as pgLocalSeo from "./pg/local-seo.schema";
 import * as pgHistory from "./pg/history.schema";
 import * as pgHistoryOffsite from "./pg/history-offsite.schema";
+import * as pgAgentWallets from "./pg/agent-wallets.schema";
 
 // Guards the ONE structural artifact `db:generate` does not regenerate: the
 // hand-written Postgres schema. The provider-aware `db`/`@/db/schema` barrel
@@ -171,6 +173,7 @@ const sqliteAppTables = tablesFrom(
   sqliteLocalSeo,
   sqliteHistory,
   sqliteHistoryOffsite,
+  sqliteAgentWallets,
 );
 const pgAppTables = tablesFrom(
   pgApp,
@@ -187,6 +190,7 @@ const pgAppTables = tablesFrom(
   pgLocalSeo,
   pgHistory,
   pgHistoryOffsite,
+  pgAgentWallets,
 );
 const sqliteAuthTables = tablesFrom(sqliteAuth);
 const pgAuthTables = tablesFrom(pgAuth);

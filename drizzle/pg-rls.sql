@@ -34,7 +34,7 @@ revoke all on function guard.put from public;
 do $$
 declare
   t text; fk record; cond text;
-  accounts text[] := array['user','session','account','verification','organization','member','invitation','apikey','guest_accounts','account_deletion_requests','user_signup_campaigns','every_app_transfers','every_app_transfer_users','telemetry_state'];
+  accounts text[] := array['user','session','account','verification','organization','member','invitation','apikey','guest_accounts','account_deletion_requests','user_signup_campaigns','every_app_transfers','every_app_transfer_users','telemetry_state','agent_wallet_nonces'];
 begin
   for t in select tablename from pg_tables where schemaname = 'public' loop
     execute format('alter table public.%I enable row level security', t);
