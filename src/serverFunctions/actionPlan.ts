@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { ActionPlanService } from "@/server/features/action-plan/ActionPlanService";
+import {
+  ActionPlanService,
+  withoutSnippetSteps,
+} from "@/server/features/action-plan/ActionPlanService";
 import { syncActionPlanReport } from "@/server/features/action-plan/actionPlanShare";
 import { AppError } from "@/server/lib/errors";
 import { savedResult } from "@/server/features/saved-results/savedResult";
@@ -19,13 +22,14 @@ export const getActionPlan = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectInput)
   .handler(async ({ context }) => {
-    const plan = await savedResult({
+    const saved = await savedResult({
       kind: "action_plan",
       context,
       target: context.project.domain ?? "",
       request: { projectId: context.projectId },
       fetch: () => ActionPlanService.buildPlan(context.project),
     });
+    const plan = { ...saved, steps: withoutSnippetSteps(saved.steps) };
     // A shared plan's public link always shows the latest plan.
     await syncActionPlanReport({
       projectId: context.projectId,
@@ -100,5 +104,9 @@ async function newestSavedPlan(projectId: string) {
   if (!newest) return null;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written only by ActionPlanService.buildPlan through savedResult
   const plan = newest.payload as ActionPlan;
-  return { ...plan, savedAt: newest.fetchedAt };
+  return {
+    ...plan,
+    steps: withoutSnippetSteps(plan.steps),
+    savedAt: newest.fetchedAt,
+  };
 }

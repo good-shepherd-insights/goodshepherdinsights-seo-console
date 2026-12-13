@@ -507,8 +507,12 @@ async function readAudit(project: Project) {
   };
 }
 
+// Common words and generic web words: sharing one of these says nothing
+// about the business.
 const STOP_WORDS = new Set(
-  "the and for you your with this that are how what from near best".split(" "),
+  "the and for you your with this that are how what from near best page information available site website online free info about get".split(
+    " ",
+  ),
 );
 const wordsOf = (text: string) =>
   (text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter(
@@ -534,6 +538,21 @@ async function businessWords(project: Project) {
     ),
   );
 }
+
+/**
+ * Whether a Search Console query is something a person typed. Google also
+ * reports its own snippet text ("No information is available for this
+ * page."), which ends like a sentence.
+ */
+export const isTypedSearch = (query: string) => !/[.!?]$/.test(query.trim());
+
+/** Drops page-one steps built for a query that isn't a typed search, as in plans saved before the check. */
+export const withoutSnippetSteps = <S extends { key: string }>(steps: S[]) =>
+  steps.filter(
+    ({ key }) =>
+      !key.startsWith("page_one:") ||
+      isTypedSearch(key.slice("page_one:".length)),
+  );
 
 /** A search the plan may suggest: it shares a word with the business. */
 export const relatesToBusiness = (query: string, words: Set<string>) =>
@@ -563,6 +582,7 @@ async function readSearchConsole(project: Project) {
         const query = row.keys?.[0];
         // Searches unrelated to the business (e.g. Google's own snippet text) never become a step.
         return query &&
+          isTypedSearch(query) &&
           relatesToBusiness(query, words) &&
           row.position !== undefined &&
           row.position > 8 &&
