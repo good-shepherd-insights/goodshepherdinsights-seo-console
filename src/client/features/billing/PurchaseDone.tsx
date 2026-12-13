@@ -15,6 +15,10 @@ import {
   SAM_ADDON_OFFER,
 } from "@/client/features/billing/plan-offers";
 import { billingAccountQueryOptions } from "@/client/features/billing/billingAccountQuery";
+import {
+  takePurchaseStarted,
+  type PurchaseKind,
+} from "@/client/features/billing/purchaseStarted";
 import { useSamPanel } from "@/client/features/sam/SamPanel";
 import { SAM_CARD_PARAM } from "@/client/features/sam/samReturn";
 import {
@@ -45,23 +49,36 @@ export function PurchaseDone({ projectId }: { projectId: string | null }) {
     select: ({ searchStr }) =>
       new URLSearchParams(searchStr).has(SAM_CARD_PARAM),
   });
-  const [shown, setShown] = useState<string | null>(null);
+  // Which purchase stays set while the dialog closes, so its closing frames
+  // never fall through to the other purchase's content.
+  const [shown, setShown] = useState<PurchaseKind>("plan");
+  const [isOpen, setIsOpen] = useState(false);
   const [toCard, setToCard] = useState(false);
   useEffect(() => {
     if (bought !== "plan" && bought !== "sam") return;
-    setShown(bought);
-    setToCard(bought === "sam" && forCard);
-    // The balance and SAM's status changed with the purchase.
-    void queryClient.invalidateQueries({
-      queryKey: billingAccountQueryOptions().queryKey,
-    });
     // Off the address, so a reload or a shared link doesn't show it again.
     // The router's location: window's lags a replace by a microtask.
     const url = new URL(router.history.location.href, window.location.origin);
     url.searchParams.delete("bought");
     router.history.replace(url.pathname + url.search + url.hash);
+    // Only a checkout this browser started, once the account shows it.
+    if (!takePurchaseStarted(bought)) return;
+    const withCard = bought === "sam" && forCard;
+    void queryClient
+      .fetchQuery({ ...billingAccountQueryOptions(), staleTime: 0 })
+      .then((account) => {
+        const confirmed =
+          bought === "sam"
+            ? account.hasSamAddon
+            : account.planStatus !== "free";
+        if (!confirmed) return;
+        setShown(bought);
+        setToCard(withCard);
+        setIsOpen(true);
+      })
+      .catch(() => undefined);
   }, [bought, forCard, queryClient, router]);
-  const close = () => setShown(null);
+  const close = () => setIsOpen(false);
 
   const link = (to: string, label: string) => (
     <Button
@@ -121,7 +138,7 @@ export function PurchaseDone({ projectId }: { projectId: string | null }) {
   const done = plan;
 
   return (
-    <Dialog open={shown !== null} onOpenChange={(open) => !open && close()}>
+    <Dialog open={isOpen} onOpenChange={(next) => !next && close()}>
       {shown === "sam" ? (
         <SamOn projectId={projectId} toCard={toCard} onClose={close} />
       ) : (

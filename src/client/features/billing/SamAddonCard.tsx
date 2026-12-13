@@ -14,6 +14,7 @@ import {
   createBillingPortalSession,
   createSamAddonCheckout,
 } from "@/serverFunctions/billing";
+import { markPurchaseStarted } from "./purchaseStarted";
 
 /**
  * Opens SAM's checkout, or the billing portal when SAM is already on.
@@ -23,6 +24,7 @@ export function useSamAddonCheckout(active = false) {
   // Each ends by sending the browser to Stripe, so it stays pending.
   return useMutation({
     mutationFn: async (returnTo?: string) => {
+      if (!active) markPurchaseStarted("sam");
       window.location.assign(
         active
           ? await createBillingPortalSession({
