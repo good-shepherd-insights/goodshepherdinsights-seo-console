@@ -67,6 +67,7 @@ const storedReport = (
   sizeBytes: 15_517,
   shareToken: null,
   sharedAt: null,
+  shareExpiresAt: null,
   createdAt: "2026-09-01T10:00:00.000Z",
   updatedAt: "2026-09-01T10:00:00.000Z",
   ...overrides,
@@ -224,9 +225,18 @@ describe("public report sharing", () => {
       async (
         _project: string,
         _report: string,
-        share: { shareToken: string; sharedAt: string } | null,
+        share: {
+          shareToken: string;
+          sharedAt: string;
+          shareExpiresAt: string | null;
+        } | null,
       ) => {
-        stored = { ...stored, shareToken: null, sharedAt: null, ...share };
+        stored = {
+          ...stored,
+          shareToken: share?.shareToken ?? null,
+          sharedAt: share?.sharedAt ?? null,
+          shareExpiresAt: share?.shareExpiresAt ?? null,
+        };
         return true;
       },
     );

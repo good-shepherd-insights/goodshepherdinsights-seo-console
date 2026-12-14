@@ -366,6 +366,7 @@ async function eraseUser(input: {
       .set({
         createdByUserId: DELETED_USER_ID,
         shareToken: null,
+        shareExpiresAt: null,
         sharedAt: null,
       })
       .where(eq(reports.createdByUserId, userId)),

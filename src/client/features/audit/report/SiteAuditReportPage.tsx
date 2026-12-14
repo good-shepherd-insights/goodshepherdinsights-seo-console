@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileDown } from "lucide-react";
+import { FileDown, Share2 } from "lucide-react";
 import { BackLink, PageHeader } from "@/client/components/PageHeader";
 import {
   PrintDocumentStyles,
@@ -9,7 +9,13 @@ import { QueryError } from "@/client/components/QueryState";
 import { SkeletonCard } from "@/client/components/SkeletonPresets";
 import { Button } from "@/client/components/ui/button";
 import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
-import { getAuditReportDocument } from "@/serverFunctions/auditReport";
+import { useDocumentShare } from "@/client/features/reports/shared";
+import { usesBetterAuthClient } from "@/lib/auth-mode";
+import {
+  getAuditReportDocument,
+  prepareAuditReportShare,
+} from "@/serverFunctions/auditReport";
+import { AuditStatus } from "@/shared/audit-status";
 import { SiteAuditReportDocument } from "./SiteAuditReportDocument";
 
 /**
@@ -39,6 +45,13 @@ export function SiteAuditReportPage({
       />
     ) : null;
   const pdf = usePrintDocument(document);
+  // Share saves this report to the Reports page, then opens its Share dialog.
+  // Links need Better Auth accounts (shareAccess.ts), like the Reports page.
+  const canShare = usesBetterAuthClient();
+  const share = useDocumentShare(projectId, () =>
+    prepareAuditReportShare({ data: { projectId, auditId } }),
+  );
+  const finished = reportQuery.data?.audit.status === AuditStatus.Completed;
 
   return (
     <div className="overflow-auto px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
@@ -57,10 +70,27 @@ export function SiteAuditReportPage({
           sam="Site audit report"
           description="Pages to share or print, from this audit's stored results."
           actions={
-            <Button disabled={!reportQuery.data} onClick={pdf.print}>
-              <FileDown data-icon="inline-start" />
-              Download PDF
-            </Button>
+            <>
+              <Button
+                variant={canShare ? "outline" : "default"}
+                disabled={!reportQuery.data}
+                onClick={pdf.print}
+              >
+                <FileDown data-icon="inline-start" />
+                Download PDF
+              </Button>
+              {canShare ? (
+                <Button
+                  disabled={!finished}
+                  title={finished ? undefined : "Share once the audit finishes"}
+                  pending={share.pending}
+                  onClick={share.open}
+                >
+                  <Share2 data-icon="inline-start" />
+                  Share
+                </Button>
+              ) : null}
+            </>
           }
         />
         {reportQuery.isPending ? (
@@ -81,6 +111,7 @@ export function SiteAuditReportPage({
         )}
       </div>
       {pdf.portal}
+      {share.dialog}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { formatRelativeTime } from "@/client/lib/relative-time";
-import { useId } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/client/components/ConfirmDialog";
@@ -24,11 +24,16 @@ import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { captureClientEvent } from "@/client/lib/posthog";
 import {
   deleteReport,
+  getReport,
   shareReport,
   unshareReport,
   type ReportListItem,
 } from "@/serverFunctions/reports";
-import { sharePath } from "@/shared/report-share";
+import { SegmentedToggle } from "@/client/components/SegmentedToggle";
+import { formatRunDay } from "@/client/features/dashboard/cardParts";
+import { localDate } from "@/client/features/settings/CreateApiKeyDialog";
+import { isShareLive, sharePath } from "@/shared/report-share";
+import type { ReportMetadata } from "@/types/schemas/reports";
 
 // Query keys for the reports and templates pages. staleTime is 0 wherever these are used:
 // the pages exist to inspect what an agent just wrote, so the app-wide
@@ -107,10 +112,23 @@ export function DeleteReportModal({
   );
 }
 
+/** The end of a local day, as the ISO time the server stores. */
+const endOfDay = (day: string) => new Date(`${day}T23:59:59`).toISOString();
+
+const EXPIRY_CHOICES: { value: ExpiryChoice; label: string; days?: number }[] =
+  [
+    { value: "never", label: "Never" },
+    { value: "7", label: "7 days", days: 7 },
+    { value: "30", label: "30 days", days: 30 },
+    { value: "date", label: "Date" },
+  ];
+type ExpiryChoice = "never" | "7" | "30" | "date";
+
 /**
- * The share toggle. The link is built from the browser's own origin, so the
- * same report shares correctly from the hosted app and from a self-hosted
- * hostname without the server knowing either.
+ * The share toggle and the link's end. The link is built from the browser's
+ * own origin, so the same report shares correctly from the hosted app and from
+ * a self-hosted hostname without the server knowing either. Turning the toggle
+ * off ends the link at once; an end date ends it on that day.
  */
 export function ShareReportModal({
   report,
@@ -118,22 +136,24 @@ export function ShareReportModal({
 }: {
   report: Pick<
     ReportListItem,
-    "id" | "projectId" | "title" | "shareToken" | "sharedAt"
+    "id" | "projectId" | "title" | "shareToken" | "sharedAt" | "shareExpiresAt"
   >;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const switchId = useId();
   const { projectId, id: reportId } = report;
-  // Share and unshare in one mutation, keyed by the state the toggle is moving
-  // to. The response is written straight into the report query so the modal
-  // shows the new link without waiting for a refetch; the list is invalidated
-  // because its rows carry the same metadata.
+  // Share, unshare and moving the end in one mutation, keyed by the state it
+  // moves to. The response is written straight into the report query so the
+  // modal shows the new link without waiting for a refetch; the list is
+  // invalidated because its rows carry the same metadata.
   const mutation = useMutation({
     meta: { errorToast: false },
-    mutationFn: (shared: boolean) =>
-      shared
-        ? shareReport({ data: { projectId, reportId } })
+    mutationFn: (next: { shared: boolean; expiresAt?: string | null }) =>
+      next.shared
+        ? shareReport({
+            data: { projectId, reportId, expiresAt: next.expiresAt },
+          })
         : unshareReport({ data: { projectId, reportId } }),
     onSuccess: (result) => {
       // No client event here: the service already captures report:shared and
@@ -150,10 +170,26 @@ export function ShareReportModal({
   });
   // The toggle follows the click while the mutation is in flight — a round
   // trip that leaves the switch sitting in its old position reads as broken.
-  const shared = Boolean(report.shareToken);
-  const url = report.shareToken
-    ? `${window.location.origin}${sharePath(report.shareToken)}`
+  const shared = isShareLive(report);
+  const ended =
+    !shared && report.shareToken !== null && report.shareExpiresAt !== null;
+  const url = shared
+    ? `${window.location.origin}${sharePath(report.shareToken ?? "")}`
     : "";
+  const [choice, setChoice] = useState<ExpiryChoice>(
+    report.shareExpiresAt ? "date" : "never",
+  );
+  const endDay = report.shareExpiresAt
+    ? new Date(report.shareExpiresAt).toLocaleDateString("en-CA")
+    : "";
+  const pickChoice = (next: ExpiryChoice) => {
+    setChoice(next);
+    const days = EXPIRY_CHOICES.find((item) => item.value === next)?.days;
+    if (next === "never") mutation.mutate({ shared: true, expiresAt: null });
+    if (days) {
+      mutation.mutate({ shared: true, expiresAt: endOfDay(localDate(days)) });
+    }
+  };
 
   const copy = async () => {
     try {
@@ -185,16 +221,22 @@ export function ShareReportModal({
               <FieldLabel htmlFor={switchId}>Public link</FieldLabel>
               <FieldDescription id={`${switchId}-description`}>
                 {shared
-                  ? "Anyone with the link can view. No sign-in needed."
-                  : "Only members of your organization can open it. A link that was open can keep loading for up to a minute."}
+                  ? `Anyone with the link can view${report.shareExpiresAt ? ` until ${formatRunDay(report.shareExpiresAt)}` : ""}. No sign-in needed.`
+                  : ended
+                    ? `The link ended ${formatRunDay(report.shareExpiresAt ?? "")}. Turn this on for a new link.`
+                    : "Only members of your organization can open it. A link that was open can keep loading for up to a minute."}
               </FieldDescription>
             </FieldContent>
             <Switch
               id={switchId}
               aria-describedby={`${switchId}-description`}
-              checked={mutation.isPending ? mutation.variables : shared}
+              checked={mutation.isPending ? mutation.variables.shared : shared}
               disabled={mutation.isPending}
-              onCheckedChange={(checked) => mutation.mutate(checked)}
+              onCheckedChange={(checked) => {
+                // A new link has no end until one is picked.
+                setChoice("never");
+                mutation.mutate({ shared: checked });
+              }}
             />
           </Field>
 
@@ -227,6 +269,41 @@ export function ShareReportModal({
                   </Button>
                 </div>
               </div>
+              <Field>
+                <FieldLabel>Link ends</FieldLabel>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SegmentedToggle
+                    showLabels
+                    disabled={mutation.isPending}
+                    value={choice}
+                    onChange={pickChoice}
+                    items={EXPIRY_CHOICES.map(({ value, label }) => ({
+                      value,
+                      label,
+                      icon: null,
+                    }))}
+                  />
+                  {choice === "date" ? (
+                    <Input
+                      type="date"
+                      aria-label="End date"
+                      className="w-auto"
+                      min={localDate(1)}
+                      defaultValue={endDay}
+                      disabled={mutation.isPending}
+                      onChange={(event) => {
+                        const day = event.target.value;
+                        if (day >= localDate(1)) {
+                          mutation.mutate({
+                            shared: true,
+                            expiresAt: endOfDay(day),
+                          });
+                        }
+                      }}
+                    />
+                  ) : null}
+                </div>
+              </Field>
               <p className="text-xs text-muted-foreground">
                 Shows the latest saved version. Hidden from search engines.
                 {report.sharedAt
@@ -250,4 +327,44 @@ export function ShareReportModal({
       </DialogContent>
     </Dialog>
   );
+}
+
+/**
+ * Share for the app's Letter documents (the Action plan, the Site audit
+ * report): `prepare` writes the document's report, then the Share dialog
+ * opens on it. Render `dialog` once on the page.
+ */
+export function useDocumentShare(
+  projectId: string,
+  prepare: () => Promise<ReportMetadata>,
+) {
+  const queryClient = useQueryClient();
+  const [reportId, setReportId] = useState<string | null>(null);
+  const report = useQuery({
+    queryKey: reportQueryKey(projectId, reportId ?? ""),
+    queryFn: () => getReport({ data: { projectId, reportId: reportId ?? "" } }),
+    enabled: reportId !== null,
+  });
+  const open = useMutation({
+    mutationFn: prepare,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(reportQueryKey(projectId, saved.id), {
+        ...saved,
+        createdByName: null,
+        templateName: null,
+      });
+      setReportId(saved.id);
+    },
+  });
+  return {
+    open: () => open.mutate(),
+    pending: open.isPending,
+    dialog:
+      reportId && report.data ? (
+        <ShareReportModal
+          report={report.data}
+          onClose={() => setReportId(null)}
+        />
+      ) : null,
+  };
 }

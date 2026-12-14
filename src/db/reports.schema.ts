@@ -54,6 +54,9 @@ export const reports = sqliteTable(
     // When the current token was minted. Re-sharing mints a new token and a new
     // stamp; content saves never touch either column.
     sharedAt: text("shared_at"),
+    // ISO time the current link stops working, or null for no end. The public
+    // read checks it, so an expired link answers like a revoked one.
+    shareExpiresAt: text("share_expires_at"),
     // Timestamps are text on both dialects and stamped by the repository. The
     // default emits ISO (unlike current_timestamp's space format) because the
     // list order is lexicographic against app-written ISO stamps.

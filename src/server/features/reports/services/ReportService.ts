@@ -4,7 +4,7 @@ import { AppError } from "@/server/lib/errors";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { runAfterResponse } from "@/server/lib/background";
 import { formatCount } from "@/shared/format";
-import { mintShareToken } from "@/shared/report-share";
+import { isShareLive, mintShareToken } from "@/shared/report-share";
 import {
   REPORT_MAX_BYTES_PER_ORG,
   REPORT_MAX_HTML_BYTES,
@@ -237,6 +237,8 @@ type ShareParams = {
   /** From the authenticated context — the telemetry identity, nothing else. */
   userId: string;
   organizationId: string;
+  /** ISO end for the link, null for none; left out keeps a live link's end. */
+  expiresAt?: string | null;
 };
 
 /**
@@ -257,14 +259,30 @@ async function shareReport(params: ShareParams): Promise<ReportMetadata> {
   }
 
   const report = await getReport(params.projectId, params.reportId);
-  if (report.shareToken) return report;
+  if (isShareLive(report)) {
+    // A live link keeps its token; only its end moves when one is given.
+    if (
+      params.expiresAt === undefined ||
+      params.expiresAt === report.shareExpiresAt
+    ) {
+      return report;
+    }
+    await ReportRepository.setShareExpiry(
+      params.projectId,
+      params.reportId,
+      params.expiresAt,
+    );
+    return { ...report, shareExpiresAt: params.expiresAt };
+  }
 
+  // An expired link gets a new token, so the old URL stays dead.
   const shareToken = mintShareToken();
   const sharedAt = new Date().toISOString();
+  const shareExpiresAt = params.expiresAt ?? null;
   const created = await ReportRepository.setShareToken(
     params.projectId,
     params.reportId,
-    { shareToken, sharedAt },
+    { shareToken, sharedAt, shareExpiresAt, replaces: report.shareToken },
   );
   // Another publisher may have won after our read. Return its stored token,
   // and emit the shared event only for the request that created it.
@@ -282,7 +300,7 @@ async function shareReport(params: ShareParams): Promise<ReportMetadata> {
       },
     }),
   );
-  return { ...report, shareToken, sharedAt };
+  return { ...report, shareToken, sharedAt, shareExpiresAt };
 }
 
 /** Revokes the link by nulling the token. A second call is a no-op. */
@@ -304,7 +322,7 @@ async function unshareReport(params: ShareParams): Promise<ReportMetadata> {
       },
     }),
   );
-  return { ...report, shareToken: null, sharedAt: null };
+  return { ...report, shareToken: null, sharedAt: null, shareExpiresAt: null };
 }
 
 // Shared by the reads and the delete, where `reportId` is a required argument —

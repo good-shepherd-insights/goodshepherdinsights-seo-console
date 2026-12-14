@@ -34,9 +34,12 @@ beforeAll(async () => {
   await client.executeMultiple(`
     CREATE TABLE projects (
       id TEXT PRIMARY KEY,
-      organization_id TEXT NOT NULL
+      organization_id TEXT NOT NULL,
+      domain TEXT,
+      archived_at TEXT,
+      deleted_at TEXT
     );
-    INSERT INTO projects VALUES ('project_1', 'org_1'), ('project_2', 'org_2');
+    INSERT INTO projects (id, organization_id) VALUES ('project_1', 'org_1'), ('project_2', 'org_2');
     CREATE TABLE reports (
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL,
@@ -50,6 +53,7 @@ beforeAll(async () => {
       size_bytes INTEGER NOT NULL,
       share_token TEXT UNIQUE,
       shared_at TEXT,
+      share_expires_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -128,10 +132,14 @@ describe("report sharing persistence", () => {
     const first = {
       shareToken: "a".repeat(32),
       sharedAt: "2026-09-20T10:00:00.000Z",
+      shareExpiresAt: null,
+      replaces: null,
     };
     const second = {
       shareToken: "b".repeat(32),
       sharedAt: "2026-09-20T11:00:00.000Z",
+      shareExpiresAt: null,
+      replaces: null,
     };
 
     await expect(
@@ -142,7 +150,10 @@ describe("report sharing persistence", () => {
     ).resolves.toBe(false);
     await expect(
       ReportRepository.getReport("project_1", "report_1"),
-    ).resolves.toMatchObject(first);
+    ).resolves.toMatchObject({
+      shareToken: first.shareToken,
+      sharedAt: first.sharedAt,
+    });
 
     await expect(
       ReportRepository.setShareToken("project_1", "report_1", null),
@@ -155,7 +166,55 @@ describe("report sharing persistence", () => {
     ).resolves.toBe(true);
     await expect(
       ReportRepository.getReport("project_1", "report_1"),
-    ).resolves.toMatchObject(second);
+    ).resolves.toMatchObject({
+      shareToken: second.shareToken,
+      sharedAt: second.sharedAt,
+    });
+  });
+
+  it("ends a link at its expiry and gives a new link when shared again", async () => {
+    const params = {
+      projectId: "project_1",
+      reportId: "report_1",
+      userId: "user_1",
+      organizationId: "org_1",
+    };
+    const later = new Date(Date.now() + 86_400_000).toISOString();
+    const shared = await ReportService.shareReport({
+      ...params,
+      expiresAt: later,
+    });
+    const token = shared.shareToken ?? "";
+    expect(shared.shareExpiresAt).toBe(later);
+    await expect(
+      ReportRepository.getSharedReportByToken(token),
+    ).resolves.not.toBeNull();
+
+    // Moving a live link's end keeps its token.
+    const moved = await ReportService.shareReport({
+      ...params,
+      expiresAt: null,
+    });
+    expect(moved).toMatchObject({ shareToken: token, shareExpiresAt: null });
+
+    await ReportRepository.setShareExpiry(
+      "project_1",
+      "report_1",
+      "2000-01-01T00:00:00.000Z",
+    );
+    await expect(
+      ReportRepository.getSharedReportByToken(token),
+    ).resolves.toBeNull();
+
+    const renewed = await ReportService.shareReport(params);
+    expect(renewed.shareToken).not.toBe(token);
+    expect(renewed.shareExpiresAt).toBeNull();
+    await expect(
+      ReportRepository.getSharedReportByToken(token),
+    ).resolves.toBeNull();
+    await expect(
+      ReportRepository.getSharedReportByToken(renewed.shareToken ?? ""),
+    ).resolves.not.toBeNull();
   });
 
   it.each([
@@ -165,7 +224,10 @@ describe("report sharing persistence", () => {
     const share = {
       shareToken: "a".repeat(32),
       sharedAt: "2026-09-20T10:00:00.000Z",
+      shareExpiresAt: null,
+      replaces: null,
     };
+    const stored = { shareToken: share.shareToken, sharedAt: share.sharedAt };
     await expect(
       ReportRepository.setShareToken(projectId, reportId, share),
     ).resolves.toBe(false);
@@ -179,7 +241,7 @@ describe("report sharing persistence", () => {
     ).resolves.toBe(false);
     await expect(
       ReportRepository.getReport("project_1", "report_1"),
-    ).resolves.toMatchObject(share);
+    ).resolves.toMatchObject(stored);
   });
 });
 
