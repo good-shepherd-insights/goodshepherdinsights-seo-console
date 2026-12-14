@@ -244,8 +244,8 @@ function LighthouseOptions({ launchForm }: Pick<Props, "launchForm">) {
         {(runLighthouse) =>
           runLighthouse ? (
             <FieldDescription>
-              We choose a sample of 20 pages to audit, removing pages from
-              duplicate templates.
+              We check up to 10 pages on phone and desktop, one per page
+              template, starting with the homepage.
             </FieldDescription>
           ) : null
         }
