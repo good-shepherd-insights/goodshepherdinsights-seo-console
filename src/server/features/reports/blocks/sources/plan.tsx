@@ -34,8 +34,8 @@ export async function readPlan(ctx: ReportContext) {
       "action_plan",
     );
     if (!newest) return null;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written only by ActionPlanService.buildPlan
     const plan = {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written only by ActionPlanService.buildPlan
       ...(newest.payload as ActionPlan),
       savedAt: newest.fetchedAt,
     } as Plan;

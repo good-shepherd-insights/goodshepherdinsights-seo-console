@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- every Search Console report block source stays in one file */
 import { sortBy } from "remeda";
 import { GscService } from "@/server/features/gsc/services/GscService";
 import type {

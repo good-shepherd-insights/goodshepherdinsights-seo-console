@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- every audit report block source stays in one file */
 import { sortBy } from "remeda";
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
 import { listAuditLighthouseResults } from "@/server/features/audit/repositories/auditResultsQueries";

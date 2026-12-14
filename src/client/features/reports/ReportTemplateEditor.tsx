@@ -79,14 +79,14 @@ type Def = (typeof REPORT_BLOCKS)[ReportBlockType];
 
 const defOf = (type: ReportBlockType): Def => REPORT_BLOCKS[type];
 const settingsOf = (type: ReportBlockType): readonly string[] =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "settings" in check
   ("settings" in defOf(type)
-    ? (defOf(type) as { settings?: readonly string[] }).settings
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "settings" in check
+      (defOf(type) as { settings?: readonly string[] }).settings
     : undefined) ?? [];
 const tilesOf = (type: ReportBlockType) =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "tiles" in check
   ("tiles" in defOf(type)
-    ? (defOf(type) as { tiles?: readonly { key: string; label: string }[] })
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "tiles" in check
+      (defOf(type) as { tiles?: readonly { key: string; label: string }[] })
         .tiles
     : undefined) ?? [];
 
@@ -672,9 +672,9 @@ function Choice<T extends string>({
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
-      {/* oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the select only offers keys of choices */}
       <Select
         value={current}
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the select only offers keys of choices
         onValueChange={(next) => onChange(String(next) as T)}
       >
         <SelectTrigger id={id} className="w-full">
