@@ -871,7 +871,7 @@ async function collectRankGridTask(
   if (!taskId) {
     return {
       status: "failed",
-      message: "DataForSEO did not accept this search.",
+      message: "The data provider did not accept this search.",
     };
   }
   for (;;) {
