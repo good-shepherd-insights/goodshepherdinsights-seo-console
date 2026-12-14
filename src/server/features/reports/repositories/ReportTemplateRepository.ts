@@ -31,9 +31,7 @@ type Row = Omit<ReportTemplate, "blocks" | "branding" | "schedule"> & {
 };
 
 /** A row with its block list read; null blocks when none is stored yet. */
-function toTemplate(
-  row: Row,
-): Omit<ReportTemplate, "blocks"> & {
+function toTemplate(row: Row): Omit<ReportTemplate, "blocks"> & {
   blocks: ReportTemplate["blocks"] | null;
 } {
   const settings = {
