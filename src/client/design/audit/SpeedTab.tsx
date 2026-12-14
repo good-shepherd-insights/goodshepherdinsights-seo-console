@@ -15,6 +15,7 @@ import {
   SPEED_MEASURES,
   type ReportOverview,
 } from "./auditReportFormat";
+import { LighthousePicker } from "./LighthousePicker";
 import { speedScope } from "./OverviewView";
 import { Section, SpeedGrid, type SpeedCell } from "./parts";
 import {
@@ -112,6 +113,11 @@ export function SpeedTab({
     }
     return sorting.order === "desc" ? right - left : left - right;
   });
+
+  const picker = (
+    <LighthousePicker auditRef={auditRef} canonicalHost={data.canonicalHost} />
+  );
+  if (data.lighthouse.length === 0) return picker;
 
   return (
     <div>
@@ -245,6 +251,7 @@ export function SpeedTab({
           }}
         />
       </Section>
+      {picker}
     </div>
   );
 }

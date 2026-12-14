@@ -23,6 +23,10 @@ import { release, settle, type Reservation } from "@/server/billing/charge";
 import type { AuditConfig } from "@/server/lib/audit/types";
 import { captureServerError, captureServerEvent } from "@/server/lib/posthog";
 import { runAuditPhases } from "@/server/workflows/siteAuditWorkflowPhases";
+import {
+  runLighthousePages,
+  type LighthousePagesParams,
+} from "@/server/workflows/lighthousePagesRun";
 import { resolveAuditStart } from "@/server/workflows/siteAuditStart";
 import { pgStep } from "@/server/workflows/pgStep";
 import {
@@ -52,12 +56,28 @@ interface AuditParams {
   renderReservation?: Reservation;
 }
 
-export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
-  async run(event: WorkflowEvent<AuditParams>, step: WorkflowStep) {
+export class SiteAuditWorkflow extends WorkflowEntrypoint<
+  Env,
+  AuditParams | LighthousePagesParams
+> {
+  async run(
+    event: WorkflowEvent<AuditParams | LighthousePagesParams>,
+    step: WorkflowStep,
+  ) {
+    const { payload } = event;
     // Scope a per-request Postgres client for this workflow invocation (no-op in
     // D1 mode). The socket is reclaimed when the invocation ends, so there is
     // nothing to tear down here.
-    return withPgClient(() => this.runScoped(event, yieldingStep(step)));
+    if ("kind" in payload) {
+      // A finished audit's extra Lighthouse run shares this workflow, so it
+      // needs no binding of its own in every deploy config.
+      return withPgClient(() =>
+        runLighthousePages(yieldingStep(step), payload),
+      );
+    }
+    return withPgClient(() =>
+      this.runScoped({ ...event, payload }, yieldingStep(step)),
+    );
   }
 
   private async runScoped(

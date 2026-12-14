@@ -51,7 +51,7 @@ export function getAuditIssueGroups(auditId: string) {
     .groupBy(auditIssues.issueType, auditIssues.severity);
 }
 
-/** At most 20 rows (10 sampled pages, mobile + desktop). */
+/** At most 400 rows (200 tested pages, mobile + desktop). */
 export function listAuditLighthouseResults(auditId: string) {
   return db
     .select({
