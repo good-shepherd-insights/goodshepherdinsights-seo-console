@@ -13,7 +13,12 @@ import { usesBetterAuthClient } from "@/lib/auth-mode";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/accept-invitation/$id")({
-  head: () => pageHead("Accept invitation"),
+  head: () =>
+    pageHead(
+      "Accept invitation",
+      "Join your team's workspace and see the projects they share with you.",
+      { public: true },
+    ),
   beforeLoad: () => {
     if (!usesBetterAuthClient()) {
       throw notFound();

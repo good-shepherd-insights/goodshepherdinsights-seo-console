@@ -14,7 +14,11 @@ import {
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/prompt-explorer")({
-  head: () => pageHead("Prompt Explorer"),
+  head: () =>
+    pageHead(
+      "Prompt Explorer",
+      "Ask one prompt across ChatGPT, Claude, Gemini and Perplexity side by side.",
+    ),
   validateSearch: promptExplorerSearchSchema,
   // Start the setup gate's read on link intent, as AI visibility does.
   loader: ({ params }) => {

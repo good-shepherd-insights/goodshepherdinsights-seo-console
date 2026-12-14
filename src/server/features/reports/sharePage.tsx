@@ -112,7 +112,7 @@ function Document({
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
         <meta name="robots" content="noindex, nofollow" />
-        <title>{`${title} - ${PRODUCT_NAME}`}</title>
+        <title>{`${title} · ${PRODUCT_NAME}`}</title>
         {head}
         <link rel="icon" href="/favicon.ico" />
         <style dangerouslySetInnerHTML={{ __html: STYLES }} />
@@ -192,15 +192,22 @@ export async function renderSharePage(
   });
   const imageUrl = `${canonical}/og.png?${imageVersion}`;
 
+  // The report name and its site, unless the name already says the site.
+  const pageTitle =
+    domain.success && !report.title.includes(domain.data)
+      ? `${report.title} · ${domain.data}`
+      : report.title;
+
   return htmlResponse(
     <Document
-      title={report.title}
+      title={pageTitle}
       head={
         <>
+          <link rel="canonical" href={canonical} />
           <meta property="og:type" content="article" />
           <meta property="og:site_name" content={PRODUCT_NAME} />
-          <meta property="og:title" content={report.title} />
-          <meta name="twitter:title" content={report.title} />
+          <meta property="og:title" content={pageTitle} />
+          <meta name="twitter:title" content={pageTitle} />
           {description ? (
             <>
               <meta property="og:description" content={description} />
@@ -213,12 +220,12 @@ export async function renderSharePage(
           <meta property="og:image:height" content="630" />
           <meta
             property="og:image:alt"
-            content={`${report.title} - ${PRODUCT_NAME}`}
+            content={`${pageTitle} · ${PRODUCT_NAME}`}
           />
           <meta name="twitter:image" content={imageUrl} />
           <meta
             name="twitter:image:alt"
-            content={`${report.title} - ${PRODUCT_NAME}`}
+            content={`${pageTitle} · ${PRODUCT_NAME}`}
           />
           <meta name="twitter:card" content="summary_large_image" />
         </>

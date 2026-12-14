@@ -40,7 +40,11 @@ const DEFAULT_DOMAIN_SEARCH = {
 } as const;
 
 export const Route = createFileRoute("/_app/p/$projectId/domain")({
-  head: () => pageHead("Domain Overview"),
+  head: () =>
+    pageHead(
+      "Domain Overview",
+      "Look up a website to see its organic traffic and top keywords.",
+    ),
   validateSearch: domainSearchSchema,
   search: {
     middlewares: [stripSearchParams(DEFAULT_DOMAIN_SEARCH)],

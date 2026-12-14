@@ -1,3 +1,4 @@
+import { pageHead } from "@/client/lib/pageHead";
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +14,11 @@ import { rankTrackingDetailSearchSchema } from "@/types/schemas/rank-tracking-se
 export const Route = createFileRoute(
   "/_app/p/$projectId/rank-tracking/$configId",
 )({
+  head: () =>
+    pageHead(
+      "Rank tracker",
+      "Google positions for one domain's tracked keywords, and how they moved.",
+    ),
   validateSearch: rankTrackingDetailSearchSchema,
   component: RankTrackingConfigRoute,
 });

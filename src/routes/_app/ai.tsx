@@ -65,7 +65,11 @@ const aiSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/_app/ai")({
-  head: () => pageHead("Agent setup"),
+  head: () =>
+    pageHead(
+      "Agent setup",
+      "Connect an AI agent to your projects with an API key or an approved wallet.",
+    ),
   validateSearch: aiSearchSchema,
   component: AiPage,
 });

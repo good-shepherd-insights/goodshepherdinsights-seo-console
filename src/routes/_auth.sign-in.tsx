@@ -34,7 +34,12 @@ const signInSchema = z.object({
 const CHATGPT_AUTO_STARTED_KEY = "chatgpt-sign-in-auto-started";
 
 export const Route = createFileRoute("/_auth/sign-in")({
-  head: () => pageHead("Sign in"),
+  head: () =>
+    pageHead(
+      "Sign in",
+      "Sign in to see your website's search rankings, site health and what to fix next.",
+      { public: true },
+    ),
   validateSearch: authRedirectSearchSchema,
   component: SignInPage,
 });

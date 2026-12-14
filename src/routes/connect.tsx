@@ -12,7 +12,7 @@ import { getSignInHref, OAUTH_AUTHORIZE_PATH } from "@/lib/auth-redirect";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/connect")({
-  head: () => pageHead("Connect"),
+  head: () => pageHead("Connect", "Connect an AI agent to your account."),
   // Reads the authorize params from window.location, which only the browser
   // has; the page has nothing worth server-rendering anyway.
   ssr: false,

@@ -3,7 +3,11 @@ import { BackLink, PageHeader } from "@/client/components/PageHeader";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/rank-tracking")({
-  head: () => pageHead("Rank Tracking"),
+  head: () =>
+    pageHead(
+      "Rank Tracking",
+      "Track your keywords to see where your website ranks on Google.",
+    ),
   component: RankTrackingLayout,
 });
 

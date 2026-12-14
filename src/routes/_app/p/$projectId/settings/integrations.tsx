@@ -1,3 +1,4 @@
+import { pageHead } from "@/client/lib/pageHead";
 import { queryClient } from "@/client/tanstack-db/queryClient";
 import { googleConnectionOptions } from "@/client/features/integrations/googleProviders";
 import { createFileRoute } from "@tanstack/react-router";
@@ -9,6 +10,11 @@ import { IndexNowSettings } from "@/client/features/settings/IndexNowSettings";
 export const Route = createFileRoute(
   "/_app/p/$projectId/settings/integrations",
 )({
+  head: () =>
+    pageHead(
+      "Integrations",
+      "Connect Google Search Console and Analytics to this project.",
+    ),
   loader: ({ params }) => {
     // Start both database checks on link intent without holding up navigation.
     void queryClient.prefetchQuery(

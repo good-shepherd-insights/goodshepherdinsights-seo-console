@@ -4,6 +4,11 @@ import { LegalPage } from "@/client/features/legal/LegalPage";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => pageHead("Privacy Policy"),
+  head: () =>
+    pageHead(
+      "Privacy Policy",
+      "What we collect, why, and the choices you have.",
+      { public: true },
+    ),
   component: () => <LegalPage title="Privacy Policy" text={text} />,
 });

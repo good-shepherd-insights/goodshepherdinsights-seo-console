@@ -28,7 +28,11 @@ const verifyEmailSearchSchema = authRedirectSearchSchema.extend({
 });
 
 export const Route = createFileRoute("/verify-email")({
-  head: () => pageHead("Verify email"),
+  head: () =>
+    pageHead(
+      "Verify email",
+      "Confirm your email address to finish signing up.",
+    ),
   validateSearch: verifyEmailSearchSchema,
   component: VerifyEmailPage,
 });

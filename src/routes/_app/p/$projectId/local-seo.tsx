@@ -8,7 +8,10 @@ import { queryClient } from "@/client/tanstack-db/queryClient";
 
 export const Route = createFileRoute("/_app/p/$projectId/local-seo")({
   head: () => ({
-    ...pageHead("Local SEO"),
+    ...pageHead(
+      "Local SEO",
+      "Check where a business ranks on Google Maps across the area around it.",
+    ),
     links: [
       { rel: "stylesheet", href: leafletCss },
       { rel: "stylesheet", href: localRankMapCss },

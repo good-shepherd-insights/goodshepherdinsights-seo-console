@@ -47,6 +47,13 @@ export const Route = createRootRoute({
         title: PRODUCT_NAME,
       },
       {
+        name: "description",
+        content:
+          "Audit your website, research keywords, track your Google rankings and see how AI search mentions you.",
+      },
+      // Signed-in pages stay out of search; public pages lift this in pageHead.
+      { name: "robots", content: "noindex, nofollow" },
+      {
         charSet: "utf-8",
       },
       {

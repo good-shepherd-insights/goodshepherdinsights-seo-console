@@ -26,7 +26,11 @@ import { switchOrganization } from "@/serverFunctions/organization";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_authenticated/oauth-consent")({
-  head: () => pageHead("Authorize MCP access"),
+  head: () =>
+    pageHead(
+      "Authorize MCP access",
+      "Allow an AI app to use your projects through MCP.",
+    ),
   // Reads the authorize params from window.location, which only the browser
   // has.
   ssr: false,

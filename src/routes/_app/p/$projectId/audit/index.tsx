@@ -6,7 +6,11 @@ import { AuditDetail } from "@/client/features/audit/AuditDetail";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/audit/")({
-  head: () => pageHead("Site Audit"),
+  head: () =>
+    pageHead(
+      "Site Audit",
+      "Crawl your site to find broken links, missing tags and pages search engines can't index.",
+    ),
   validateSearch: auditSearchSchema,
   component: SiteAuditPage,
 });

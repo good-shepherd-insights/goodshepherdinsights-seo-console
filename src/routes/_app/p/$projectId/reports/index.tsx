@@ -16,7 +16,11 @@ import { REPORT_APP_LIST_LIMIT } from "@/types/schemas/reports";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/reports/")({
-  head: () => pageHead("Reports"),
+  head: () =>
+    pageHead(
+      "Reports",
+      "Reports saved from your results and by your agents, ready to share or print.",
+    ),
   component: ReportsPage,
 });
 

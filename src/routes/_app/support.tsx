@@ -13,7 +13,8 @@ import { SUPPORT_EMAIL } from "@/client/lib/support";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/support")({
-  head: () => pageHead("Help & Community"),
+  head: () =>
+    pageHead("Help & Community", "Guides, answers and how to reach support."),
   component: SupportPage,
 });
 

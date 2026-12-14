@@ -14,7 +14,11 @@ export const Route = createFileRoute("/_app/help/openrouter-api-key")({
   beforeLoad: () => {
     throw notFound();
   },
-  head: () => pageHead("OpenRouter API key"),
+  head: () =>
+    pageHead(
+      "OpenRouter API key",
+      "How to get an OpenRouter API key and add it to this install.",
+    ),
   component: OpenrouterApiKeyHelpPage,
 });
 

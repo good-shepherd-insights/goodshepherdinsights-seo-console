@@ -20,7 +20,11 @@ import { useOrgPermission } from "@/client/features/team/organizationQueries";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/projects")({
-  head: () => pageHead("Projects"),
+  head: () =>
+    pageHead(
+      "Projects",
+      "All your projects, one for each website you work on.",
+    ),
   component: ProjectsPage,
 });
 

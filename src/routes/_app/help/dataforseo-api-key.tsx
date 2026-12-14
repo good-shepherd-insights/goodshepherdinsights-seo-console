@@ -15,7 +15,11 @@ export const Route = createFileRoute("/_app/help/dataforseo-api-key")({
   beforeLoad: () => {
     throw notFound();
   },
-  head: () => pageHead("DataForSEO API key"),
+  head: () =>
+    pageHead(
+      "DataForSEO API key",
+      "How to get a DataForSEO API key and add it to this install.",
+    ),
   component: DataforseoApiKeyHelpPage,
 });
 
