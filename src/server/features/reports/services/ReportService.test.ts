@@ -60,6 +60,7 @@ const storedReport = {
   sizeBytes: 42,
   shareToken: null,
   sharedAt: null,
+  shareExpiresAt: null,
   createdAt: "2026-09-01T10:00:00.000Z",
   updatedAt: "2026-09-01T10:00:00.000Z",
 };
@@ -227,6 +228,8 @@ describe("sharing", () => {
     expect(mocks.setShareToken).toHaveBeenCalledWith("project_1", "report_1", {
       shareToken: first.shareToken,
       sharedAt: first.sharedAt,
+      shareExpiresAt: null,
+      replaces: null,
     });
 
     mocks.getReport.mockResolvedValue({

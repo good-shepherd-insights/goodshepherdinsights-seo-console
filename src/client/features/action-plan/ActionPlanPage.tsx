@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- page-only orchestration stays colocated */
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   queryOptions,
   useMutation,
@@ -41,11 +41,7 @@ import {
   prepareActionPlanShare,
   setActionPlanStepDone,
 } from "@/serverFunctions/actionPlan";
-import { getReport } from "@/serverFunctions/reports";
-import {
-  reportQueryKey,
-  ShareReportModal,
-} from "@/client/features/reports/shared";
+import { useDocumentShare } from "@/client/features/reports/shared";
 import { ActionPlanPdf } from "./ActionPlanPdf";
 import type {
   ActionPlan,
@@ -221,24 +217,9 @@ function PlanView({ projectId }: { projectId: string }) {
   );
   // Share opens the Reports Share dialog on the plan's report, written from
   // the latest plan when the dialog opens.
-  const [shareReportId, setShareReportId] = useState<string | null>(null);
-  const shareReport = useQuery({
-    queryKey: reportQueryKey(projectId, shareReportId ?? ""),
-    queryFn: () =>
-      getReport({ data: { projectId, reportId: shareReportId ?? "" } }),
-    enabled: shareReportId !== null,
-  });
-  const prepareShare = useMutation({
-    mutationFn: () => prepareActionPlanShare({ data: { projectId } }),
-    onSuccess: (report) => {
-      queryClient.setQueryData(reportQueryKey(projectId, report.id), {
-        ...report,
-        createdByName: null,
-        templateName: null,
-      });
-      setShareReportId(report.id);
-    },
-  });
+  const share = useDocumentShare(projectId, () =>
+    prepareActionPlanShare({ data: { projectId } }),
+  );
   const setDone = useMutation({
     mutationFn: (input: { stepKey: string; done: boolean }) =>
       setActionPlanStepDone({ data: { projectId, ...input } }),
@@ -312,8 +293,8 @@ function PlanView({ projectId }: { projectId: string }) {
               <Button
                 variant="outline"
                 className="h-11"
-                pending={prepareShare.isPending}
-                onClick={() => prepareShare.mutate()}
+                pending={share.pending}
+                onClick={share.open}
               >
                 <Share2 aria-hidden />
                 Share plan
@@ -369,12 +350,7 @@ function PlanView({ projectId }: { projectId: string }) {
           }
         />
       </div>
-      {shareReportId && shareReport.data ? (
-        <ShareReportModal
-          report={shareReport.data}
-          onClose={() => setShareReportId(null)}
-        />
-      ) : null}
+      {share.dialog}
       {update.isError ? (
         <QueryError
           cause={update.error}

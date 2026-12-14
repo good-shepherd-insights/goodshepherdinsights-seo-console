@@ -1,7 +1,12 @@
 /* eslint-disable max-lines, max-lines-per-function -- the printable audit report is one document */
 import type { CSSProperties, ReactNode } from "react";
 import { sort } from "remeda";
-import { Sheet, SheetBrand } from "@/client/components/PrintDocument";
+import {
+  Bar,
+  Facts,
+  Sheet,
+  SheetBrand,
+} from "@/client/components/PrintDocument";
 import { SECONDARY_DOMAIN } from "@/shared/branding";
 import {
   ISSUE_SEVERITY_ORDER,
@@ -104,31 +109,6 @@ function detailText(json: string | null) {
     .map(([key, item]) => `${key}: ${String(item)}`)
     .join(" · ")
     .slice(0, 120);
-}
-
-function Bar({
-  name,
-  value,
-  max,
-  color,
-  label,
-}: {
-  name: ReactNode;
-  value: number;
-  max: number;
-  color: string;
-  label?: ReactNode;
-}) {
-  const width = max === 0 ? 0 : Math.max((value / max) * 100, value ? 0.8 : 0);
-  return (
-    <>
-      <span className="n">{name}</span>
-      <span className="trk">
-        <i style={{ width: `${width.toFixed(1)}%`, background: color }} />
-      </span>
-      <span className="v">{label ?? value.toLocaleString("en-US")}</span>
-    </>
-  );
 }
 
 function Legend({ items }: { items: [string, string][] }) {
@@ -1531,23 +1511,7 @@ export function SiteAuditReportDocument({
         ) : null}
         <div className="sec" style={{ marginTop: 12 }}>
           <h2>About this audit</h2>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(5, 1fr)",
-              gap: "10px 14px",
-              fontSize: 12.5,
-            }}
-          >
-            {about.map(([label, value]) => (
-              <span key={label} style={{ overflowWrap: "anywhere" }}>
-                <span className="cap" style={{ display: "block" }}>
-                  {label}
-                </span>
-                {value}
-              </span>
-            ))}
-          </div>
+          <Facts items={about} columns={5} />
         </div>
       </>
     ),

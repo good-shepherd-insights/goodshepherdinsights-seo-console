@@ -3,10 +3,12 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   isNotNull,
   isNull,
   ne,
+  or,
   sum,
 } from "drizzle-orm";
 import { db } from "@/db";
@@ -32,6 +34,7 @@ const metadataColumns = {
   sizeBytes: reports.sizeBytes,
   shareToken: reports.shareToken,
   sharedAt: reports.sharedAt,
+  shareExpiresAt: reports.shareExpiresAt,
   createdAt: reports.createdAt,
   updatedAt: reports.updatedAt,
 };
@@ -242,7 +245,18 @@ async function getSharedReportByToken(token: string): Promise<{
     .from(reports)
     .innerJoin(projects, eq(projects.id, reports.projectId))
     // A deleted project's reports read as missing: it can't be restored.
-    .where(and(eq(reports.shareToken, token), isNull(projects.deletedAt)))
+    .where(
+      and(
+        eq(reports.shareToken, token),
+        isNull(projects.deletedAt),
+        // An expired link reads as missing, like a revoked one. ISO text
+        // compares in time order.
+        or(
+          isNull(reports.shareExpiresAt),
+          gt(reports.shareExpiresAt, new Date().toISOString()),
+        ),
+      ),
+    )
     .limit(1);
   if (!row) return null;
   const { archivedAt, ...report } = row;
@@ -257,13 +271,20 @@ async function setShareToken(
   reportId: string,
   // The service mints both halves, so the token it hands back to the caller
   // and the stamp stored with it come from one clock.
-  share: { shareToken: string; sharedAt: string } | null,
+  share: {
+    shareToken: string;
+    sharedAt: string;
+    shareExpiresAt: string | null;
+    // The token the service read: null, or an expired one being replaced.
+    replaces: string | null;
+  } | null,
 ): Promise<boolean> {
   const updated = await db
     .update(reports)
     .set({
       shareToken: share?.shareToken ?? null,
       sharedAt: share?.sharedAt ?? null,
+      shareExpiresAt: share?.shareExpiresAt ?? null,
     })
     .where(
       and(
@@ -271,11 +292,27 @@ async function setShareToken(
         eq(reports.projectId, projectId),
         // Concurrent publishers must keep the first token. Revocation clears
         // whichever token is current when the update runs.
-        share ? isNull(reports.shareToken) : undefined,
+        share
+          ? share.replaces === null
+            ? isNull(reports.shareToken)
+            : eq(reports.shareToken, share.replaces)
+          : undefined,
       ),
     )
     .returning({ id: reports.id });
   return updated.length > 0;
+}
+
+/** Moves a live link's end without changing its token. */
+async function setShareExpiry(
+  projectId: string,
+  reportId: string,
+  shareExpiresAt: string | null,
+): Promise<void> {
+  await db
+    .update(reports)
+    .set({ shareExpiresAt })
+    .where(and(eq(reports.id, reportId), eq(reports.projectId, projectId)));
 }
 
 /** True when a row was deleted; false when the id is not in this project. */
@@ -318,6 +355,7 @@ export const ReportRepository = {
   getReportWithHtml,
   getSharedReportByToken,
   setShareToken,
+  setShareExpiry,
   findReportByTitle,
   countReports,
   sumReportBytesForOrganization,

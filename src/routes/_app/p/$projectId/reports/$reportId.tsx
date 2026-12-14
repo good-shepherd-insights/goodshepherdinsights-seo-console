@@ -32,6 +32,7 @@ import {
   useDeleteReport,
 } from "@/client/features/reports/shared";
 import { formatRelativeTime } from "@/client/lib/relative-time";
+import { isShareLive } from "@/shared/report-share";
 import { usesBetterAuthClient } from "@/lib/auth-mode";
 import { getErrorCode } from "@/client/lib/error-messages";
 import { captureClientEvent } from "@/client/lib/posthog";
@@ -200,7 +201,7 @@ function ReportDetailPage() {
                 lock while only members can open it. */}
             {canShare ? (
               <Button onClick={() => setShowShare(true)}>
-                {report.shareToken ? (
+                {isShareLive(report) ? (
                   <Globe data-icon="inline-start" />
                 ) : (
                   <Lock data-icon="inline-start" />

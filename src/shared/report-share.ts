@@ -18,3 +18,12 @@ export function mintShareToken(): string {
 
 /** The public path for a token. One definition, used by both routes and the app. */
 export const sharePath = (token: string) => `/s/${token}`;
+
+/** A link anyone can open now: a token whose end, if any, is still ahead. */
+export const isShareLive = (report: {
+  shareToken: string | null;
+  shareExpiresAt: string | null;
+}): boolean =>
+  report.shareToken !== null &&
+  (report.shareExpiresAt === null ||
+    report.shareExpiresAt > new Date().toISOString());

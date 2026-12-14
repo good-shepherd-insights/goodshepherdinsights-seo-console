@@ -14,10 +14,15 @@ import { noteReportedMarket } from "@/server/lib/dataforseo/reported-market";
 
 const API_BASE = "https://api.dataforseo.com";
 const MAX_DATAFORSEO_ERROR_PAYLOAD_LENGTH = 1600;
-// Safety ceiling on any live call (Lighthouse is the slowest, ~tens of seconds).
-const DATAFORSEO_REQUEST_TIMEOUT_MS = 60_000;
-// Retry idempotent reads on transient 5xx. Total attempts = retries + 1; the
-// shared request-timeout signal still caps overall wall time.
+// Safety ceiling on any live call, every attempt included.
+const DATAFORSEO_REQUEST_TIMEOUT_MS = 90_000;
+// One attempt of an idempotent read. One of DataForSEO's API hosts takes
+// connections and then never answers (seen from prod, Dec 2026), so a stalled
+// attempt is dropped and retried on a new connection instead of spending the
+// whole budget. Healthy reads answer in a few seconds.
+const DATAFORSEO_ATTEMPT_TIMEOUT_MS = 25_000;
+// Retry idempotent reads on a stalled attempt, a transient 5xx or a 429.
+// Total attempts = retries + 1, all inside the request timeout above.
 const DATAFORSEO_MAX_RETRIES = 2;
 const DATAFORSEO_RETRY_BACKOFF_MS = 250;
 
@@ -149,20 +154,46 @@ function createAuthenticatedFetch(
     const headers = new Headers(init?.headers);
     if (!headers.has("Accept-Encoding")) headers.set("Accept-Encoding", "gzip");
 
+    const backoff = (attempt: number) =>
+      new Promise((resolve) =>
+        setTimeout(resolve, DATAFORSEO_RETRY_BACKOFF_MS * (attempt + 1)),
+      );
+
     for (let attempt = 0; ; attempt++) {
+      const retriesLeft = attempt < maxServerErrorRetries;
+      // Only idempotent reads get a per-attempt deadline: billed calls
+      // (maxServerErrorRetries 0) are never replayed, so they keep the budget.
+      const attemptSignal = retriesLeft
+        ? AbortSignal.any([
+            signal,
+            AbortSignal.timeout(DATAFORSEO_ATTEMPT_TIMEOUT_MS),
+          ])
+        : signal;
       let response: Response;
       try {
-        response = await providerFetch(url, { ...init, headers, signal });
+        response = await providerFetch(url, {
+          ...init,
+          headers,
+          signal: attemptSignal,
+        });
       } catch (error) {
+        // A stalled attempt of a read: the customer is charged only for the
+        // answer that comes back, so a replay never bills them twice.
+        if (retriesLeft && attemptSignal.aborted && !signal.aborted) {
+          console.warn("dataforseo.attempt-stalled", {
+            event: "dataforseo.attempt-stalled",
+            path: formatDataforseoRequestPath(url),
+            attempt: attempt + 1,
+          });
+          await backoff(attempt);
+          continue;
+        }
         // Both abort flavours mean "we ran out of time", and neither carries a
         // useful name of its own: the shared budget above rejects with
         // TimeoutError, while Lighthouse passes its own AbortController
         // deadline via init.signal and rejects with AbortError. Classify them
         // so callers get a provider-degradation error instead of an anonymous
-        // internal one. Deliberately not retried: a call that ran past the
-        // deadline may already be billed by DataForSEO, and because this is not
-        // a DataforseoChargedTaskError the customer is metered nothing for it,
-        // so replaying would be spend we eat twice.
+        // internal one.
         throw asDataforseoTimeoutError(error, url);
       }
       if (response.ok) return response;
@@ -171,11 +202,11 @@ function createAuthenticatedFetch(
       const refused = await gatewayRefusalError(response);
       if (refused) throw refused;
 
-      // Transient upstream 5xx on an idempotent read -> back off and retry.
-      if (response.status >= 500 && attempt < maxServerErrorRetries) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, DATAFORSEO_RETRY_BACKOFF_MS * (attempt + 1)),
-        );
+      // Transient upstream 5xx or rate limit on an idempotent read -> back
+      // off and retry.
+      if ((response.status >= 500 || response.status === 429) && retriesLeft) {
+        await response.body?.cancel();
+        await backoff(attempt);
         continue;
       }
 
@@ -225,7 +256,8 @@ type DataforseoRequestOptions = {
   /**
    * Set 0 for billed, non-idempotent calls (business task_post, Lighthouse):
    * a 5xx does not prove the provider skipped the charge, so those must never
-   * be replayed. Defaults to retrying idempotent reads on transient 5xx.
+   * be replayed. Defaults to retrying idempotent reads on a stalled attempt,
+   * a transient 5xx or a 429.
    */
   maxServerErrorRetries?: number;
   /** The sandbox host validates requests like production at zero cost. */

@@ -29,6 +29,16 @@ const reportRefSchema = z.object({
   reportId: z.string().min(1),
 });
 
+const shareReportSchema = reportRefSchema.extend({
+  // When the link stops working: a future time, or null for no end. Left out,
+  // a live link keeps the end it has.
+  expiresAt: z.iso
+    .datetime()
+    .refine((value) => Date.parse(value) > Date.now(), "Pick a future date")
+    .nullable()
+    .optional(),
+});
+
 /**
  * `summary` is dropped on the way out: it is written for agents, the app never
  * renders it, and it is the one field here big enough to matter on the wire.
@@ -104,15 +114,21 @@ export const getReport = createServerFn({ method: "POST" })
  */
 export const shareReport = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .validator(reportRefSchema)
+  .validator(shareReportSchema)
   .handler(async ({ data, context }) => {
     const report = await ReportService.shareReport({
       projectId: context.projectId,
       reportId: data.reportId,
       userId: context.userId,
       organizationId: context.organizationId,
+      // Normalized so the stored end compares as ISO text.
+      expiresAt: data.expiresAt && new Date(data.expiresAt).toISOString(),
     });
-    return { shareToken: report.shareToken, sharedAt: report.sharedAt };
+    return {
+      shareToken: report.shareToken,
+      sharedAt: report.sharedAt,
+      shareExpiresAt: report.shareExpiresAt,
+    };
   });
 
 export const unshareReport = createServerFn({ method: "POST" })
@@ -125,7 +141,11 @@ export const unshareReport = createServerFn({ method: "POST" })
       userId: context.userId,
       organizationId: context.organizationId,
     });
-    return { shareToken: report.shareToken, sharedAt: report.sharedAt };
+    return {
+      shareToken: report.shareToken,
+      sharedAt: report.sharedAt,
+      shareExpiresAt: report.shareExpiresAt,
+    };
   });
 
 export const deleteReport = createServerFn({ method: "POST" })

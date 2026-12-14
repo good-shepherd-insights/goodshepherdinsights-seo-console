@@ -1,0 +1,1 @@
+ALTER TABLE `reports` ADD `share_expires_at` text;
