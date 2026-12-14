@@ -1,6 +1,6 @@
 Last updated and effective: November 24, 2026
 
-These Terms are an agreement between you and Maryland Insights ("we", "us") for using Maryland Insights SEO at seo.marylandinsights.com (the "Service"). By creating an account or using the Service, you accept them. If you use the Service for a business, you confirm you may accept them for that business.
+These Terms are an agreement between you and Maryland Insights ("we", "us") for using Waypoint at seo.marylandinsights.com (the "Service"). By creating an account or using the Service, you accept them. If you use the Service for a business, you confirm you may accept them for that business.
 
 ## 1. Your account
 

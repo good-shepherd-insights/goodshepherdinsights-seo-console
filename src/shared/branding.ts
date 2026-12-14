@@ -13,9 +13,9 @@
 
 // ── Product Identity ────────────────────────────────────────────────────────
 
-export const PRODUCT_NAME = "Maryland Insights SEO";
-// The product's wordmark beside the Maryland Insights logo in the app header.
-export const PRODUCT_WORDMARK = "Waypoint";
+// The product's name everywhere: the wordmark beside the Maryland Insights
+// logo, page titles, link previews, emails and the MCP server.
+export const PRODUCT_NAME = "Waypoint";
 export const CRAWLER_USER_AGENT = "MarylandInsights-Audit/1.0";
 export const CRAWLER_USER_AGENT_TOKEN = CRAWLER_USER_AGENT.split("/")[0];
 export const COMPANY_NAME = "Maryland Insights";

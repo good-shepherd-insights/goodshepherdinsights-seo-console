@@ -17,7 +17,7 @@ import {
 } from "@/client/features/sam/SamSidebarPanel";
 import { AskSamButton, SamPanelProvider } from "@/client/features/sam/SamPanel";
 import { getLastProjectId } from "@/client/lib/active-project";
-import { PRODUCT_WORDMARK } from "@/shared/branding";
+import { PRODUCT_NAME } from "@/shared/branding";
 import { AccountMenu } from "./AccountMenu";
 import { NavBalance } from "./NavBalance";
 import { PageScroll } from "./PageScroll";
@@ -95,7 +95,7 @@ function ShellHeader(project: ShellProject) {
   const logo = (
     <Link
       to="/"
-      aria-label={`${PRODUCT_WORDMARK}, home`}
+      aria-label={`${PRODUCT_NAME}, home`}
       className="flex items-center gap-2.5"
       onClick={close}
     >
@@ -104,7 +104,7 @@ function ShellHeader(project: ShellProject) {
       </span>
       {/* Hidden on narrow phones, where the header also holds Ask SAM, the balance and Menu. */}
       <span className="hidden text-xl leading-none font-semibold tracking-[-0.035em] text-foreground sm:inline">
-        {PRODUCT_WORDMARK}
+        {PRODUCT_NAME}
       </span>
     </Link>
   );

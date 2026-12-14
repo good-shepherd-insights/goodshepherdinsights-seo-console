@@ -4,7 +4,7 @@ import {
   COMPANY_NAME,
   LOGO_ALT,
   LOGO_PATH,
-  PRODUCT_WORDMARK,
+  PRODUCT_NAME,
 } from "@/shared/branding";
 
 /*
@@ -74,7 +74,7 @@ export function SheetBrand() {
     <div className="lk">
       <img src={LOGO_PATH} alt={LOGO_ALT} />
       <span>
-        <b>{PRODUCT_WORDMARK}</b>
+        <b>{PRODUCT_NAME}</b>
         <small>by {COMPANY_NAME}</small>
       </span>
     </div>
