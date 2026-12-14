@@ -22,7 +22,8 @@ import { domainField } from "@/types/schemas/domain";
 
 const MARKETING_URL = `${DASHBOARD_URL}/?utm_source=shared_report`;
 
-const MAX_DESCRIPTION_CHARS = 200;
+// Search results and link previews cut descriptions at about 155 characters.
+const MAX_DESCRIPTION_CHARS = 155;
 
 /**
  * The link preview's description: the summary's first non-empty line, capped.
@@ -181,9 +182,11 @@ export async function renderSharePage(
     );
   }
 
-  const description = shareDescription(report.summary);
   const canonical = `${new URL(request.url).origin}${sharePath(token)}`;
   const domain = domainField.safeParse(report.projectDomain);
+  const description =
+    shareDescription(report.summary) ||
+    `An SEO report${domain.success ? ` for ${domain.data}` : ""}, made in ${PRODUCT_NAME} and shared by link.`;
   // These parameters only version the URL; the image route reads its content
   // from the authorized report, never from query parameters.
   const imageVersion = new URLSearchParams({
@@ -208,12 +211,9 @@ export async function renderSharePage(
           <meta property="og:site_name" content={PRODUCT_NAME} />
           <meta property="og:title" content={pageTitle} />
           <meta name="twitter:title" content={pageTitle} />
-          {description ? (
-            <>
-              <meta property="og:description" content={description} />
-              <meta name="description" content={description} />
-            </>
-          ) : null}
+          <meta property="og:description" content={description} />
+          <meta name="description" content={description} />
+          <meta name="twitter:description" content={description} />
           <meta property="og:url" content={canonical} />
           <meta property="og:image" content={imageUrl} />
           <meta property="og:image:width" content="1200" />

@@ -55,8 +55,8 @@ export const Route = createFileRoute("/_auth/sign-up")({
   head: () =>
     pageHead(
       "Sign up",
-      "Create an account to audit your website, research keywords and track your rankings.",
-      { public: true },
+      `Create a ${PRODUCT_NAME} account to audit your website, research keywords, track your Google rankings and see how AI search mentions you.`,
+      { publicPath: "/sign-up" },
     ),
   validateSearch: authRedirectSearchSchema.extend({
     // A site checked with the marketing site's free tool; onboarding

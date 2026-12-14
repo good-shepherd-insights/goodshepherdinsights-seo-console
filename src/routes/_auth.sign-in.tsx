@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/shared/branding";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -37,8 +38,8 @@ export const Route = createFileRoute("/_auth/sign-in")({
   head: () =>
     pageHead(
       "Sign in",
-      "Sign in to see your website's search rankings, site health and what to fix next.",
-      { public: true },
+      `Sign in to ${PRODUCT_NAME} to see your website's Google rankings, site audit results, keyword research and what to fix next.`,
+      { publicPath: "/sign-in" },
     ),
   validateSearch: authRedirectSearchSchema,
   component: SignInPage,

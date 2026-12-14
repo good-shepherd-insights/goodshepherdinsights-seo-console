@@ -17,7 +17,6 @@ export const Route = createFileRoute("/accept-invitation/$id")({
     pageHead(
       "Accept invitation",
       "Join your team's workspace and see the projects they share with you.",
-      { public: true },
     ),
   beforeLoad: () => {
     if (!usesBetterAuthClient()) {
