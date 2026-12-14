@@ -346,7 +346,11 @@ async function runCrawlChunk(
     }) +
       estimateRenderingCredits(pending + 1).high <=
       input.renderHold.credits;
-  const render = input.renderJavaScript
+  // One render at a time: the crawl window fetches pages in parallel, but
+  // Context runs one request per account at once and turns the rest away
+  // with a 429, which read as 17 unread pages on a real 81-page audit.
+  let renderTurn: Promise<unknown> = Promise.resolve();
+  const renderOne = input.renderJavaScript
     ? async (url: string) => {
         const { RenderedPageService } =
           await import("@/server/lib/audit/rendered-page");
@@ -363,6 +367,13 @@ async function runCrawlChunk(
         });
       }
     : undefined;
+  const render =
+    renderOne &&
+    ((url: string) => {
+      const turn = renderTurn.then(() => renderOne(url));
+      renderTurn = turn.catch(() => undefined);
+      return turn;
+    });
 
   const launch = (entry: ClaimedUrl) => {
     const promise = crawlPage(

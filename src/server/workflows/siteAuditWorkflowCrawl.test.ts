@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- every crawl-chunk behavior is tested against the one set of mocks below */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CrawledPageResult } from "@/server/lib/audit/types";
 
@@ -366,6 +367,27 @@ describe("rendering usage", () => {
       cloudflareAttempts: 250,
       contextCredits: 250,
     });
+  });
+});
+
+describe("rendering concurrency", () => {
+  // Context runs one request per account at once; a second is turned away.
+  it("renders one page at a time while the window fetches in parallel", async () => {
+    serve(() => 200);
+    let running = 0;
+    let most = 0;
+    mocks.renderPage.mockImplementation(async () => {
+      most = Math.max(most, ++running);
+      // Slower than the 1 s fetch spacing, as real renders are (about 3 s).
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      running -= 1;
+      return { html: HTML, status: 200 };
+    });
+    const run = crawl(20, true);
+    await vi.runAllTimersAsync();
+    await run;
+    expect(saved.filter((page) => page.fetchClass === "ok")).toHaveLength(20);
+    expect(most).toBe(1);
   });
 });
 

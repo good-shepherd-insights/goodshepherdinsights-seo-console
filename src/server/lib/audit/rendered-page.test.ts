@@ -201,6 +201,26 @@ describe("rendered page providers", () => {
     );
   });
 
+  // What Context answers a request past the account's concurrency limit.
+  it("waits out Context's unbilled busy answer and renders the page", async () => {
+    const busy = Response.json(
+      {
+        error_code: "RATE_LIMITED",
+        error_data: { limit_type: "concurrency", retry_after_seconds: 0 },
+        key_metadata: { credits_consumed: 0 },
+      },
+      { status: 429 },
+    );
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(busy)
+      .mockResolvedValueOnce(context());
+    const { page, usage } = render({ contextFetch });
+    expect(await page).toEqual({ html, status: null });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(usage.contextCredits).toBe(1);
+  });
+
   it("assumes one credit for a usable Context page that omits its usage", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       context({ key_metadata: undefined }),

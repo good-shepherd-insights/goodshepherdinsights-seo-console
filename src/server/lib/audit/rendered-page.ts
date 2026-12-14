@@ -124,6 +124,31 @@ async function renderWithCloudflare(
   }
 }
 
+// Context limits how many requests an account runs at once (1 on the current
+// plan) and answers the rest with an unbilled 429 and a Retry-After. That
+// answer means "busy", not "this page failed", so it is waited out.
+const CONTEXT_BUSY_ATTEMPTS = 6;
+const CONTEXT_BUSY_MAX_WAIT_SECONDS = 10;
+const busySchema = z.object({
+  error_data: z.object({ retry_after_seconds: z.number().nonnegative() }),
+});
+
+function scrapeWithContext(url: string, contextFetch: typeof fetch) {
+  return callContext(contextFetch, {
+    path: "/web/scrape/html",
+    query: {
+      url,
+      maxAgeMs: "0",
+      useMainContentOnly: "false",
+      waitForMs: "1000",
+      "pdf[shouldParse]": "false",
+      "timeoutOpts[milliseconds]": "30000",
+      "timeoutOpts[behavior]": "fail",
+    },
+    timeoutMs: 35_000,
+  });
+}
+
 async function renderWithContext(
   url: string,
   contextFetch: typeof fetch,
@@ -136,19 +161,19 @@ async function renderWithContext(
   let creditsUsed: number | null = null;
   let httpStatus: number | null = null;
   try {
-    const response = await callContext(contextFetch, {
-      path: "/web/scrape/html",
-      query: {
-        url,
-        maxAgeMs: "0",
-        useMainContentOnly: "false",
-        waitForMs: "1000",
-        "pdf[shouldParse]": "false",
-        "timeoutOpts[milliseconds]": "30000",
-        "timeoutOpts[behavior]": "fail",
-      },
-      timeoutMs: 35_000,
-    });
+    let response = await scrapeWithContext(url, contextFetch);
+    for (let attempt = 1; attempt < CONTEXT_BUSY_ATTEMPTS; attempt++) {
+      const busy = busySchema.safeParse(response.json);
+      // Only an uncharged 429 is retried: a paid call never is.
+      if (response.status !== 429 || response.credits !== 0 || !busy.success)
+        break;
+      const seconds = Math.min(
+        busy.data.error_data.retry_after_seconds,
+        CONTEXT_BUSY_MAX_WAIT_SECONDS,
+      );
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      response = await scrapeWithContext(url, contextFetch);
+    }
     httpStatus = response.status;
     // Usage first: a rejected or partial document still cost a credit.
     creditsUsed = response.credits;
