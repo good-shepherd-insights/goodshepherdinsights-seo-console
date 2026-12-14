@@ -93,7 +93,7 @@ The [SEO Audit](/docs/skills/seo-audit) skill runs the audit, reads the results 
 
 ## Self-hosting
 
-Self-hosted audits can crawl up to 10,000 pages, and Lighthouse runs on your own DataForSEO key. Rendering depends on how you host:
+Self-hosted audits can crawl up to 10,000 pages. Lighthouse runs through Google's free PageSpeed Insights API; set `GOOGLE_PAGESPEED_API_KEY` for its full quota of 25,000 checks a day. Rendering depends on how you host:
 
 - **Docker** has no browser, so rendering needs a Context.dev API key in `CONTEXT_API_KEY`. See [Render JavaScript in site audits](https://github.com/every-app/open-seo/blob/main/docs/SELF_HOSTING_CLOUDFLARE_OPERATIONS.md#render-javascript-in-site-audits) on GitHub.
 - **Cloudflare** rendering needs the Workers Paid plan. On the Workers Free plan, audits also stop at about 40 pages. See [Workers Free plan limits](/docs/self-hosting/cloudflare#workers-free-plan-limits).

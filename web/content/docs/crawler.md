@@ -52,4 +52,4 @@ Self-hosted copies of OpenSEO send the same user agent but do not sign their req
 Two optional audit features load pages another way, without the `OpenSEO-Audit` user agent or a signature:
 
 - "Render JavaScript" loads pages in a headless browser, usually [Cloudflare Browser Run](https://developers.cloudflare.com/browser-run/).
-- Lighthouse checks run from [DataForSEO](https://dataforseo.com/)'s servers with Lighthouse's own Chrome user agent.
+- Lighthouse checks run on Google's servers through the [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started), with Lighthouse's own Chrome user agent.

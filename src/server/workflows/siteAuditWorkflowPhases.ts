@@ -42,8 +42,9 @@ import {
 
 /**
  * URLs fetched concurrently per wave. Each URL runs mobile + desktop, so one
- * wave holds up to 10 paid DataForSEO calls in flight; the aux worker's parse
- * lock serializes the memory-heavy payload parsing behind them.
+ * wave holds up to 10 PageSpeed Insights checks in flight, well under its
+ * 400 per 100 seconds; the aux worker's parse lock serializes the
+ * memory-heavy payload parsing behind them.
  */
 const LIGHTHOUSE_URL_CONCURRENCY = 5;
 /** Frontier seeds per scratchpad RPC call. */
@@ -163,7 +164,6 @@ async function runDiscoveryPhase(
 type LighthousePhaseParams = {
   auditId: string;
   workflowInstanceId: string;
-  billingCustomer: BillingCustomerContext;
   projectId: string;
   startUrl: string;
   config: AuditConfig;
@@ -173,14 +173,7 @@ export async function runLighthousePhase(
   step: WorkflowStep,
   params: LighthousePhaseParams,
 ) {
-  const {
-    auditId,
-    workflowInstanceId,
-    billingCustomer,
-    projectId,
-    startUrl,
-    config,
-  } = params;
+  const { auditId, workflowInstanceId, projectId, startUrl, config } = params;
   if (config.lighthouseStrategy === "none") return;
 
   const lighthouseWork = await selectLighthousePages({
@@ -203,12 +196,11 @@ export async function runLighthousePhase(
       chunkStart + LIGHTHOUSE_URL_CONCURRENCY,
     );
 
-    // The paid calls are checkpointed separately from all storage. With
-    // Workflow retries disabled, a later R2/DB/progress failure cannot replay
-    // DataForSEO. One URL groups its mobile + desktop checks into one compact
-    // checkpoint. allSettled, not all: a rejected step must not orphan the
-    // sibling paid calls mid-flight — their checkpoints complete and persist
-    // below either way.
+    // The checks are checkpointed separately from all storage, so a later
+    // R2/DB/progress failure does not run them again. One URL groups its
+    // mobile + desktop checks into one compact checkpoint. allSettled, not
+    // all: a rejected step must not orphan the sibling checks mid-flight —
+    // their checkpoints complete and persist below either way.
     const settled = await Promise.allSettled(
       chunk.map(({ url, pageId }, chunkOffset) =>
         pgStep(
@@ -217,8 +209,8 @@ export async function runLighthousePhase(
           LIGHTHOUSE_FETCH_STEP,
           () =>
             Promise.all([
-              fetchLighthouseResult(url, pageId, "mobile", billingCustomer),
-              fetchLighthouseResult(url, pageId, "desktop", billingCustomer),
+              fetchLighthouseResult(url, pageId, "mobile"),
+              fetchLighthouseResult(url, pageId, "desktop"),
             ]),
         ),
       ),

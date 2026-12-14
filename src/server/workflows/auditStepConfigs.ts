@@ -33,8 +33,9 @@ export const CRAWL_CHUNK_STEP: WorkflowStepConfig = {
 };
 
 /**
- * One Lighthouse URL (mobile + desktop). DataForSEO charges these calls, so a
- * Workflow replay must never issue them again after the step starts.
+ * One Lighthouse URL (mobile + desktop). The checks retry 429s and 5xx
+ * themselves, and a failed one is recorded on the audit, so the step is not
+ * replayed.
  */
 export const LIGHTHOUSE_FETCH_STEP: WorkflowStepConfig = {
   retries: { limit: 0, delay: "1 second" },

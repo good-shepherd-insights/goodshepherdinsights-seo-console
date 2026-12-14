@@ -44,11 +44,6 @@ describe("prices", () => {
       expected: 42,
     },
     {
-      name: "Lighthouse run",
-      credits: prices.lighthouse.credits({}),
-      expected: 18,
-    },
-    {
       name: "backlinks history over one year",
       credits: prices.backlinksHistory.credits({
         dateFrom: "2025-09-09",

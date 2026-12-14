@@ -56,7 +56,8 @@ const storedLighthouseIssueSchema = z.object({
 
 export const storedLighthousePayloadSchema = z.object({
   version: z.literal(2),
-  source: z.literal("dataforseo-lighthouse"),
+  // Checks before the move to PageSpeed Insights came from DataForSEO.
+  source: z.enum(["pagespeed-insights", "dataforseo-lighthouse"]),
   hasIssueDetails: z.boolean(),
   metadata: z.object({
     requestedUrl: z.string(),
@@ -64,6 +65,7 @@ export const storedLighthousePayloadSchema = z.object({
     strategy: z.enum(["mobile", "desktop"]),
     fetchedAt: z.string(),
     lighthouseVersion: z.string().nullable(),
+    // Set only on DataForSEO checks.
     taskId: z.string().nullable(),
     cost: z.number().nullable(),
   }),

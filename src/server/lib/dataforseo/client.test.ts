@@ -123,9 +123,6 @@ vi.mock("@/server/features/history/backlinkHistory", () => ({
   keepBacklinkPages: vi.fn(),
   keepBacklinkHistory: vi.fn(),
 }));
-vi.mock("@/server/lib/dataforseo/lighthouse", () => ({
-  fetchLighthouseResult: vi.fn(),
-}));
 vi.mock("@/server/lib/dataforseo/ai", () => ({
   fetchLlmMentionsSearch: vi.fn(),
   fetchLlmAggregatedMetrics: vi.fn(),
