@@ -39,6 +39,7 @@ vi.mock("@/server/features/audit/repositories/AuditRepository", () => ({
     updateAuditProgress: updateAuditProgressMock,
     hasPagesForAudit: vi.fn().mockResolvedValue(true),
     insertIssues: vi.fn(),
+    setCrawlDepths: vi.fn(),
     countPagesByFetchClass: vi.fn(),
     completeAudit: vi.fn(),
   },
@@ -222,7 +223,7 @@ async function runPhasesAfterCrawl(
   });
   const finalize = vi
     .fn()
-    .mockResolvedValue({ brokenLinks: [], orphanPages: [] });
+    .mockResolvedValue({ brokenLinks: [], orphanPages: [], clickDepths: [] });
   // Only these two scratchpad methods are reached after mocked discovery/crawl.
   // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
   vi.mocked(getAuditScratchpad).mockReturnValue({

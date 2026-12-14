@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   BROKEN_LINKS_SQL,
+  clickDepthsForUndepthedPages,
   FRONTIER_CLAIM_SQL,
   FRONTIER_DISCOVER_SQL,
   ORPHAN_PAGES_SQL,
@@ -284,5 +285,52 @@ describe("frontier link discovery", () => {
         .prepare(`SELECT depth, source, in_sitemap FROM frontier WHERE url = ?`)
         .get(url),
     ).toEqual({ depth: 2, source: "link", in_sitemap: 1 });
+  });
+});
+
+const PAGE = (path: string) => `${START}${path}`;
+
+describe("click depths at finalize", () => {
+  // Sitemap pages are often claimed before a link to them is recorded, so
+  // they reach finalize with no depth; the link graph still gives them one.
+  it("gives undepthed crawled pages their shortest click path, through redirects", () => {
+    const frontier = (url: string, depth: number | null) =>
+      db
+        .prepare(
+          `INSERT INTO frontier (url, depth, source, in_sitemap) VALUES (?, ?, 'sitemap', 1)`,
+        )
+        .run(url, depth);
+    frontier(START, 0);
+    for (const path of ["a", "b", "old", "new", "unlinked"]) {
+      frontier(PAGE(path), null);
+    }
+    addPage("p0", START);
+    addPage("pa", PAGE("a"));
+    addPage("pb", PAGE("b"));
+    addPage("pold", PAGE("old"), { status: 301, redirectUrl: PAGE("new") });
+    addPage("pnew", PAGE("new"));
+    addPage("punlinked", PAGE("unlinked"));
+    addLinks("p0", START, [PAGE("a"), PAGE("old")]);
+    addLinks("pa", PAGE("a"), [PAGE("b"), START]);
+    addLinks("pb", PAGE("b"), [PAGE("a")]);
+
+    const depths = clickDepthsForUndepthedPages(
+      (query, ...params) => Number(db.prepare(query).run(...params).changes),
+      (query) =>
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the query's own columns
+        db.prepare(query).all() as {
+          page_id: string;
+          url: string;
+          depth: number;
+        }[],
+      START,
+    );
+
+    expect(depths.map(({ url, depth }) => [url, depth])).toEqual([
+      [PAGE("a"), 1],
+      [PAGE("new"), 1],
+      [PAGE("old"), 1],
+      [PAGE("b"), 2],
+    ]);
   });
 });

@@ -47,6 +47,10 @@ export const SCRATCHPAD_SCHEMA_SQL = `
     redirect_url TEXT
   );
   CREATE INDEX IF NOT EXISTS page_mirror_redirect_idx ON page_mirror (redirect_url);
+  CREATE TABLE IF NOT EXISTS click_depth (
+    url TEXT PRIMARY KEY,
+    depth INTEGER NOT NULL
+  ) WITHOUT ROWID;
 `;
 
 /**
@@ -140,3 +144,48 @@ export const ORPHAN_PAGES_SQL = `
       SELECT 1 FROM page_mirror r WHERE r.redirect_url = m.url
     )
 `;
+
+type ClickDepthRow = { page_id: string; url: string; depth: number };
+
+/**
+ * Click depth from the start page, one breadth-first level at a time over the
+ * crawled link graph. A page the crawl claimed before any link to it was
+ * recorded (most sitemap pages) has no depth in the frontier; this gives it
+ * the depth it really has. Rebuilt from scratch on every call, so a retried
+ * finalize step gets the same rows. Redirects keep their source's depth.
+ * `run` executes one statement and returns the rows it wrote.
+ */
+export function clickDepthsForUndepthedPages(
+  run: (query: string, ...params: (string | number)[]) => number,
+  all: (query: string) => ClickDepthRow[],
+  startUrl: string,
+): { pageId: string; url: string; depth: number }[] {
+  run(`DELETE FROM click_depth`);
+  run(`INSERT INTO click_depth (url, depth) VALUES (?, 0)`, startUrl);
+  for (let depth = 0; ; depth++) {
+    while (
+      run(
+        `INSERT OR IGNORE INTO click_depth (url, depth)
+         SELECT m.redirect_url, ?1 FROM click_depth c
+         JOIN page_mirror m ON m.url = c.url
+         WHERE c.depth = ?1 AND m.redirect_url IS NOT NULL`,
+        depth,
+      ) > 0
+    );
+    const added = run(
+      `INSERT OR IGNORE INTO click_depth (url, depth)
+       SELECT j.value, ?1 + 1 FROM click_depth c
+       JOIN page_links p ON p.url = c.url, json_each(p.targets_json) AS j
+       WHERE c.depth = ?1`,
+      depth,
+    );
+    if (added === 0) break;
+  }
+  return all(
+    `SELECT m.page_id, m.url, c.depth FROM page_mirror m
+     JOIN frontier f ON f.url = m.url
+     JOIN click_depth c ON c.url = m.url
+     WHERE f.depth IS NULL
+     ORDER BY c.depth, m.url`,
+  ).map((row) => ({ pageId: row.page_id, url: row.url, depth: row.depth }));
+}

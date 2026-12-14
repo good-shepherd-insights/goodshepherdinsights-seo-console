@@ -213,6 +213,19 @@ async function insertCrawledBatch(
   await insertIssues(auditId, issues);
 }
 
+/** Click depths worked out at finalize for pages crawled before a link to them. */
+async function setCrawlDepths(
+  auditId: string,
+  depths: { pageId: string; depth: number }[],
+) {
+  await executeInBatches(depths, (tx, { pageId, depth }) =>
+    tx
+      .update(auditPages)
+      .set({ crawlDepth: depth })
+      .where(and(eq(auditPages.id, pageId), eq(auditPages.auditId, auditId))),
+  );
+}
+
 async function insertLighthouseResults(
   auditId: string,
   lighthouseResults: LighthouseResult[],
@@ -401,6 +414,7 @@ export const AuditRepository = {
   failAudit,
   getAuditForWorkflow,
   insertCrawledBatch,
+  setCrawlDepths,
   insertIssues,
   insertLighthouseResults,
   getAuditForProject,

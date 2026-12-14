@@ -30,7 +30,7 @@ const META_DESCRIPTION_MAX_CHARS = 160;
 const META_DESCRIPTION_MIN_CHARS = 70;
 const THIN_CONTENT_WORDS = 150;
 const SLOW_RESPONSE_MS = 1500;
-const DEEP_PAGE_DEPTH = 5;
+export const DEEP_PAGE_DEPTH = 5;
 // Meta tags are uncapped in the HTML, so bound the copy stored on each issue.
 const MAX_FLAGGED_TEXT_CHARS = 100;
 
