@@ -243,20 +243,43 @@ export function LineChart({
       : bottom - share * (bottom - top);
   };
   const ticks = niceTicks(lo, hi);
-  const shown = new Set([0, Math.floor((labels.length - 1) / 2), labels.length - 1]);
+  const shown = new Set([
+    0,
+    Math.floor((labels.length - 1) / 2),
+    labels.length - 1,
+  ]);
   return (
     <svg {...svgProps(label, height)}>
       {ticks.map((tick) => (
         <g key={tick}>
-          <line x1={left} x2={W - right} y1={y(tick)} y2={y(tick)} stroke={GRID} />
-          <text x={left - 6} y={y(tick) + 4} textAnchor="end" fontSize="11" fill={MUTED}>
+          <line
+            x1={left}
+            x2={W - right}
+            y1={y(tick)}
+            y2={y(tick)}
+            stroke={GRID}
+          />
+          <text
+            x={left - 6}
+            y={y(tick) + 4}
+            textAnchor="end"
+            fontSize="11"
+            fill={MUTED}
+          >
             {format(tick)}
           </text>
         </g>
       ))}
       {labels.map((text, i) =>
         shown.has(i) ? (
-          <text key={i} x={x(i)} y={height - 6} textAnchor="middle" fontSize="11" fill={MUTED}>
+          <text
+            key={i}
+            x={x(i)}
+            y={height - 6}
+            textAnchor="middle"
+            fontSize="11"
+            fill={MUTED}
+          >
             {text}
           </text>
         ) : null,
@@ -275,7 +298,13 @@ export function LineChart({
               points={points.map((pt) => `${pt.x},${pt.y}`).join(" ")}
             />
             {points.map((pt, i) => (
-              <circle key={i} cx={pt.x} cy={pt.y} r={i === points.length - 1 ? 4 : 2.5} fill={s.color}>
+              <circle
+                key={i}
+                cx={pt.x}
+                cy={pt.y}
+                r={i === points.length - 1 ? 4 : 2.5}
+                fill={s.color}
+              >
                 <title>{`${s.name} · ${pt.p.label}: ${format(pt.p.value ?? 0)}`}</title>
               </circle>
             ))}
@@ -319,13 +348,32 @@ export function Columns({
           colors?.[i] ?? (i === values.length - 1 ? "#257de0" : "#84b9f3");
         return (
           <g key={i}>
-            <rect x={left + i * (width + gap)} y={bottom - h} width={width} height={h} rx="3" fill={color}>
+            <rect
+              x={left + i * (width + gap)}
+              y={bottom - h}
+              width={width}
+              height={h}
+              rx="3"
+              fill={color}
+            >
               <title>{`${v.label}: ${format(v.value)}`}</title>
             </rect>
-            <text x={left + i * (width + gap) + width / 2} y={bottom - h - 4} textAnchor="middle" fontSize="10.5" fill={INK}>
+            <text
+              x={left + i * (width + gap) + width / 2}
+              y={bottom - h - 4}
+              textAnchor="middle"
+              fontSize="10.5"
+              fill={INK}
+            >
               {format(v.value)}
             </text>
-            <text x={left + i * (width + gap) + width / 2} y={height - 6} textAnchor="middle" fontSize="11" fill={MUTED}>
+            <text
+              x={left + i * (width + gap) + width / 2}
+              y={height - 6}
+              textAnchor="middle"
+              fontSize="11"
+              fill={MUTED}
+            >
               {v.label}
             </text>
           </g>
@@ -357,7 +405,8 @@ export function Bars({
             <i
               style={{
                 width: `${(Math.abs(row.value) / max) * 100}%`,
-                background: row.color ?? (row.me ? SERIES_COLORS[0] : "#84b9f3"),
+                background:
+                  row.color ?? (row.me ? SERIES_COLORS[0] : "#84b9f3"),
               }}
               title={`${row.label}: ${format(row.value)}`}
             />
@@ -379,7 +428,8 @@ export function Stacked({
   rows: { label: string; parts: Part[] }[];
   format?: (value: number) => string;
 }) {
-  const legend = rows[0]?.parts.map(({ label, color }) => ({ label, color })) ?? [];
+  const legend =
+    rows[0]?.parts.map(({ label, color }) => ({ label, color })) ?? [];
   return (
     <>
       {rows.map((row) => {
@@ -396,11 +446,17 @@ export function Stacked({
                     style={{
                       flex: `${part.value} 0 0`,
                       background: part.color,
-                      color: part.color === BAND_COLORS[0] || part.color === SERIES_COLORS[0] ? "#fff" : INK,
+                      color:
+                        part.color === BAND_COLORS[0] ||
+                        part.color === SERIES_COLORS[0]
+                          ? "#fff"
+                          : INK,
                     }}
                     title={`${part.label}: ${format(part.value)}${total ? ` (${Math.round((part.value / total) * 100)}%)` : ""}`}
                   >
-                    {total && part.value / total >= 0.06 ? format(part.value) : ""}
+                    {total && part.value / total >= 0.06
+                      ? format(part.value)
+                      : ""}
                   </i>
                 ))}
             </span>
@@ -421,7 +477,13 @@ export function Donut({ label, parts }: { label: string; parts: Part[] }) {
   let offset = 0;
   return (
     <div className="dn2">
-      <svg role="img" aria-label={label} width="140" height="140" viewBox="0 0 140 140">
+      <svg
+        role="img"
+        aria-label={label}
+        width="140"
+        height="140"
+        viewBox="0 0 140 140"
+      >
         {parts.map((part) => {
           const length = (part.value / total) * c;
           const el = (
@@ -478,7 +540,13 @@ export function Sparkline({
   const x = (i: number) => 2 + ((w - 6) * i) / (values.length - 1);
   const last = values.length - 1;
   return (
-    <svg className="spk" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+    <svg
+      className="spk"
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      aria-hidden="true"
+    >
       <polyline
         fill="none"
         stroke={color}
@@ -585,15 +653,35 @@ export function BeforeAfter({
           const y = 14 + i * rowH;
           return (
             <g key={row.label}>
-              <text x={left - 12} y={y + 4} textAnchor="end" fontSize="12" fill={INK}>
+              <text
+                x={left - 12}
+                y={y + 4}
+                textAnchor="end"
+                fontSize="12"
+                fill={INK}
+              >
                 {row.label}
               </text>
               <line x1={left} x2={W - right} y1={y} y2={y} stroke={GRID} />
               {row.before !== null && row.after !== null ? (
-                <line x1={x(row.before)} x2={x(row.after)} y1={y} y2={y} stroke="#84b9f3" strokeWidth="3" />
+                <line
+                  x1={x(row.before)}
+                  x2={x(row.after)}
+                  y1={y}
+                  y2={y}
+                  stroke="#84b9f3"
+                  strokeWidth="3"
+                />
               ) : null}
               {row.before !== null ? (
-                <circle cx={x(row.before)} cy={y} r="5" fill="#fff" stroke="#257de0" strokeWidth="2">
+                <circle
+                  cx={x(row.before)}
+                  cy={y}
+                  r="5"
+                  fill="#fff"
+                  stroke="#257de0"
+                  strokeWidth="2"
+                >
                   <title>{`${thenLabel}: ${format(row.before)}`}</title>
                 </circle>
               ) : null}
@@ -603,7 +691,13 @@ export function BeforeAfter({
                 </circle>
               ) : null}
               {row.after !== null ? (
-                <text x={W - right + 10} y={y + 4} fontSize="12" fontWeight="600" fill={INK}>
+                <text
+                  x={W - right + 10}
+                  y={y + 4}
+                  fontSize="12"
+                  fontWeight="600"
+                  fill={INK}
+                >
                   {format(row.after)}
                 </text>
               ) : null}
@@ -664,7 +758,14 @@ export function Movement({
         </text>
         {line ? (
           <>
-            <line x1={x1} x2={x2} y1={y(line.value)} y2={y(line.value)} stroke="#9a9a9a" strokeDasharray="3 3" />
+            <line
+              x1={x1}
+              x2={x2}
+              y1={y(line.value)}
+              y2={y(line.value)}
+              stroke="#9a9a9a"
+              strokeDasharray="3 3"
+            />
             <text x={x2 + 8} y={y(line.value) + 4} fontSize="10.5" fill={MUTED}>
               {line.label}
             </text>
@@ -674,15 +775,34 @@ export function Movement({
           const color = better(row) ? STATUS_COLORS.good : STATUS_COLORS.fix;
           return (
             <g key={row.label}>
-              <line x1={x1} x2={x2} y1={y(row.from)} y2={y(row.to)} stroke={color} strokeWidth="2" />
+              <line
+                x1={x1}
+                x2={x2}
+                y1={y(row.from)}
+                y2={y(row.to)}
+                stroke={color}
+                strokeWidth="2"
+              />
               <circle cx={x1} cy={y(row.from)} r="4" fill={color} />
               <circle cx={x2} cy={y(row.to)} r="4" fill={color}>
                 <title>{`${row.label}: ${num(row.from, 1)} → ${num(row.to, 1)}`}</title>
               </circle>
-              <text x={x1 - 10} y={y(row.from) + 4} textAnchor="end" fontSize="11.5" fill={INK}>
+              <text
+                x={x1 - 10}
+                y={y(row.from) + 4}
+                textAnchor="end"
+                fontSize="11.5"
+                fill={INK}
+              >
                 {`${row.label}  ${num(row.from, 1)}`}
               </text>
-              <text x={x2 + 10} y={y(row.to) + 4} fontSize="11.5" fontWeight="600" fill={INK}>
+              <text
+                x={x2 + 10}
+                y={y(row.to) + 4}
+                fontSize="11.5"
+                fontWeight="600"
+                fill={INK}
+              >
                 {num(row.to, 1)}
               </text>
             </g>
@@ -712,7 +832,10 @@ export function Funnel({
         <div key={step.label} className="fs">
           <span className="n">{step.label}</span>
           <span className="trk">
-            <i style={{ width: `${(step.value / max) * 100}%` }} title={`${step.label}: ${num(step.value)}`} />
+            <i
+              style={{ width: `${(step.value / max) * 100}%` }}
+              title={`${step.label}: ${num(step.value)}`}
+            />
           </span>
           <span className="v">
             {num(step.value)}

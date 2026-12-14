@@ -34,7 +34,10 @@ const FLAT_CSS = `
 `;
 
 const escapeText = (value: string) =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 
 export function renderDocumentHtml(input: {
   title: string;

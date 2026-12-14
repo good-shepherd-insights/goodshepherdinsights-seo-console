@@ -10,9 +10,7 @@ import {
 } from "@/shared/audit-issues";
 import type { getAuditReportDocument } from "@/serverFunctions/auditReport";
 
-type SiteAuditReportData = Awaited<
-  ReturnType<typeof getAuditReportDocument>
->;
+type SiteAuditReportData = Awaited<ReturnType<typeof getAuditReportDocument>>;
 type Page = SiteAuditReportData["pages"][number];
 
 const SEVERITIES: IssueSeverity[] = ["critical", "warning", "info"];

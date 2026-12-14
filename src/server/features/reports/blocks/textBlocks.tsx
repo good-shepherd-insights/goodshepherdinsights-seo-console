@@ -47,9 +47,15 @@ const paragraphs = (text: string) =>
     ));
 
 /** Text by SAM, Paragraph, Key takeaway. */
-export async function samText(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function samText(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   const text = samWords(block, ctx);
-  if (!text) return ctx.preview ? placeholder(block) : empty("SAM hasn't written this yet.");
+  if (!text)
+    return ctx.preview
+      ? placeholder(block)
+      : empty("SAM hasn't written this yet.");
   const bySam = Boolean(ctx.texts.get(block.id)?.text);
   if (block.type === "takeaway") {
     return {
@@ -69,13 +75,18 @@ export async function samText(block: ReportBlock, ctx: ReportContext): Promise<R
     body: (
       <div className="prose">
         {paragraphs(text)}
-        {bySam && block.type === "sam_text" ? <p className="cap">{SAM_LINE}</p> : null}
+        {bySam && block.type === "sam_text" ? (
+          <p className="cap">{SAM_LINE}</p>
+        ) : null}
       </div>
     ),
   };
 }
 
-export async function note(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function note(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   const text = samWords(block, ctx);
   if (!text) return ctx.preview ? placeholder(block) : empty("Type the note.");
   return {
@@ -93,13 +104,22 @@ export async function note(block: ReportBlock, ctx: ReportContext): Promise<Reso
 export async function notes(block: ReportBlock): Promise<Resolved> {
   const text = block.text?.trim();
   if (!text) return empty("Type the notes.");
-  return { state: "ready", bare: !block.title, body: <div className="prose">{paragraphs(text)}</div> };
+  return {
+    state: "ready",
+    bare: !block.title,
+    body: <div className="prose">{paragraphs(text)}</div>,
+  };
 }
 
-export async function list(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function list(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   const items = ctx.texts.get(block.id)?.items ?? block.items ?? [];
   if (items.length === 0)
-    return ctx.preview ? placeholder(block) : empty("SAM hasn't written this list yet.");
+    return ctx.preview
+      ? placeholder(block)
+      : empty("SAM hasn't written this list yet.");
   const Tag = block.options?.style === "numbers" ? "ol" : "ul";
   return {
     state: "ready",
@@ -115,10 +135,14 @@ export async function list(block: ReportBlock, ctx: ReportContext): Promise<Reso
   };
 }
 
-export async function heading(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function heading(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   const title = block.title?.trim();
   if (!title) return empty("Type the heading.");
-  const subtitle = ctx.texts.get(block.id)?.text?.trim() || block.subtitle?.trim();
+  const subtitle =
+    ctx.texts.get(block.id)?.text?.trim() || block.subtitle?.trim();
   return {
     state: "ready",
     bare: true,
@@ -133,7 +157,10 @@ export async function heading(block: ReportBlock, ctx: ReportContext): Promise<R
 
 export async function quote(block: ReportBlock): Promise<Resolved> {
   const text = block.text?.trim();
-  if (!text) return empty("Type a quote, or pick a Google review once reviews are saved.");
+  if (!text)
+    return empty(
+      "Type a quote, or pick a Google review once reviews are saved.",
+    );
   return {
     state: "ready",
     bare: true,
@@ -146,14 +173,18 @@ export async function quote(block: ReportBlock): Promise<Resolved> {
   };
 }
 
-export async function signOff(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function signOff(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   return {
     state: "ready",
     bare: true,
     body: (
       <div className="sign">
         <p>
-          {block.text?.trim() || "Questions about this report? Reply to this email."}
+          {block.text?.trim() ||
+            "Questions about this report? Reply to this email."}
           <br />
           {block.name ? (
             <>
@@ -171,27 +202,47 @@ export async function signOff(block: ReportBlock, ctx: ReportContext): Promise<R
 
 export async function layout(block: ReportBlock): Promise<Resolved> {
   if (block.type === "page_break") {
-    return { state: "ready", bare: true, body: <div className="pbk" aria-hidden="true"><span>New page</span></div> };
+    return {
+      state: "ready",
+      bare: true,
+      body: (
+        <div className="pbk" aria-hidden="true">
+          <span>New page</span>
+        </div>
+      ),
+    };
   }
   if (block.type === "spacer") {
     const size = { s: 16, m: 32, l: 48 }[block.options?.size ?? "m"];
-    return { state: "ready", bare: true, body: <div style={{ height: size }} aria-hidden="true" /> };
+    return {
+      state: "ready",
+      bare: true,
+      body: <div style={{ height: size }} aria-hidden="true" />,
+    };
   }
   if (block.type === "divider") {
     return {
       state: "ready",
       bare: true,
-      body: <hr className={block.options?.weight === "section" ? "dv2" : "dv1"} />,
+      body: (
+        <hr className={block.options?.weight === "section" ? "dv2" : "dv1"} />
+      ),
     };
   }
   if (block.type === "legend") {
-    return { state: "ready", bare: true, body: <Legend items={STATUS_LEGEND} dots /> };
+    return {
+      state: "ready",
+      bare: true,
+      body: <Legend items={STATUS_LEGEND} dots />,
+    };
   }
   if (block.type === "appendix") {
     return { state: "ready", bare: true, body: null };
   }
   if (block.type === "image") {
-    return empty("Screenshots come from a saved page capture; none is saved yet.");
+    return empty(
+      "Screenshots come from a saved page capture; none is saved yet.",
+    );
   }
   return empty(`${REPORT_BLOCKS[block.type].label} has nothing to show.`);
 }

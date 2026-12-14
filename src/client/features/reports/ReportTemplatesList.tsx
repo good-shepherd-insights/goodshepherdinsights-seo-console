@@ -64,7 +64,9 @@ export function ReportTemplatesList({
               <TableCell className="max-w-[320px] text-muted-foreground">
                 {template.blocks
                   .filter((block) => block.type !== "page_break")
-                  .map((block) => block.title || REPORT_BLOCKS[block.type].label)
+                  .map(
+                    (block) => block.title || REPORT_BLOCKS[block.type].label,
+                  )
                   .join(", ")}
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">

@@ -80,17 +80,20 @@ export function AgentWalletSettings() {
             Let an agent sign in with its own wallet instead of a pasted key
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            The agent signs each request, so no key is ever sent. Its calls
-            use your plan's credits. A spending cap stops its data lookups,
-            audits and rank checks once they reach it; research and SAM bill
-            as usual.
+            The agent signs each request, so no key is ever sent. Its calls use
+            your plan's credits. A spending cap stops its data lookups, audits
+            and rank checks once they reach it; research and SAM bill as usual.
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button size="sm" onClick={() => setIsSessionKeyOpen(true)}>
             Create session key
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setIsAddOpen(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsAddOpen(true)}
+          >
             Add agent wallet
           </Button>
         </div>

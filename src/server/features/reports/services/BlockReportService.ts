@@ -54,7 +54,7 @@ async function context(input: {
       name: (c as { name?: string | null }).name?.trim() || c.domain,
     })),
     now: new Date().toISOString(),
-    once: <T,>(key: string, read: () => Promise<T>) => {
+    once: <T>(key: string, read: () => Promise<T>) => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each key is only ever stored by a read of the same T
       let hit = cache.get(key) as Promise<T> | undefined;
       if (!hit) {
@@ -69,8 +69,15 @@ async function context(input: {
 }
 
 async function templateBlocks(projectId: string, templateId: string) {
-  const template = await ReportTemplateService.getReportTemplate(projectId, templateId);
-  if (!template) throw new AppError("NOT_FOUND", "No report template with that id in this project.");
+  const template = await ReportTemplateService.getReportTemplate(
+    projectId,
+    templateId,
+  );
+  if (!template)
+    throw new AppError(
+      "NOT_FOUND",
+      "No report template with that id in this project.",
+    );
   return template;
 }
 
@@ -81,7 +88,8 @@ const flat = (list: ReportBlock[]): ReportBlock[] =>
 function slots(blocks: ReportBlock[]) {
   return flat(blocks).flatMap((block) => {
     const def = REPORT_BLOCKS[block.type];
-    const kind = block.type === "summary" ? "text" : "sam" in def ? def.sam : undefined;
+    const kind =
+      block.type === "summary" ? "text" : "sam" in def ? def.sam : undefined;
     if (!kind) return [];
     // A typed note or list needs no words from SAM.
     if (!block.prompt && (block.text || block.items?.length)) return [];
@@ -137,7 +145,9 @@ async function getReportData(input: {
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 function unknownNumbers(texts: ReportBlockText[], facts: string[]) {
   const known = new Set(
-    facts.flatMap((fact) => (fact.match(NUMBER) ?? []).map((n) => n.replaceAll(",", ""))),
+    facts.flatMap((fact) =>
+      (fact.match(NUMBER) ?? []).map((n) => n.replaceAll(",", "")),
+    ),
   );
   const words = texts.flatMap((t) => [
     t.text ?? "",
@@ -151,7 +161,12 @@ function unknownNumbers(texts: ReportBlockText[], facts: string[]) {
           .map((n) => n.replaceAll(",", ""))
           .filter((n) => {
             const value = Number(n);
-            if (Number.isFinite(value) && value <= 10 && Number.isInteger(value)) return false;
+            if (
+              Number.isFinite(value) &&
+              value <= 10 &&
+              Number.isInteger(value)
+            )
+              return false;
             if (/^(19|20)\d\d$/.test(n)) return false;
             return !known.has(n) && !known.has(String(value));
           }),
@@ -172,7 +187,10 @@ async function makeReport(input: {
   createdBy: string;
   createdByUserId: string;
 }) {
-  const parsed = reportBlockTextSchema.array().max(40).safeParse(input.texts ?? []);
+  const parsed = reportBlockTextSchema
+    .array()
+    .max(40)
+    .safeParse(input.texts ?? []);
   if (!parsed.success)
     throw new AppError(
       "VALIDATION_ERROR",
@@ -181,7 +199,9 @@ async function makeReport(input: {
   const texts = parsed.data;
   const template = await templateBlocks(input.projectId, input.templateId);
   const ids = new Set(slots(template.blocks).map((slot) => slot.blockId));
-  const stray = texts.filter((text) => !ids.has(text.blockId)).map((text) => text.blockId);
+  const stray = texts
+    .filter((text) => !ids.has(text.blockId))
+    .map((text) => text.blockId);
   if (stray.length)
     throw new AppError(
       "VALIDATION_ERROR",
@@ -196,13 +216,19 @@ async function makeReport(input: {
       "VALIDATION_ERROR",
       `These numbers aren't in the report's data: ${unknown.slice(0, 8).join(", ")}. Use only numbers from the facts get_block_report_data returned, or leave them out.`,
     );
-  const shown = resolved.filter((item) => item.resolved.state !== "empty" && item.resolved.state !== "not_connected");
+  const shown = resolved.filter(
+    (item) =>
+      item.resolved.state !== "empty" &&
+      item.resolved.state !== "not_connected",
+  );
   if (!shown.some((item) => REPORT_BLOCKS[item.block.type].fill === "data"))
     throw new AppError(
       "VALIDATION_ERROR",
       "None of the template's data blocks has data yet, so the report would be empty. Run the tools its blocks read first.",
     );
-  const title = input.title?.trim() || `${template.name}, ${new Date().toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`;
+  const title =
+    input.title?.trim() ||
+    `${template.name}, ${new Date().toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`;
   const html = renderReportHtml({
     title,
     kind: template.name,
@@ -212,7 +238,12 @@ async function makeReport(input: {
   });
   const summaryText =
     input.summary?.trim() ||
-    texts.find((t) => t.blockId === template.blocks.find((b) => b.type === "summary")?.id)?.text?.slice(0, 280) ||
+    texts
+      .find(
+        (t) =>
+          t.blockId === template.blocks.find((b) => b.type === "summary")?.id,
+      )
+      ?.text?.slice(0, 280) ||
     template.description;
   const saved = await ReportService.saveReport({
     projectId: input.projectId,
@@ -228,7 +259,9 @@ async function makeReport(input: {
   });
   return {
     ...saved,
-    left_out: blockStates(resolved).filter((b) => b.state === "empty" || b.state === "not_connected"),
+    left_out: blockStates(resolved).filter(
+      (b) => b.state === "empty" || b.state === "not_connected",
+    ),
   };
 }
 
@@ -242,7 +275,8 @@ async function previewHtml(input: {
   branding?: "waypoint" | "client";
 }) {
   const parsed = reportBlockListSchema.safeParse(input.blocks);
-  if (!parsed.success) throw new AppError("VALIDATION_ERROR", "The block list isn't valid.");
+  if (!parsed.success)
+    throw new AppError("VALIDATION_ERROR", "The block list isn't valid.");
   const ctx = await context({ ...input, preview: true });
   const resolved = await resolveBlocks(parsed.data, ctx);
   return {
@@ -268,7 +302,9 @@ async function makeMonthlyReports(input: {
   organizationId: string;
   userId: string;
 }) {
-  const templates = await ReportTemplateRepository.listMonthlyTemplates(input.projectId);
+  const templates = await ReportTemplateRepository.listMonthlyTemplates(
+    input.projectId,
+  );
   if (!templates.length) return;
   const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00.000Z`;
   for (const template of templates) {

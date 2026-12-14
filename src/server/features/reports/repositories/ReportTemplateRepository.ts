@@ -33,10 +33,14 @@ type Row = Omit<ReportTemplate, "blocks" | "branding" | "schedule"> & {
 /** A row with its block list read; null blocks when none is stored yet. */
 function toTemplate(
   row: Row,
-): Omit<ReportTemplate, "blocks"> & { blocks: ReportTemplate["blocks"] | null } {
+): Omit<ReportTemplate, "blocks"> & {
+  blocks: ReportTemplate["blocks"] | null;
+} {
   const settings = {
-    branding: row.branding === "client" ? ("client" as const) : ("waypoint" as const),
-    schedule: row.schedule === "monthly" ? ("monthly" as const) : ("manual" as const),
+    branding:
+      row.branding === "client" ? ("client" as const) : ("waypoint" as const),
+    schedule:
+      row.schedule === "monthly" ? ("monthly" as const) : ("manual" as const),
   };
   if (!row.blocks) return { ...row, ...settings, blocks: null };
   const parsed = reportBlockListSchema.safeParse(JSON.parse(row.blocks));
@@ -66,10 +70,7 @@ async function listTemplates(projectId: string) {
   return rows.map(toTemplate);
 }
 
-async function getTemplate(
-  projectId: string,
-  templateId: string,
-) {
+async function getTemplate(projectId: string, templateId: string) {
   const [row] = await db
     .select(columns)
     .from(reportTemplates)
@@ -98,14 +99,12 @@ async function insertTemplate(params: {
   createdByUserId: string;
 }): Promise<void> {
   const now = new Date().toISOString();
-  await db
-    .insert(reportTemplates)
-    .values({
-      ...params,
-      blocks: JSON.stringify(params.blocks),
-      createdAt: now,
-      updatedAt: now,
-    });
+  await db.insert(reportTemplates).values({
+    ...params,
+    blocks: JSON.stringify(params.blocks),
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
 // Content only: the attribution columns are stamped at create and never

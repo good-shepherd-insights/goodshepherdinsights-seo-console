@@ -60,7 +60,8 @@ export const listReportTemplatesTool = {
           "",
           "Blocks, in page order (id, type, title):",
           ...template.blocks.map(
-            (block) => `  ${block.id}  ${block.type}${block.title ? `  "${block.title}"` : ""}`,
+            (block) =>
+              `  ${block.id}  ${block.type}${block.title ? `  "${block.title}"` : ""}`,
           ),
         ].join("\n"),
       );

@@ -15,15 +15,22 @@ import type { ReportBlock } from "@/shared/report-blocks";
  * Action Plan's done marks; a sources list is the links typed in the block.
  */
 
-const NOT_KEPT = "Waypoint doesn't keep Google reviews, questions or updates yet, so this block stays out of the report.";
+const NOT_KEPT =
+  "Waypoint doesn't keep Google reviews, questions or updates yet, so this block stays out of the report.";
 
 export async function notKept(): Promise<Resolved> {
   return empty(NOT_KEPT);
 }
 
-export async function activityLog(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function activityLog(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   const read = await readPlan(ctx);
-  if (!read || read.done.size === 0) return empty("Mark Action Plan steps done and they show here with the date.");
+  if (!read || read.done.size === 0)
+    return empty(
+      "Mark Action Plan steps done and they show here with the date.",
+    );
   const steps = new Map(read.plan.steps.map((step) => [step.key, step.title]));
   const rows = sortBy(
     [...read.done.entries()].flatMap(([key, at]) => {
@@ -32,7 +39,10 @@ export async function activityLog(block: ReportBlock, ctx: ReportContext): Promi
     }),
     [(row) => row.at, "desc"],
   ).slice(0, block.options?.limit ?? 10);
-  if (rows.length === 0) return empty("Mark Action Plan steps done and they show here with the date.");
+  if (rows.length === 0)
+    return empty(
+      "Mark Action Plan steps done and they show here with the date.",
+    );
   return {
     state: "ready",
     date: rows[0]?.at,

@@ -183,12 +183,16 @@ export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
       // error cannot fail a completed audit.
       const reservation = event.payload.renderReservation;
       if (reservation?.holds.length) {
-        await pgStep(step, "settle-render-credits", SETTLE_RENDERING_STEP, () =>
-          failed
-            ? release(billingCustomer, reservation)
-            : settle(billingCustomer, reservation, {
-                credits: renderUsageCredits(renderUsage),
-              }),
+        await pgStep(
+          step,
+          "settle-render-credits",
+          SETTLE_RENDERING_STEP,
+          () =>
+            failed
+              ? release(billingCustomer, reservation)
+              : settle(billingCustomer, reservation, {
+                  credits: renderUsageCredits(renderUsage),
+                }),
         );
       }
     }

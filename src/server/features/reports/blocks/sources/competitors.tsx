@@ -1,8 +1,18 @@
 import { sortBy } from "remeda";
 import { z } from "zod";
 import type { ChartResult } from "@/server/features/reports/blocks/chartData";
-import { compact, fullDay, hostOf, num } from "@/server/features/reports/blocks/format";
-import { Bars, OTHERS_COLOR, SERIES_COLORS, Table } from "@/server/features/reports/blocks/kit";
+import {
+  compact,
+  fullDay,
+  hostOf,
+  num,
+} from "@/server/features/reports/blocks/format";
+import {
+  Bars,
+  OTHERS_COLOR,
+  SERIES_COLORS,
+  Table,
+} from "@/server/features/reports/blocks/kit";
 import { readOverviews } from "@/server/features/reports/blocks/sources/backlinks";
 import { localReviewsChart } from "@/server/features/reports/blocks/sources/local";
 import {
@@ -42,7 +52,9 @@ type Site = {
 async function readSites(ctx: ReportContext): Promise<Site[] | null> {
   if (!ctx.project.domain || ctx.competitors.length === 0) return null;
   const [rows, backlinks] = await Promise.all([
-    ctx.once("domain:overviews", () => SavedResultRepository.listByKind(ctx.project.id, "overview")),
+    ctx.once("domain:overviews", () =>
+      SavedResultRepository.listByKind(ctx.project.id, "overview"),
+    ),
     readOverviews(ctx),
   ]);
   const newest = new Map<string, z.infer<typeof overviewSchema>>();
@@ -70,7 +82,9 @@ async function readSites(ctx: ReportContext): Promise<Site[] | null> {
     site(ctx.brandName, ctx.project.domain, true),
     ...ctx.competitors.map((c) => site(c.name || c.domain, c.domain, false)),
   ];
-  return sites.some((s) => !s.me && (s.visits !== null || s.linking !== null)) ? sites : null;
+  return sites.some((s) => !s.me && (s.visits !== null || s.linking !== null))
+    ? sites
+    : null;
 }
 
 function base(sites: Site[]): Resolved {
@@ -95,7 +109,10 @@ function base(sites: Site[]): Resolved {
 
 const value = (v: number | null) => (v === null ? "–" : compact(v));
 
-export async function competitorsTable(_block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function competitorsTable(
+  _block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   const sites = await readSites(ctx);
   if (!sites) return empty(NO_COMPETITORS);
   return {
@@ -110,7 +127,11 @@ export async function competitorsTable(_block: ReportBlock, ctx: ReportContext):
           { header: "Site", cell: (s) => (s.me ? <b>{s.name}</b> : s.name) },
           { header: "Visits/mo", right: true, cell: (s) => value(s.visits) },
           { header: "Keywords", right: true, cell: (s) => value(s.keywords) },
-          { header: "Linking sites", right: true, cell: (s) => value(s.linking) },
+          {
+            header: "Linking sites",
+            right: true,
+            cell: (s) => value(s.linking),
+          },
         ]}
       />
     ),
@@ -128,7 +149,9 @@ function bars(sites: Site[], pick: (s: Site) => number | null) {
           label: s.me ? `${s.name} (you)` : s.name,
           value: v,
           me: s.me,
-          color: s.me ? SERIES_COLORS[0] : (SERIES_COLORS[other++] ?? OTHERS_COLOR),
+          color: s.me
+            ? SERIES_COLORS[0]
+            : (SERIES_COLORS[other++] ?? OTHERS_COLOR),
         },
       ];
     }),
@@ -137,11 +160,20 @@ function bars(sites: Site[], pick: (s: Site) => number | null) {
 }
 
 const PICKS = {
-  competitor_traffic: { title: "Visits a month from Google", pick: (s: Site) => s.visits },
-  competitor_domains: { title: "Sites linking to each", pick: (s: Site) => s.linking },
+  competitor_traffic: {
+    title: "Visits a month from Google",
+    pick: (s: Site) => s.visits,
+  },
+  competitor_domains: {
+    title: "Sites linking to each",
+    pick: (s: Site) => s.linking,
+  },
 } as const;
 
-export async function competitorsBars(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function competitorsBars(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   if (block.options?.metric === "competitor_reviews") {
     const chart = await localReviewsChart(ctx);
     if (!chart) return empty("Google reviews come from a Google Maps check.");
@@ -149,7 +181,10 @@ export async function competitorsBars(block: ReportBlock, ctx: ReportContext): P
   }
   const sites = await readSites(ctx);
   if (!sites) return empty(NO_COMPETITORS);
-  const choice = block.options?.metric === "competitor_domains" ? PICKS.competitor_domains : PICKS.competitor_traffic;
+  const choice =
+    block.options?.metric === "competitor_domains"
+      ? PICKS.competitor_domains
+      : PICKS.competitor_traffic;
   const rows = bars(sites, choice.pick);
   if (rows.length < 2) return empty(NO_COMPETITORS);
   return { ...base(sites), title: choice.title, body: <Bars rows={rows} /> };

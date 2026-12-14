@@ -42,7 +42,8 @@ type Scan = Detail["scans"][number];
 
 const finished = (check: Check) =>
   Boolean(check.completedAt) &&
-  (check.status === LocalScanStatus.Completed || check.status === LocalScanStatus.Partial);
+  (check.status === LocalScanStatus.Completed ||
+    check.status === LocalScanStatus.Partial);
 
 type LocalData = {
   detail: Detail;
@@ -57,7 +58,9 @@ async function readTrackers(ctx: ReportContext) {
   return ctx.once("local:trackers", async () => {
     const trackers = await LocalSeoService.listTrackers(ctx.project.id);
     return Promise.all(
-      trackers.map((tracker) => LocalSeoService.getTracker(ctx.project.id, tracker.id)),
+      trackers.map((tracker) =>
+        LocalSeoService.getTracker(ctx.project.id, tracker.id),
+      ),
     );
   });
 }
@@ -67,29 +70,41 @@ async function readLocal(ctx: ReportContext): Promise<LocalData | null> {
   const withCheck = sortBy(
     details.flatMap((detail) => {
       const current = detail.checks.find(finished);
-      return current?.completedAt ? [{ detail, current, at: current.completedAt }] : [];
+      return current?.completedAt
+        ? [{ detail, current, at: current.completedAt }]
+        : [];
     }),
     [(entry) => entry.at, "desc"],
   )[0];
   if (!withCheck) return null;
   const { detail, current } = withCheck;
-  const older = detail.checks.filter((check) => finished(check) && check.id !== current.id);
+  const older = detail.checks.filter(
+    (check) => finished(check) && check.id !== current.id,
+  );
   const newestAny = detail.checks[0];
   const keywords = new Map(
-    (await ctx.once(`local:keywords:${detail.tracker.id}`, () =>
-      getLocalKeywords(detail.tracker.id, true),
-    )).map((keyword) => [keyword.id, keyword.keyword]),
+    (
+      await ctx.once(`local:keywords:${detail.tracker.id}`, () =>
+        getLocalKeywords(detail.tracker.id, true),
+      )
+    ).map((keyword) => [keyword.id, keyword.keyword]),
   );
   return {
     detail,
     keywords,
     current,
-    previous: older.find((check) => (check.completedAt ?? "") < (current.completedAt ?? "")) ?? null,
+    previous:
+      older.find(
+        (check) => (check.completedAt ?? "") < (current.completedAt ?? ""),
+      ) ?? null,
     failedNote:
-      newestAny && newestAny.status === LocalScanStatus.Failed && newestAny.id !== current.id
+      newestAny &&
+      newestAny.status === LocalScanStatus.Failed &&
+      newestAny.id !== current.id
         ? `The ${day(newestAny.createdAt)} check failed. Showing ${day(current.completedAt)}.`
         : null,
-    scansOf: (check) => detail.scans.filter((scan) => scan.checkId === check.id),
+    scansOf: (check) =>
+      detail.scans.filter((scan) => scan.checkId === check.id),
   };
 }
 
@@ -143,7 +158,9 @@ function pickScan(data: LocalData, block: ReportBlock, check: Check) {
   const wanted = block.options?.keyword?.trim().toLowerCase();
   return (
     (wanted
-      ? scans.find((scan) => data.keywords.get(scan.keywordId)?.toLowerCase() === wanted)
+      ? scans.find(
+          (scan) => data.keywords.get(scan.keywordId)?.toLowerCase() === wanted,
+        )
       : undefined) ?? scans[0]
   );
 }
@@ -176,17 +193,43 @@ function GridMap({
   const w = cell * size;
   const center = Math.floor(size / 2);
   return (
-    <svg role="img" aria-label={label} width={w} height={w} viewBox={`0 0 ${w} ${w}`} className="ch" style={{ maxWidth: 280 }}>
+    <svg
+      role="img"
+      aria-label={label}
+      width={w}
+      height={w}
+      viewBox={`0 0 ${w} ${w}`}
+      className="ch"
+      style={{ maxWidth: 280 }}
+    >
       {points.map((point) => {
         const cx = point.col * cell + cell / 2;
         const cy = point.row * cell + cell / 2;
         const me = point.row === center && point.col === center;
         return (
           <g key={`${point.row}-${point.col}`}>
-            <circle cx={cx} cy={cy} r={r} fill={rankColor(point.rank)} stroke={me ? "#191919" : "none"} strokeWidth={me ? 2 : 0}>
-              <title>{point.rank === null ? `Not in the top ${DEPTH}` : `Rank ${point.rank}`}</title>
+            <circle
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill={rankColor(point.rank)}
+              stroke={me ? "#191919" : "none"}
+              strokeWidth={me ? 2 : 0}
+            >
+              <title>
+                {point.rank === null
+                  ? `Not in the top ${DEPTH}`
+                  : `Rank ${point.rank}`}
+              </title>
             </circle>
-            <text x={cx} y={cy + 4} textAnchor="middle" fontSize={cell >= 32 ? 11 : 9} fontWeight="600" fill="#fff">
+            <text
+              x={cx}
+              y={cy + 4}
+              textAnchor="middle"
+              fontSize={cell >= 32 ? 11 : 9}
+              fontWeight="600"
+              fill="#fff"
+            >
               {point.rank === null ? "–" : point.rank}
             </text>
           </g>
@@ -214,7 +257,9 @@ async function withLocal(
 }
 
 const scanDetail = (ctx: ReportContext, scanId: string) =>
-  ctx.once(`local:scan:${scanId}`, () => LocalSeoService.getScan(ctx.project.id, scanId));
+  ctx.once(`local:scan:${scanId}`, () =>
+    LocalSeoService.getScan(ctx.project.id, scanId),
+  );
 
 export function localGrid(block: ReportBlock, ctx: ReportContext) {
   return withLocal(block, ctx, async (data, resolved) => {
@@ -229,7 +274,11 @@ export function localGrid(block: ReportBlock, ctx: ReportContext) {
       caption: `${area(data)} · ${day(data.current.completedAt)}`,
       body: (
         <>
-          <GridMap label={`Rank grid for ${keyword}`} size={t.gridSize} points={points} />
+          <GridMap
+            label={`Rank grid for ${keyword}`}
+            size={t.gridSize}
+            points={points}
+          />
           <Legend items={GRID_LEGEND} />
           <p className="cap">Ringed point is the business.</p>
         </>
@@ -241,7 +290,9 @@ export function localGrid(block: ReportBlock, ctx: ReportContext) {
 export function localKpis(block: ReportBlock, ctx: ReportContext) {
   return withLocal(block, ctx, (data, resolved) => {
     const scan = pickScan(data, block, data.current);
-    const then = data.previous ? pickScan(data, block, data.previous) : undefined;
+    const then = data.previous
+      ? pickScan(data, block, data.previous)
+      : undefined;
     const s = scan?.summary;
     if (!scan || !s) return empty("This check has no keyword scans.");
     const p = then?.summary;
@@ -251,7 +302,9 @@ export function localKpis(block: ReportBlock, ctx: ReportContext) {
         value: s.averageRank === null ? null : num(s.averageRank, 1),
         missing: `Not in the top ${DEPTH}`,
         change:
-          s.averageRank !== null && p?.averageRank != null && s.averageRank !== p.averageRank
+          s.averageRank !== null &&
+          p?.averageRank != null &&
+          s.averageRank !== p.averageRank
             ? {
                 lead: `${num(Math.abs(p.averageRank - s.averageRank), 1)} ${s.averageRank < p.averageRank ? "better" : "worse"}`,
                 tone: s.averageRank < p.averageRank ? "up" : "down",
@@ -262,20 +315,28 @@ export function localKpis(block: ReportBlock, ctx: ReportContext) {
       top3: {
         label: "In the top 3",
         value: s.top3Percent === null ? null : `${s.top3Percent}%`,
-        change: { rest: `${num(s.top3)} of ${num(s.completed)} points${p ? `, was ${num(p.top3)}` : ""}` },
+        change: {
+          rest: `${num(s.top3)} of ${num(s.completed)} points${p ? `, was ${num(p.top3)}` : ""}`,
+        },
       },
       found: {
         label: "Found",
         value: num(s.found),
         unit: `of ${num(s.completed)}`,
-        change: { rest: `in the top ${DEPTH}${p ? `, was ${num(p.found)}` : ""}` },
+        change: {
+          rest: `in the top ${DEPTH}${p ? `, was ${num(p.found)}` : ""}`,
+        },
       },
     };
-    const keys = block.options?.tiles?.length ? block.options.tiles : ["average", "top3", "found"];
+    const keys = block.options?.tiles?.length
+      ? block.options.tiles
+      : ["average", "top3", "found"];
     return {
       ...resolved,
       bare: !block.title,
-      body: <Tiles tiles={keys.flatMap((key) => (all[key] ? [all[key]] : []))} />,
+      body: (
+        <Tiles tiles={keys.flatMap((key) => (all[key] ? [all[key]] : []))} />
+      ),
     };
   });
 }
@@ -294,10 +355,32 @@ export function localTable(block: ReportBlock, ctx: ReportContext) {
         <Table
           rows={scans.slice(0, limit)}
           columns={[
-            { header: "Keyword", cell: (scan) => data.keywords.get(scan.keywordId) ?? "" },
-            { header: "Avg rank", right: true, cell: (scan) => (scan.summary?.averageRank == null ? "–" : num(scan.summary.averageRank, 1)) },
-            { header: "Top 3", right: true, cell: (scan) => (scan.summary?.top3Percent == null ? "–" : `${scan.summary.top3Percent}%`) },
-            { header: "Found", right: true, cell: (scan) => `${num(scan.summary?.found ?? 0)}/${num(scan.summary?.completed ?? 0)}` },
+            {
+              header: "Keyword",
+              cell: (scan) => data.keywords.get(scan.keywordId) ?? "",
+            },
+            {
+              header: "Avg rank",
+              right: true,
+              cell: (scan) =>
+                scan.summary?.averageRank == null
+                  ? "–"
+                  : num(scan.summary.averageRank, 1),
+            },
+            {
+              header: "Top 3",
+              right: true,
+              cell: (scan) =>
+                scan.summary?.top3Percent == null
+                  ? "–"
+                  : `${scan.summary.top3Percent}%`,
+            },
+            {
+              header: "Found",
+              right: true,
+              cell: (scan) =>
+                `${num(scan.summary?.found ?? 0)}/${num(scan.summary?.completed ?? 0)}`,
+            },
           ]}
         />
       ),
@@ -310,8 +393,19 @@ async function scanBusinesses(ctx: ReportContext, data: LocalData, scan: Scan) {
   const { results } = await scanDetail(ctx, scan.id);
   const t = data.detail.tracker;
   const own = (r: { cid: string | null; placeId: string | null }) =>
-    Boolean((t.cid && r.cid === t.cid) || (t.placeId && r.placeId === t.placeId));
-  const map = new Map<string, { title: string; ranks: number[]; rating: number | null; reviews: number | null; me: boolean }>();
+    Boolean(
+      (t.cid && r.cid === t.cid) || (t.placeId && r.placeId === t.placeId),
+    );
+  const map = new Map<
+    string,
+    {
+      title: string;
+      ranks: number[];
+      rating: number | null;
+      reviews: number | null;
+      me: boolean;
+    }
+  >();
   for (const result of results) {
     const entry = map.get(result.id) ?? {
       title: result.title,
@@ -324,7 +418,11 @@ async function scanBusinesses(ctx: ReportContext, data: LocalData, scan: Scan) {
     map.set(result.id, entry);
   }
   return sortBy(
-    [...map.values()].map((b) => ({ ...b, avg: average(b.ranks), seen: b.ranks.length })),
+    [...map.values()].map((b) => ({
+      ...b,
+      avg: average(b.ranks),
+      seen: b.ranks.length,
+    })),
     [(b) => b.seen, "desc"],
     [(b) => b.avg ?? 99, "asc"],
   );
@@ -357,9 +455,21 @@ export function localCompetitors(block: ReportBlock, ctx: ReportContext) {
           me={(b) => b.me}
           columns={[
             { header: "Business", cell: (b) => b.title },
-            { header: "Rating", right: true, cell: (b) => (b.rating === null ? "–" : num(b.rating, 1)) },
-            { header: "Reviews", right: true, cell: (b) => (b.reviews === null ? "–" : num(b.reviews)) },
-            { header: "Avg rank", right: true, cell: (b) => (b.avg === null ? "–" : num(b.avg, 1)) },
+            {
+              header: "Rating",
+              right: true,
+              cell: (b) => (b.rating === null ? "–" : num(b.rating, 1)),
+            },
+            {
+              header: "Reviews",
+              right: true,
+              cell: (b) => (b.reviews === null ? "–" : num(b.reviews)),
+            },
+            {
+              header: "Avg rank",
+              right: true,
+              cell: (b) => (b.avg === null ? "–" : num(b.avg, 1)),
+            },
           ]}
         />
       ),
@@ -371,7 +481,9 @@ export function businessCard(block: ReportBlock, ctx: ReportContext) {
   return withLocal(block, ctx, async (data, resolved) => {
     const t = data.detail.tracker;
     const scan = data.scansOf(data.current)[0];
-    const mine = scan ? (await scanBusinesses(ctx, data, scan)).find((b) => b.me) : undefined;
+    const mine = scan
+      ? (await scanBusinesses(ctx, data, scan)).find((b) => b.me)
+      : undefined;
     return {
       ...resolved,
       bare: true,
@@ -382,7 +494,8 @@ export function businessCard(block: ReportBlock, ctx: ReportContext) {
             {t.address ? <p className="m">{t.address}</p> : null}
             {mine ? (
               <p>
-                {mine.rating === null ? "–" : num(mine.rating, 1)} stars · {mine.reviews === null ? "–" : num(mine.reviews)} reviews
+                {mine.rating === null ? "–" : num(mine.rating, 1)} stars ·{" "}
+                {mine.reviews === null ? "–" : num(mine.reviews)} reviews
               </p>
             ) : null}
           </div>
@@ -391,7 +504,8 @@ export function businessCard(block: ReportBlock, ctx: ReportContext) {
             <br />
             <b style={{ color: "#191919" }}>{area(data)}</b>
             <br />
-            {data.detail.keywords.length} keywords · last check {day(data.current.completedAt)}
+            {data.detail.keywords.length} keywords · last check{" "}
+            {day(data.current.completedAt)}
           </div>
         </div>
       ),
@@ -399,15 +513,31 @@ export function businessCard(block: ReportBlock, ctx: ReportContext) {
   });
 }
 
-export async function businessesTable(_block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function businessesTable(
+  _block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   const details = await readTrackers(ctx);
   const rows = details.flatMap((detail) => {
     const check = detail.checks.find(finished);
     if (!check) return [];
     const scans = detail.scans.filter((scan) => scan.checkId === check.id);
-    const avg = average(scans.flatMap((s) => (s.summary?.averageRank == null ? [] : [s.summary.averageRank])));
+    const avg = average(
+      scans.flatMap((s) =>
+        s.summary?.averageRank == null ? [] : [s.summary.averageRank],
+      ),
+    );
     const t = detail.tracker;
-    return [{ title: t.title, address: t.address, area: `${t.gridSize ** 2} points · ${miles(t.spacingKm * (t.gridSize - 1))} mi`, keywords: detail.keywords.length, avg, at: check.completedAt }];
+    return [
+      {
+        title: t.title,
+        address: t.address,
+        area: `${t.gridSize ** 2} points · ${miles(t.spacingKm * (t.gridSize - 1))} mi`,
+        keywords: detail.keywords.length,
+        avg,
+        at: check.completedAt,
+      },
+    ];
   });
   if (rows.length === 0) return empty(NO_LOCAL);
   return {
@@ -421,7 +551,11 @@ export async function businessesTable(_block: ReportBlock, ctx: ReportContext): 
           { header: "Business", cell: (r) => r.title },
           { header: "Area", cell: (r) => r.area },
           { header: "Keywords", right: true, cell: (r) => num(r.keywords) },
-          { header: "Avg rank", right: true, cell: (r) => (r.avg === null ? "–" : num(r.avg, 1)) },
+          {
+            header: "Avg rank",
+            right: true,
+            cell: (r) => (r.avg === null ? "–" : num(r.avg, 1)),
+          },
           { header: "Last check", right: true, cell: (r) => day(r.at) },
         ]}
       />
@@ -435,14 +569,31 @@ export async function localMovementChart(ctx: ReportContext) {
   if (!data?.previous) return null;
   const previous = data.previous;
   const rows = data.scansOf(data.current).flatMap((scan) => {
-    const then = data.scansOf(previous).find((s) => s.keywordId === scan.keywordId)?.summary?.averageRank;
+    const then = data
+      .scansOf(previous)
+      .find((s) => s.keywordId === scan.keywordId)?.summary?.averageRank;
     const now = scan.summary?.averageRank;
-    return then != null && now != null ? [{ label: data.keywords.get(scan.keywordId) ?? "", from: then, to: now }] : [];
+    return then != null && now != null
+      ? [
+          {
+            label: data.keywords.get(scan.keywordId) ?? "",
+            from: then,
+            to: now,
+          },
+        ]
+      : [];
   });
   if (rows.length === 0) return null;
   return {
     resolved: base(data, ctx),
-    body: <Movement label="Google Maps average rank" rows={rows.slice(0, 8)} thenLabel={day(previous.completedAt)} nowLabel={day(data.current.completedAt)} />,
+    body: (
+      <Movement
+        label="Google Maps average rank"
+        rows={rows.slice(0, 8)}
+        thenLabel={day(previous.completedAt)}
+        nowLabel={day(data.current.completedAt)}
+      />
+    ),
   };
 }
 
@@ -451,13 +602,28 @@ export async function localReviewsChart(ctx: ReportContext) {
   const data = await readLocal(ctx);
   const scan = data?.scansOf(data.current)[0];
   if (!data || !scan) return null;
-  const all = (await scanBusinesses(ctx, data, scan)).filter((b) => b.reviews !== null);
+  const all = (await scanBusinesses(ctx, data, scan)).filter(
+    (b) => b.reviews !== null,
+  );
   const rivals = all.filter((b) => !b.me).slice(0, 3);
   const mine = all.find((b) => b.me);
   const rows = sortBy(
     [
-      ...(mine ? [{ label: mine.title, value: mine.reviews ?? 0, color: SERIES_COLORS[0], me: true }] : []),
-      ...rivals.map((b, i) => ({ label: b.title, value: b.reviews ?? 0, color: SERIES_COLORS[i + 1] })),
+      ...(mine
+        ? [
+            {
+              label: mine.title,
+              value: mine.reviews ?? 0,
+              color: SERIES_COLORS[0],
+              me: true,
+            },
+          ]
+        : []),
+      ...rivals.map((b, i) => ({
+        label: b.title,
+        value: b.reviews ?? 0,
+        color: SERIES_COLORS[i + 1],
+      })),
     ],
     [(r) => r.value, "desc"],
   );

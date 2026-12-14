@@ -111,15 +111,18 @@ export function CreateSessionKeyDialog({
         if (!open && privateKey == null) onClose();
       }}
     >
-      <DialogContent showCloseButton={false} className="grid-cols-1 sm:max-w-md">
+      <DialogContent
+        showCloseButton={false}
+        className="grid-cols-1 sm:max-w-md"
+      >
         {privateKey ? (
           <>
             <DialogHeader>
               <DialogTitle>Copy the agent's session key</DialogTitle>
               <DialogDescription>
                 It won't be shown again. The agent signs in with it at the REST
-                API and MCP server, and it stops working on the end date or
-                when you remove it.
+                API and MCP server, and it stops working on the end date or when
+                you remove it.
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center gap-2">

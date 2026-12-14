@@ -1080,7 +1080,8 @@ export const MONTHLY_RANKING_TEMPLATE = {
         },
         {
           term: "Searches/mo",
-          definition: "About how many times a month people search for the keyword on Google.",
+          definition:
+            "About how many times a month people search for the keyword on Google.",
         },
       ],
     },

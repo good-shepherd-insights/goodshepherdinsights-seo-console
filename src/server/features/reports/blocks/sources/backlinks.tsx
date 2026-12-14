@@ -53,7 +53,10 @@ const referringDomainsPage = z.object({
 
 export async function readOverviews(ctx: ReportContext) {
   return ctx.once("backlinks:overviews", async () => {
-    const rows = await SavedResultRepository.listByKind(ctx.project.id, "backlinks_overview");
+    const rows = await SavedResultRepository.listByKind(
+      ctx.project.id,
+      "backlinks_overview",
+    );
     const newest = new Map<string, Overview>();
     for (const row of rows) {
       const parsed = backlinksOverviewSchema.safeParse(row.payload);
@@ -72,7 +75,9 @@ async function readBacklinks(ctx: ReportContext) {
   if (!own) return null;
   const rivals = ctx.competitors.flatMap((competitor) => {
     const saved = overviews.get(hostOf(competitor.domain));
-    return saved ? [{ name: competitor.name || competitor.domain, overview: saved }] : [];
+    return saved
+      ? [{ name: competitor.name || competitor.domain, overview: saved }]
+      : [];
   });
   return { own, rivals };
 }
@@ -82,16 +87,20 @@ type Data = NonNullable<Awaited<ReturnType<typeof readBacklinks>>>;
 function base(data: Data, ctx: ReportContext): Resolved {
   const s = data.own.summary;
   return {
-    state: daysBetween(data.own.fetchedAt, ctx.now) > STALE_DAYS ? "stale" : "ready",
+    state:
+      daysBetween(data.own.fetchedAt, ctx.now) > STALE_DAYS ? "stale" : "ready",
     date: data.own.fetchedAt,
     facts: [
       `Backlinks for ${data.own.displayTarget}, looked up ${fullDay(data.own.fetchedAt)}: ${s.referringDomains !== null ? `${num(s.referringDomains)} sites link to it` : ""}${s.backlinks !== null ? `, ${num(s.backlinks)} links in all` : ""}.`,
       s.newReferringDomains !== null || s.lostReferringDomains !== null
         ? `New linking sites: ${num(s.newReferringDomains ?? 0)}. Lost linking sites: ${num(s.lostReferringDomains ?? 0)}.`
         : "",
-      s.brokenBacklinks ? `Links pointing to broken pages: ${num(s.brokenBacklinks)}.` : "",
+      s.brokenBacklinks
+        ? `Links pointing to broken pages: ${num(s.brokenBacklinks)}.`
+        : "",
       ...data.rivals.map(
-        (rival) => `${rival.name}: ${num(rival.overview.summary.referringDomains ?? 0)} linking sites (looked up ${fullDay(rival.overview.fetchedAt)}).`,
+        (rival) =>
+          `${rival.name}: ${num(rival.overview.summary.referringDomains ?? 0)} linking sites (looked up ${fullDay(rival.overview.fetchedAt)}).`,
       ),
     ].filter(Boolean),
     headline:
@@ -124,7 +133,11 @@ export function backlinksKpis(block: ReportBlock, ctx: ReportContext) {
         value: value(s.referringDomains),
         change:
           s.newReferringDomains !== null
-            ? { lead: `+${num(s.newReferringDomains)}`, tone: "up", rest: `new, ${num(s.lostReferringDomains ?? 0)} lost` }
+            ? {
+                lead: `+${num(s.newReferringDomains)}`,
+                tone: "up",
+                rest: `new, ${num(s.lostReferringDomains ?? 0)} lost`,
+              }
             : undefined,
       },
       backlinks: { label: "Links in all", value: value(s.backlinks) },
@@ -133,10 +146,19 @@ export function backlinksKpis(block: ReportBlock, ctx: ReportContext) {
         label: "Spam score",
         value: s.backlinksSpamScore === null ? null : num(s.backlinksSpamScore),
         unit: "of 100",
-        status: s.backlinksSpamScore === null ? undefined : s.backlinksSpamScore < 30 ? "good" : s.backlinksSpamScore < 60 ? "room" : "fix",
+        status:
+          s.backlinksSpamScore === null
+            ? undefined
+            : s.backlinksSpamScore < 30
+              ? "good"
+              : s.backlinksSpamScore < 60
+                ? "room"
+                : "fix",
       },
     };
-    const keys = block.options?.tiles?.length ? block.options.tiles : ["domains", "backlinks", "rank", "spam"];
+    const keys = block.options?.tiles?.length
+      ? block.options.tiles
+      : ["domains", "backlinks", "rank", "spam"];
     const tiles = keys.flatMap((key) => (all[key] ? [all[key]] : []));
     return { ...resolved, bare: !block.title, body: <Tiles tiles={tiles} /> };
   });
@@ -145,7 +167,12 @@ export function backlinksKpis(block: ReportBlock, ctx: ReportContext) {
 function compareRows(data: Data, ctx: ReportContext) {
   return sortBy(
     [
-      { label: ctx.brandName, value: data.own.summary.referringDomains ?? 0, color: SERIES_COLORS[0], me: true },
+      {
+        label: ctx.brandName,
+        value: data.own.summary.referringDomains ?? 0,
+        color: SERIES_COLORS[0],
+        me: true,
+      },
       ...data.rivals.slice(0, 3).map((rival, i) => ({
         label: rival.name,
         value: rival.overview.summary.referringDomains ?? 0,
@@ -160,7 +187,9 @@ function compareRows(data: Data, ctx: ReportContext) {
 export function backlinksCompare(_block: ReportBlock, ctx: ReportContext) {
   return withBacklinks(ctx, (data, resolved) => {
     if (data.rivals.length === 0)
-      return empty("Look up a competitor's backlinks to compare them with yours.");
+      return empty(
+        "Look up a competitor's backlinks to compare them with yours.",
+      );
     return {
       ...resolved,
       title: "Sites linking to you and competitors",
@@ -173,7 +202,10 @@ export function backlinksCompare(_block: ReportBlock, ctx: ReportContext) {
 export function backlinksDomains(block: ReportBlock, ctx: ReportContext) {
   return withBacklinks(ctx, async (data, resolved) => {
     const saved = await ctx.once("backlinks:domains", async () => {
-      const rows = await SavedResultRepository.listByKind(ctx.project.id, "referring_domains");
+      const rows = await SavedResultRepository.listByKind(
+        ctx.project.id,
+        "referring_domains",
+      );
       const own = ctx.project.domain ? hostOf(ctx.project.domain) : "";
       for (const row of rows) {
         if (hostOf(row.target) !== own) continue;
@@ -183,8 +215,13 @@ export function backlinksDomains(block: ReportBlock, ctx: ReportContext) {
       return null;
     });
     if (!saved || saved.rows.length === 0)
-      return empty("Open Linking sites in Backlinks once and Waypoint saves the list.");
-    const rows = sortBy(saved.rows, [(row) => row.rank ?? 0, "desc"]).slice(0, block.options?.limit ?? 10);
+      return empty(
+        "Open Linking sites in Backlinks once and Waypoint saves the list.",
+      );
+    const rows = sortBy(saved.rows, [(row) => row.rank ?? 0, "desc"]).slice(
+      0,
+      block.options?.limit ?? 10,
+    );
     return {
       ...resolved,
       date: saved.fetchedAt,
@@ -195,9 +232,22 @@ export function backlinksDomains(block: ReportBlock, ctx: ReportContext) {
           rows={rows}
           columns={[
             { header: "Site", cell: (row) => row.domain ?? "–" },
-            { header: "Links", right: true, cell: (row) => (row.backlinks === null ? "–" : num(row.backlinks)) },
-            { header: "Strength", right: true, cell: (row) => (row.rank === null ? "–" : num(row.rank)) },
-            { header: "First seen", right: true, cell: (row) => (row.firstSeen ? monthYear(row.firstSeen) : "–") },
+            {
+              header: "Links",
+              right: true,
+              cell: (row) =>
+                row.backlinks === null ? "–" : num(row.backlinks),
+            },
+            {
+              header: "Strength",
+              right: true,
+              cell: (row) => (row.rank === null ? "–" : num(row.rank)),
+            },
+            {
+              header: "First seen",
+              right: true,
+              cell: (row) => (row.firstSeen ? monthYear(row.firstSeen) : "–"),
+            },
           ]}
         />
       ),
@@ -215,8 +265,13 @@ export async function backlinksChart(
   const resolved = base(data, ctx);
   if (metric === "compare") {
     if (data.rivals.length === 0)
-      return empty("Look up a competitor's backlinks to compare them with yours.");
-    return { resolved, data: { shape: "values", rows: compareRows(data, ctx) } };
+      return empty(
+        "Look up a competitor's backlinks to compare them with yours.",
+      );
+    return {
+      resolved,
+      data: { shape: "values", rows: compareRows(data, ctx) },
+    };
   }
   const points = sortBy(data.own.trends, [(row) => row.date, "asc"])
     .slice(-12)

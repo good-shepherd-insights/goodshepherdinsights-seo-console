@@ -63,7 +63,8 @@ export async function getOrCreateOrganizationCustomer(
   return { id: customer.id };
 }
 
-export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleep = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Whether the organization pays for a plan. Features don't ask this: Starter
  *  opens all of them (see customerHasFeatureAccess). */

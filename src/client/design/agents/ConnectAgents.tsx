@@ -315,27 +315,27 @@ function StatusText({ status }: { status: AgentStatus }) {
               : "Signed in, but it hasn’t made a call yet.",
             "text-muted-foreground",
           ]
-      : status.status === "disconnected"
-        ? [
-            "Disconnected",
-            status.at
-              ? `Disconnected ${formatDay(status.at)}.`
-              : "Disconnected from the agent’s side.",
-            "text-muted-foreground",
-          ]
-      : status.status === "expired"
-        ? [
-            "Sign-in expired",
-            `${status.at ? `Expired ${formatDay(status.at)}. ` : ""}Your agent can’t reach your data until you reconnect.`,
-            "text-destructive",
-          ]
-        : status.status === "failed"
+        : status.status === "disconnected"
           ? [
-              "Couldn’t connect",
-              `${status.reason ?? "Sign-in didn’t finish"}${status.at ? ` at ${formatMoment(status.at)}` : ""}.`,
-              "text-destructive",
+              "Disconnected",
+              status.at
+                ? `Disconnected ${formatDay(status.at)}.`
+                : "Disconnected from the agent’s side.",
+              "text-muted-foreground",
             ]
-          : ["Not connected", null, "text-muted-foreground"];
+          : status.status === "expired"
+            ? [
+                "Sign-in expired",
+                `${status.at ? `Expired ${formatDay(status.at)}. ` : ""}Your agent can’t reach your data until you reconnect.`,
+                "text-destructive",
+              ]
+            : status.status === "failed"
+              ? [
+                  "Couldn’t connect",
+                  `${status.reason ?? "Sign-in didn’t finish"}${status.at ? ` at ${formatMoment(status.at)}` : ""}.`,
+                  "text-destructive",
+                ]
+              : ["Not connected", null, "text-muted-foreground"];
   return (
     <div role="status">
       <p className={`text-sm ${tone}`}>{title}</p>

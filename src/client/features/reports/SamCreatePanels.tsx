@@ -23,7 +23,10 @@ import {
   reportTemplatesQueryKey,
 } from "@/client/features/reports/shared";
 import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
-import { getSamReportSuggestions, listReports } from "@/serverFunctions/reports";
+import {
+  getSamReportSuggestions,
+  listReports,
+} from "@/serverFunctions/reports";
 import { listReportTemplates } from "@/serverFunctions/reportTemplates";
 import { REPORT_APP_LIST_LIMIT } from "@/types/schemas/reports";
 
@@ -62,18 +65,20 @@ function promptFor(
 ) {
   const ask = description.trim();
   if (kind === "report") {
-    const base = start.from === "report"
-      ? `Make a report starting from my last report, “${start.title}” (report ${start.id}): keep its layout and bring it up to date with the latest data.`
-      : start.from === "template"
-        ? `Make a report from my report template “${start.name}” (template ${start.id}).`
-        : "Make a report from the report template that fits best, or save a new block template first if none fits.";
+    const base =
+      start.from === "report"
+        ? `Make a report starting from my last report, “${start.title}” (report ${start.id}): keep its layout and bring it up to date with the latest data.`
+        : start.from === "template"
+          ? `Make a report from my report template “${start.name}” (template ${start.id}).`
+          : "Make a report from the report template that fits best, or save a new block template first if none fits.";
     return `${base}${ask ? ` ${ask}` : ""} Use get_block_report_data, then make_block_report.`;
   }
-  const base = start.from === "report"
-    ? `Make a report template based on my last report, “${start.title}” (report ${start.id}).`
-    : start.from === "template"
-      ? `Make a new report template starting from my template “${start.name}” (template ${start.id}).`
-      : "Make a report template.";
+  const base =
+    start.from === "report"
+      ? `Make a report template based on my last report, “${start.title}” (report ${start.id}).`
+      : start.from === "template"
+        ? `Make a new report template starting from my template “${start.name}” (template ${start.id}).`
+        : "Make a report template.";
   return `${base}${ask ? ` ${ask}` : ""} Read list_report_blocks, then save it with save_report_template as an ordered list of blocks.`;
 }
 
@@ -256,7 +261,9 @@ export function SamCreatePanels({
                       <Button
                         variant="outline"
                         aria-label={`Create ${suggestion.title}`}
-                        onClick={() => analyze.ask(copy.card, suggestion.prompt)}
+                        onClick={() =>
+                          analyze.ask(copy.card, suggestion.prompt)
+                        }
                       >
                         Create
                       </Button>

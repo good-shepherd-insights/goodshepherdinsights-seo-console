@@ -24,12 +24,22 @@ import { aiChart } from "@/server/features/reports/blocks/sources/ai";
 import { auditChart } from "@/server/features/reports/blocks/sources/audit";
 import { backlinksChart } from "@/server/features/reports/blocks/sources/backlinks";
 import { competitorsChart } from "@/server/features/reports/blocks/sources/competitors";
-import { ga4Funnel, ga4Parts } from "@/server/features/reports/blocks/sources/ga4";
+import {
+  ga4Funnel,
+  ga4Parts,
+} from "@/server/features/reports/blocks/sources/ga4";
 import { gscChart } from "@/server/features/reports/blocks/sources/gsc";
 import { keywordsChart } from "@/server/features/reports/blocks/sources/keywords";
-import { localMovementChart, localReviewsChart } from "@/server/features/reports/blocks/sources/local";
+import {
+  localMovementChart,
+  localReviewsChart,
+} from "@/server/features/reports/blocks/sources/local";
 import { rankChart } from "@/server/features/reports/blocks/sources/rank";
-import { empty, type ReportContext, type Resolved } from "@/server/features/reports/blocks/types";
+import {
+  empty,
+  type ReportContext,
+  type Resolved,
+} from "@/server/features/reports/blocks/types";
 import {
   CHART_METRICS,
   type ChartForm,
@@ -43,7 +53,10 @@ import {
  * falls back to the metric's first form.
  */
 
-type Read = (block: ReportBlock, ctx: ReportContext) => Promise<ChartResult | { resolved: Resolved; body: ReactNode } | null>;
+type Read = (
+  block: ReportBlock,
+  ctx: ReportContext,
+) => Promise<ChartResult | { resolved: Resolved; body: ReactNode } | null>;
 
 const READS: Record<ChartMetric, Read> = {
   rank_position: (b, c) => rankChart(b, c, "position"),
@@ -55,7 +68,8 @@ const READS: Record<ChartMetric, Read> = {
   ga4_devices: (_b, c) => ga4Parts(c, "device"),
   ga4_funnel: (_b, c) => ga4Funnel(c),
   backlinks_domains: (_b, c) => backlinksChart(c, "domains"),
-  backlinks_spam: async () => empty("Waypoint doesn't keep spam scores per linking site yet."),
+  backlinks_spam: async () =>
+    empty("Waypoint doesn't keep spam scores per linking site yet."),
   competitor_traffic: (_b, c) => competitorsChart(c, "competitor_traffic"),
   competitor_domains: (_b, c) => competitorsChart(c, "competitor_domains"),
   competitor_reviews: (_b, c) => localReviewsChart(c),
@@ -67,7 +81,8 @@ const READS: Record<ChartMetric, Read> = {
   keyword_intent: (b, c) => keywordsChart(b, c, "intent"),
   seasonality: (b, c) => keywordsChart(b, c, "seasonality"),
   local_movement: (_b, c) => localMovementChart(c),
-  ai_mentions: async () => empty("AI mentions over time need more than one AI visibility check."),
+  ai_mentions: async () =>
+    empty("AI mentions over time need more than one AI visibility check."),
   ai_matrix: (_b, c) => aiChart(c, "matrix"),
   review_stars: async () => empty("Waypoint doesn't keep Google reviews yet."),
 };
@@ -81,7 +96,10 @@ function draw(form: ChartForm, data: ChartData): ReactNode | null {
         return (
           <Columns
             label={data.label}
-            values={first.points.map((p) => ({ label: p.label, value: p.value ?? 0 }))}
+            values={first.points.map((p) => ({
+              label: p.label,
+              value: p.value ?? 0,
+            }))}
             colors={[first.color]}
             format={format}
           />
@@ -89,19 +107,39 @@ function draw(form: ChartForm, data: ChartData): ReactNode | null {
       if (form === "sparkline" && first)
         return (
           <Sparkline
-            values={first.points.flatMap((p) => (p.value === null ? [] : [p.value]))}
+            values={first.points.flatMap((p) =>
+              p.value === null ? [] : [p.value],
+            )}
             color={first.color}
             lowerIsBetter={data.lowerIsBetter}
           />
         );
-      if (form === "line") return <LineChart label={data.label} series={data.series} lowerIsBetter={data.lowerIsBetter} format={format} />;
+      if (form === "line")
+        return (
+          <LineChart
+            label={data.label}
+            series={data.series}
+            lowerIsBetter={data.lowerIsBetter}
+            format={format}
+          />
+        );
       return null;
     }
     case "parts": {
       const last = data.rows.at(-1);
       if (form === "stacked") return <Stacked rows={data.rows} />;
-      if (form === "share" && last) return <Donut label={last.label} parts={last.parts} />;
-      if (form === "bars" && last) return <Bars rows={last.parts.map((p) => ({ label: p.label, value: p.value, color: p.color }))} />;
+      if (form === "share" && last)
+        return <Donut label={last.label} parts={last.parts} />;
+      if (form === "bars" && last)
+        return (
+          <Bars
+            rows={last.parts.map((p) => ({
+              label: p.label,
+              value: p.value,
+              color: p.color,
+            }))}
+          />
+        );
       return null;
     }
     case "pairs": {
@@ -120,14 +158,19 @@ function draw(form: ChartForm, data: ChartData): ReactNode | null {
         return (
           <BeforeAfter
             label={data.label}
-            rows={data.rows.map((r) => ({ label: r.label, before: r.from, after: r.to }))}
+            rows={data.rows.map((r) => ({
+              label: r.label,
+              before: r.from,
+              after: r.to,
+            }))}
             max={Math.max(...data.rows.flatMap((r) => [r.from, r.to]))}
             thenLabel={data.thenLabel}
             nowLabel={data.nowLabel}
           />
         );
       if (form === "bars") {
-        const better = (r: { from: number; to: number }) => (data.lowerIsBetter ? r.from - r.to : r.to - r.from);
+        const better = (r: { from: number; to: number }) =>
+          data.lowerIsBetter ? r.from - r.to : r.to - r.from;
         return (
           <Bars
             rows={data.rows.map((r) => ({
@@ -149,28 +192,60 @@ function draw(form: ChartForm, data: ChartData): ReactNode | null {
           <Columns
             label="Comparison"
             values={data.rows.map((r) => ({ label: r.label, value: r.value }))}
-            colors={data.rows.map((r, i) => r.color ?? SERIES_COLORS[i] ?? "#9a9a9a")}
+            colors={data.rows.map(
+              (r, i) => r.color ?? SERIES_COLORS[i] ?? "#9a9a9a",
+            )}
             format={format}
           />
         );
       return null;
     }
     case "buckets":
-      if (form === "distribution") return <Distribution label={data.label} buckets={data.buckets} />;
-      if (form === "bars") return <Bars rows={data.buckets.map((b) => ({ label: b.label, value: b.count, color: b.color }))} />;
+      if (form === "distribution")
+        return <Distribution label={data.label} buckets={data.buckets} />;
+      if (form === "bars")
+        return (
+          <Bars
+            rows={data.buckets.map((b) => ({
+              label: b.label,
+              value: b.count,
+              color: b.color,
+            }))}
+          />
+        );
       return null;
     case "funnel":
       if (form === "funnel") return <Funnel steps={data.steps} />;
-      if (form === "bars") return <Bars rows={data.steps.map((s, i) => ({ label: s.label, value: s.value, color: SERIES_COLORS[i] }))} />;
+      if (form === "bars")
+        return (
+          <Bars
+            rows={data.steps.map((s, i) => ({
+              label: s.label,
+              value: s.value,
+              color: SERIES_COLORS[i],
+            }))}
+          />
+        );
       return null;
     case "matrix":
       if (form === "heatmap")
-        return <Heatmap label={data.label} rows={data.rows} columns={data.columns} cells={data.cells} max={data.max} />;
+        return (
+          <Heatmap
+            label={data.label}
+            rows={data.rows}
+            columns={data.columns}
+            cells={data.cells}
+            max={data.max}
+          />
+        );
       return null;
   }
 }
 
-export async function chart(block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function chart(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an unknown key finds no def and returns below
   const metric = block.options?.metric as ChartMetric | undefined;
   const def = metric ? CHART_METRICS[metric] : undefined;
@@ -178,7 +253,8 @@ export async function chart(block: ReportBlock, ctx: ReportContext): Promise<Res
   const result = await READS[metric](block, ctx);
   if (!result) return empty(`No data for ${def.label.toLowerCase()} yet.`);
   if (!("resolved" in result)) return result;
-  if ("body" in result) return { ...result.resolved, title: def.label, body: result.body };
+  if ("body" in result)
+    return { ...result.resolved, title: def.label, body: result.body };
   if (!isChart(result)) return result;
   const picked = block.options?.chart ?? def.forms[0];
   const forms: readonly ChartForm[] = def.forms;

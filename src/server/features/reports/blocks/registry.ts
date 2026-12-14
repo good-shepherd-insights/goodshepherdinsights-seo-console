@@ -1,5 +1,12 @@
 import { chart } from "@/server/features/reports/blocks/chart";
-import { aiAnswer, aiKpis, aiMatrix, aiShare, aiSources, promptTable } from "@/server/features/reports/blocks/sources/ai";
+import {
+  aiAnswer,
+  aiKpis,
+  aiMatrix,
+  aiShare,
+  aiSources,
+  promptTable,
+} from "@/server/features/reports/blocks/sources/ai";
 import {
   auditChanges,
   auditIssues,
@@ -8,15 +15,32 @@ import {
   auditStatus,
   auditVitals,
 } from "@/server/features/reports/blocks/sources/audit";
-import { backlinksCompare, backlinksDomains, backlinksKpis } from "@/server/features/reports/blocks/sources/backlinks";
+import {
+  backlinksCompare,
+  backlinksDomains,
+  backlinksKpis,
+} from "@/server/features/reports/blocks/sources/backlinks";
 import {
   competitorsBars,
   competitorsPositions,
   competitorsTable,
 } from "@/server/features/reports/blocks/sources/competitors";
-import { ga4Kpis, ga4Setup } from "@/server/features/reports/blocks/sources/ga4";
-import { gscKpis, gscQueries, gscStriking, gscTrend, indexStatus } from "@/server/features/reports/blocks/sources/gsc";
-import { keywordTable, seasonality, serp } from "@/server/features/reports/blocks/sources/keywords";
+import {
+  ga4Kpis,
+  ga4Setup,
+} from "@/server/features/reports/blocks/sources/ga4";
+import {
+  gscKpis,
+  gscQueries,
+  gscStriking,
+  gscTrend,
+  indexStatus,
+} from "@/server/features/reports/blocks/sources/gsc";
+import {
+  keywordTable,
+  seasonality,
+  serp,
+} from "@/server/features/reports/blocks/sources/keywords";
 import {
   businessCard,
   businessesTable,
@@ -25,9 +49,24 @@ import {
   localKpis,
   localTable,
 } from "@/server/features/reports/blocks/sources/local";
-import { activityLog, notKept, sourcesList } from "@/server/features/reports/blocks/sources/more";
-import { planProgress, planStanding, planSteps, recommendations } from "@/server/features/reports/blocks/sources/plan";
-import { rankBands, rankKpis, rankMovers, rankTable, rankTrend } from "@/server/features/reports/blocks/sources/rank";
+import {
+  activityLog,
+  notKept,
+  sourcesList,
+} from "@/server/features/reports/blocks/sources/more";
+import {
+  planProgress,
+  planStanding,
+  planSteps,
+  recommendations,
+} from "@/server/features/reports/blocks/sources/plan";
+import {
+  rankBands,
+  rankKpis,
+  rankMovers,
+  rankTable,
+  rankTrend,
+} from "@/server/features/reports/blocks/sources/rank";
 import {
   glossary,
   heading,
@@ -118,7 +157,6 @@ export const LOADERS: Partial<Record<ReportBlockType, BlockLoader>> = {
   plan_progress: planProgress,
   plan_steps: planSteps,
   plan_standing: planStanding,
-
 
   reviews_summary: notKept,
   reviews_list: notKept,

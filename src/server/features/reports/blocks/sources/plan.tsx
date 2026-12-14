@@ -5,7 +5,11 @@ import {
   fullDay,
   num,
 } from "@/server/features/reports/blocks/format";
-import { Legend, STATUS_COLORS, STATUS_LEGEND } from "@/server/features/reports/blocks/kit";
+import {
+  Legend,
+  STATUS_COLORS,
+  STATUS_LEGEND,
+} from "@/server/features/reports/blocks/kit";
 import {
   empty,
   type ReportContext,
@@ -31,7 +35,10 @@ export async function readPlan(ctx: ReportContext) {
     );
     if (!newest) return null;
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written only by ActionPlanService.buildPlan
-    const plan = { ...(newest.payload as ActionPlan), savedAt: newest.fetchedAt } as Plan;
+    const plan = {
+      ...(newest.payload as ActionPlan),
+      savedAt: newest.fetchedAt,
+    } as Plan;
     const done = await ActionPlanRepository.listDone(ctx.project.id);
     return { plan, done: new Map(done.map((d) => [d.stepKey, d.doneAt])) };
   });
@@ -41,13 +48,15 @@ export async function readPlan(ctx: ReportContext) {
 function Stressed({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\*\*[^*]+\*\*)/).map((part, i) =>
-        part.startsWith("**") && part.endsWith("**") ? (
-          <b key={i}>{part.slice(2, -2)}</b>
-        ) : (
-          part
-        ),
-      )}
+      {text
+        .split(/(\*\*[^*]+\*\*)/)
+        .map((part, i) =>
+          part.startsWith("**") && part.endsWith("**") ? (
+            <b key={i}>{part.slice(2, -2)}</b>
+          ) : (
+            part
+          ),
+        )}
     </>
   );
 }
@@ -67,7 +76,8 @@ function planBase(plan: Plan, ctx: ReportContext, doneCount: number): Resolved {
     facts: [
       `Action plan of ${fullDay(plan.savedAt)}: ${plan.steps.length} steps, ${doneCount} done.`,
       ...plan.steps.map(
-        (step, i) => `Step ${i + 1}: ${step.title}. Why: ${plain(step.why)} Who: ${step.who}.`,
+        (step, i) =>
+          `Step ${i + 1}: ${step.title}. Why: ${plain(step.why)} Who: ${step.who}.`,
       ),
       ...plan.standing.map((row) => `${row.label}: ${plain(row.text)}`),
     ],
@@ -111,7 +121,10 @@ export async function planSteps(block: ReportBlock, ctx: ReportContext) {
     body: (
       <ol className="steps">
         {steps.map((step, i) => (
-          <li key={step.key} className={read.done.has(step.key) ? "done" : undefined}>
+          <li
+            key={step.key}
+            className={read.done.has(step.key) ? "done" : undefined}
+          >
             <span className="num">{i + 1}</span>
             <div>
               <h4>{step.title}</h4>
@@ -120,7 +133,9 @@ export async function planSteps(block: ReportBlock, ctx: ReportContext) {
               </p>
               <p className="m">
                 Who: {step.who} · Track on: {step.track}
-                {read.done.has(step.key) ? ` · Done ${day(read.done.get(step.key))}` : ""}
+                {read.done.has(step.key)
+                  ? ` · Done ${day(read.done.get(step.key))}`
+                  : ""}
               </p>
             </div>
           </li>
@@ -140,7 +155,8 @@ const STANDING_COLOR: Record<ActionPlanStatus, string> = {
 export async function planStanding(_block: ReportBlock, ctx: ReportContext) {
   const read = await readPlan(ctx);
   if (!read) return empty(NO_PLAN);
-  if (read.plan.standing.length === 0) return empty("The plan has no starting point yet.");
+  if (read.plan.standing.length === 0)
+    return empty("The plan has no starting point yet.");
   const done = read.plan.steps.filter((step) => read.done.has(step.key)).length;
   return {
     ...planBase(read.plan, ctx, done),
@@ -152,7 +168,10 @@ export async function planStanding(_block: ReportBlock, ctx: ReportContext) {
           {read.plan.standing.map((row) => (
             <div key={row.key} className="st2">
               <span className="l">
-                <i className="dot" style={{ background: STANDING_COLOR[row.status] }} />
+                <i
+                  className="dot"
+                  style={{ background: STANDING_COLOR[row.status] }}
+                />
                 {row.label}
               </span>
               <p>
@@ -212,14 +231,20 @@ export async function recommendations(block: ReportBlock, ctx: ReportContext) {
     title: "Recommendations",
     splits: true,
     method: read
-      ? { label: "Next steps", detail: `Action plan · ${fullDay(read.plan.savedAt)}` }
+      ? {
+          label: "Next steps",
+          detail: `Action plan · ${fullDay(read.plan.savedAt)}`,
+        }
       : undefined,
     body: (
       <div className="recs">
         {rows.map((row) => (
           <div className="rec" key={row.title}>
             <span className="p">
-              <i className="dot" style={{ background: PRIORITY[row.priority].color }} />
+              <i
+                className="dot"
+                style={{ background: PRIORITY[row.priority].color }}
+              />
               {PRIORITY[row.priority].label}
             </span>
             <div>

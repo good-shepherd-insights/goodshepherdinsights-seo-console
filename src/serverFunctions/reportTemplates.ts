@@ -122,7 +122,9 @@ export const previewBlockReport = createServerFn({ method: "POST" })
 /** Makes a report from a template without SAM's words. Free: stored data only. */
 export const makeBlockReport = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .validator(templateRefSchema.extend({ title: z.string().max(200).optional() }))
+  .validator(
+    templateRefSchema.extend({ title: z.string().max(200).optional() }),
+  )
   .handler(async ({ data, context }) => {
     try {
       const made = await BlockReportService.makeReport({

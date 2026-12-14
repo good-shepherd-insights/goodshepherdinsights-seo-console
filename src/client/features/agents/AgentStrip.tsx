@@ -69,11 +69,11 @@ export function AgentStrip({
             tone: "text-muted-foreground",
             action: "Manage",
           }
-      : {
-          detail: `Works with ${FEATURED.join(", ")} and ${others} more.`,
-          tone: "text-muted-foreground",
-          action: "Set up agent",
-        };
+        : {
+            detail: `Works with ${FEATURED.join(", ")} and ${others} more.`,
+            tone: "text-muted-foreground",
+            action: "Set up agent",
+          };
 
   const label = (
     <>

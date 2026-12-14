@@ -7,7 +7,13 @@ import type { Resolved } from "@/server/features/reports/blocks/types";
  * or in the metric's first form when the picked one doesn't fit the shape.
  */
 export type ChartData =
-  | { shape: "time"; label: string; series: Series[]; lowerIsBetter?: boolean; digits?: number }
+  | {
+      shape: "time";
+      label: string;
+      series: Series[];
+      lowerIsBetter?: boolean;
+      digits?: number;
+    }
   | { shape: "parts"; rows: { label: string; parts: Part[] }[] }
   | {
       shape: "pairs";
@@ -18,10 +24,25 @@ export type ChartData =
       lowerIsBetter?: boolean;
       line?: { value: number; label: string };
     }
-  | { shape: "values"; rows: { label: string; value: number; color?: string; me?: boolean }[]; digits?: number }
-  | { shape: "buckets"; label: string; buckets: { label: string; count: number; color: string }[] }
+  | {
+      shape: "values";
+      rows: { label: string; value: number; color?: string; me?: boolean }[];
+      digits?: number;
+    }
+  | {
+      shape: "buckets";
+      label: string;
+      buckets: { label: string; count: number; color: string }[];
+    }
   | { shape: "funnel"; steps: { label: string; value: number }[] }
-  | { shape: "matrix"; label: string; rows: string[]; columns: string[]; cells: (number | null)[][]; max: number };
+  | {
+      shape: "matrix";
+      label: string;
+      rows: string[];
+      columns: string[];
+      cells: (number | null)[][];
+      max: number;
+    };
 
 export type ChartRead = { resolved: Resolved; data: ChartData };
 

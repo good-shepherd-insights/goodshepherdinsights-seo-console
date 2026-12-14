@@ -72,7 +72,10 @@ const SECTION_BLOCKS: [RegExp, ReportBlock["type"][]][] = [
   [/rank|position|keyword/i, ["rank_kpis", "rank_bands", "rank_table"]],
   [/map|local|grid|gbp|business profile/i, ["local_kpis", "local_grid"]],
   [/review/i, ["reviews_summary"]],
-  [/search console|click|impression|traffic|quer/i, ["gsc_kpis", "gsc_queries"]],
+  [
+    /search console|click|impression|traffic|quer/i,
+    ["gsc_kpis", "gsc_queries"],
+  ],
   [/analytics|ga4|session|conversion/i, ["ga4_kpis"]],
   [/backlink|link/i, ["backlinks_kpis", "backlinks_compare"]],
   [/audit|technical|health|speed|crawl|issue/i, ["audit_kpis", "audit_issues"]],
@@ -106,9 +109,15 @@ function blocksFromInstructions(instructions: string): ReportBlock[] {
         add(
           type,
           type === "summary"
-            ? { prompt: "Three sentences on what changed and what matters most." }
+            ? {
+                prompt:
+                  "Three sentences on what changed and what matters most.",
+              }
             : type === "recommendations"
-              ? { title: "Next steps", prompt: "The next steps, most important first." }
+              ? {
+                  title: "Next steps",
+                  prompt: "The next steps, most important first.",
+                }
               : type === "sign_off"
                 ? { text: "Questions about this report? Reply to this email." }
                 : {},
@@ -190,7 +199,9 @@ async function saveReportTemplate(params: SaveParams): Promise<{
         "VALIDATION_ERROR",
         `The block list isn't valid: ${parsed.error.issues
           .slice(0, 3)
-          .map((issue) => `${issue.path.join(".") || "blocks"}: ${issue.message}`)
+          .map(
+            (issue) => `${issue.path.join(".") || "blocks"}: ${issue.message}`,
+          )
           .join("; ")}. Use only block types from list_report_blocks.`,
       );
     }

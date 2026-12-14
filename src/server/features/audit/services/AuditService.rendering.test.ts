@@ -3,7 +3,9 @@ import type * as RenderingPolicy from "@/server/lib/audit/rendering-policy";
 
 const mocks = vi.hoisted(() => {
   const workflowCreate =
-    vi.fn<(options: { params: { renderReservation?: unknown } }) => Promise<void>>();
+    vi.fn<
+      (options: { params: { renderReservation?: unknown } }) => Promise<void>
+    >();
   return {
     workflowCreate,
     deleteAudit: vi.fn(),

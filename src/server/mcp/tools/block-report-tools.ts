@@ -37,7 +37,11 @@ export const listReportBlocksTool = {
       blocks: z.array(looseObjectOutputSchema),
       ...optionalMetaOutputSchema,
     }),
-    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    annotations: {
+      readOnlyHint: true,
+      openWorldHint: false,
+      destructiveHint: false,
+    },
   },
   handler: withMcpProjectAuth(
     async (args: z.infer<z.ZodObject<typeof listInputSchema>>, context) => {
@@ -52,7 +56,9 @@ export const listReportBlocksTool = {
               `${type}: ${def.label}. ${def.hint}.`,
               "source" in def && def.source ? `data: ${def.source}` : "",
               "sam" in def && def.sam ? `SAM writes: ${def.sam}` : "",
-              "settings" in def && def.settings.length ? `settings: ${def.settings.join(", ")}` : "",
+              "settings" in def && def.settings.length
+                ? `settings: ${def.settings.join(", ")}`
+                : "",
             ].filter(Boolean);
             return `- ${parts.join(" · ")}`;
           }),
@@ -62,13 +68,18 @@ export const listReportBlocksTool = {
       const charts = [
         "## Chart metrics (block type chart, options.metric; options.chart picks the form)",
         ...Object.entries(CHART_METRICS).map(
-          ([metric, def]) => `- ${metric}: ${def.label} · forms: ${def.forms.join(", ")}`,
+          ([metric, def]) =>
+            `- ${metric}: ${def.label} · forms: ${def.forms.join(", ")}`,
         ),
         `Forms: ${Object.keys(CHART_FORMS).join(", ")}.`,
       ];
       return mcpResponse({
         text: [...lines, ...charts].join("\n"),
-        meta: buildProjectMeta(context, args.projectId, `/p/${args.projectId}/reports/templates`),
+        meta: buildProjectMeta(
+          context,
+          args.projectId,
+          `/p/${args.projectId}/reports/templates`,
+        ),
         structuredContent: {
           blocks: entries.map(([type, def]) => ({
             type,
@@ -88,7 +99,10 @@ export const listReportBlocksTool = {
 
 const dataInputSchema = {
   projectId: projectIdSchema,
-  templateId: z.string().min(1).describe("Template id from list_report_templates."),
+  templateId: z
+    .string()
+    .min(1)
+    .describe("Template id from list_report_templates."),
 } as const;
 
 export const getBlockReportDataTool = {
@@ -105,7 +119,11 @@ export const getBlockReportDataTool = {
       slots: z.array(looseObjectOutputSchema),
       ...optionalMetaOutputSchema,
     }),
-    annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
+    annotations: {
+      readOnlyHint: true,
+      openWorldHint: false,
+      destructiveHint: false,
+    },
   },
   handler: withMcpProjectAuth(
     async (args: z.infer<z.ZodObject<typeof dataInputSchema>>, context) => {
@@ -114,7 +132,9 @@ export const getBlockReportDataTool = {
         organizationId: context.auth.organizationId,
         templateId: args.templateId,
       });
-      const missing = data.blocks.filter((b) => b.state === "empty" || b.state === "not_connected");
+      const missing = data.blocks.filter(
+        (b) => b.state === "empty" || b.state === "not_connected",
+      );
       const text = [
         `Template "${data.name}" for ${data.brandName}.`,
         "",
@@ -123,17 +143,28 @@ export const getBlockReportDataTool = {
         "",
         "Text slots to fill (blockId · what to write · prompt):",
         ...data.slots.map(
-          (slot) => `- ${slot.blockId} · ${slot.write} · ${slot.title}${slot.prompt ? ` · ${slot.prompt}` : ""}`,
+          (slot) =>
+            `- ${slot.blockId} · ${slot.write} · ${slot.title}${slot.prompt ? ` · ${slot.prompt}` : ""}`,
         ),
         ...(missing.length
-          ? ["", "Left out (no data):", ...missing.map((b) => `- ${b.blockId} ${b.title}: ${b.missing ?? b.state}`)]
+          ? [
+              "",
+              "Left out (no data):",
+              ...missing.map(
+                (b) => `- ${b.blockId} ${b.title}: ${b.missing ?? b.state}`,
+              ),
+            ]
           : []),
         "",
         'Then call make_block_report with texts: [{ blockId, text } | { blockId, items } | { blockId, recommendations: [{ priority: "fix"|"next"|"later", title, why, who? }] }].',
       ].join("\n");
       return mcpResponse({
         text,
-        meta: buildProjectMeta(context, args.projectId, `/p/${args.projectId}/reports/templates`),
+        meta: buildProjectMeta(
+          context,
+          args.projectId,
+          `/p/${args.projectId}/reports/templates`,
+        ),
         structuredContent: data,
       });
     },
@@ -144,7 +175,10 @@ export const getBlockReportDataTool = {
 
 const makeInputSchema = {
   projectId: projectIdSchema,
-  templateId: z.string().min(1).describe("Template id from list_report_templates."),
+  templateId: z
+    .string()
+    .min(1)
+    .describe("Template id from list_report_templates."),
   title: z
     .string()
     .min(1)
@@ -155,7 +189,9 @@ const makeInputSchema = {
     .string()
     .max(500)
     .optional()
-    .describe("One line for the Reports list. Omit to use the summary slot's first words."),
+    .describe(
+      "One line for the Reports list. Omit to use the summary slot's first words.",
+    ),
   reportId: z
     .string()
     .min(1)
@@ -199,7 +235,11 @@ export const makeBlockReportTool = {
       url: z.string(),
       ...optionalMetaOutputSchema,
     }),
-    annotations: { readOnlyHint: false, openWorldHint: false, destructiveHint: true },
+    annotations: {
+      readOnlyHint: false,
+      openWorldHint: false,
+      destructiveHint: true,
+    },
   },
   handler: withMcpProjectAuth(
     async (args: z.infer<z.ZodObject<typeof makeInputSchema>>, context) => {
@@ -221,13 +261,23 @@ export const makeBlockReportTool = {
           distinctId: context.auth.userId,
           event: "report:saved",
           organizationId: context.auth.organizationId,
-          properties: { project_id: args.projectId, is_update: !made.created, source: "mcp", skill: "block-report" },
+          properties: {
+            project_id: args.projectId,
+            is_update: !made.created,
+            source: "mcp",
+            skill: "block-report",
+          },
         }),
       );
       return mcpResponse({
         text: `${made.created ? "Made" : "Updated"} report "${made.title}" (id ${made.reportId}). Open it at ${url}.${made.left_out.length ? ` Left out for lack of data: ${made.left_out.map((b) => b.title).join(", ")}.` : ""}`,
         meta: buildProjectMeta(context, args.projectId, path),
-        structuredContent: { reportId: made.reportId, title: made.title, created: made.created, url },
+        structuredContent: {
+          reportId: made.reportId,
+          title: made.title,
+          created: made.created,
+          url,
+        },
       });
     },
   ),

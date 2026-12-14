@@ -1,5 +1,12 @@
 /* eslint-disable max-lines, max-lines-per-function -- page-only editor orchestration stays colocated */
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -73,10 +80,15 @@ type Def = (typeof REPORT_BLOCKS)[ReportBlockType];
 const defOf = (type: ReportBlockType): Def => REPORT_BLOCKS[type];
 const settingsOf = (type: ReportBlockType): readonly string[] =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "settings" in check
-  ("settings" in defOf(type) ? (defOf(type) as { settings?: readonly string[] }).settings : undefined) ?? [];
+  ("settings" in defOf(type)
+    ? (defOf(type) as { settings?: readonly string[] }).settings
+    : undefined) ?? [];
 const tilesOf = (type: ReportBlockType) =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by the "tiles" in check
-  ("tiles" in defOf(type) ? (defOf(type) as { tiles?: readonly { key: string; label: string }[] }).tiles : undefined) ?? [];
+  ("tiles" in defOf(type)
+    ? (defOf(type) as { tiles?: readonly { key: string; label: string }[] })
+        .tiles
+    : undefined) ?? [];
 
 /** "Rank tracking · then vs now": where a block's words or numbers come from. */
 function sourceLine(block: ReportBlock) {
@@ -99,9 +111,10 @@ function sourceLine(block: ReportBlock) {
 
 /** Splits the list into Letter pages at each page break, for the list headings. */
 function pagesOf(blocks: ReportBlock[]) {
-  const pages: { breakAt: number; items: { index: number; block: ReportBlock }[] }[] = [
-    { breakAt: -1, items: [] },
-  ];
+  const pages: {
+    breakAt: number;
+    items: { index: number; block: ReportBlock }[];
+  }[] = [{ breakAt: -1, items: [] }];
   blocks.forEach((block, index) => {
     if (block.type === "page_break") pages.push({ breakAt: index, items: [] });
     else pages.at(-1)?.items.push({ index, block });
@@ -159,11 +172,15 @@ export function ReportTemplateEditor({
     setDirty(true);
   };
   const update = (id: string, patch: Partial<ReportBlock>) =>
-    change(blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)));
+    change(
+      blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)),
+    );
   const updateOptions = (id: string, patch: Partial<ReportBlockOptions>) =>
     change(
       blocks.map((block) =>
-        block.id === id ? { ...block, options: { ...block.options, ...patch } } : block,
+        block.id === id
+          ? { ...block, options: { ...block.options, ...patch } }
+          : block,
       ),
     );
   const move = (from: number, to: number) => {
@@ -180,7 +197,9 @@ export function ReportTemplateEditor({
   const add = (type: ReportBlockType) => {
     const id = newBlockId(blocks.map((block) => block.id));
     const block: ReportBlock = { id, type };
-    const at = selected ? blocks.findIndex((b) => b.id === selected) + 1 : blocks.length;
+    const at = selected
+      ? blocks.findIndex((b) => b.id === selected) + 1
+      : blocks.length;
     const next = [...blocks];
     next.splice(at > 0 ? at : blocks.length, 0, block);
     change(next);
@@ -221,7 +240,8 @@ export function ReportTemplateEditor({
           projectId,
           templateId,
           name: name.trim(),
-          description: description.trim() || "A report made from report blocks.",
+          description:
+            description.trim() || "A report made from report blocks.",
           blocks,
           branding,
           schedule,
@@ -248,7 +268,8 @@ export function ReportTemplateEditor({
             projectId,
             templateId,
             name: name.trim(),
-            description: description.trim() || "A report made from report blocks.",
+            description:
+              description.trim() || "A report made from report blocks.",
             blocks,
             branding,
             schedule,
@@ -297,7 +318,12 @@ export function ReportTemplateEditor({
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-2">
-            <Button variant="link" size="sm" className="self-start px-0" onClick={onClose}>
+            <Button
+              variant="link"
+              size="sm"
+              className="self-start px-0"
+              onClick={onClose}
+            >
               <ArrowLeft data-icon="inline-start" />
               Report templates
             </Button>
@@ -305,7 +331,8 @@ export function ReportTemplateEditor({
               {name.trim() || "New template"}
             </h1>
             <p className="max-w-[70ch] text-sm text-muted-foreground">
-              Reports from this template use the Waypoint report layout. Numbers come from your saved results; SAM writes only the words.
+              Reports from this template use the Waypoint report layout. Numbers
+              come from your saved results; SAM writes only the words.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -317,14 +344,20 @@ export function ReportTemplateEditor({
             >
               Make a report now
             </Button>
-            <Button disabled={!canSave || save.isPending} onClick={() => save.mutate()}>
+            <Button
+              disabled={!canSave || save.isPending}
+              onClick={() => save.mutate()}
+            >
               Save template
             </Button>
           </div>
         </div>
 
         <div className="grid items-start gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <section aria-label="Template" className="flex min-w-0 flex-col gap-6">
+          <section
+            aria-label="Template"
+            className="flex min-w-0 flex-col gap-6"
+          >
             <div className="flex flex-col gap-2 rounded-lg border p-4">
               <Label htmlFor={`${ids}-sam`}>Make with SAM</Label>
               <div className="flex gap-2">
@@ -339,7 +372,8 @@ export function ReportTemplateEditor({
                 </Button>
               </div>
               <p className="text-[13px] text-muted-foreground">
-                SAM picks blocks from the library and sets their data. It can’t make new designs. You can change anything after.
+                SAM picks blocks from the library and sets their data. It can’t
+                make new designs. You can change anything after.
               </p>
             </div>
             {analyze.insight}
@@ -393,7 +427,9 @@ export function ReportTemplateEditor({
             </div>
 
             <div className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold">Blocks · {count}, in page order</h2>
+              <h2 className="text-sm font-semibold">
+                Blocks · {count}, in page order
+              </h2>
               <FixedRow label="Header" line="Shared · every page" />
               <FixedRow label="Title" line="Shared · first page" />
               {pages.map((page, p) => (
@@ -402,10 +438,14 @@ export function ReportTemplateEditor({
                     <PageBreakRow
                       page={p + 1}
                       index={page.breakAt}
-                      onRemove={(index) => change(blocks.filter((_, i) => i !== index))}
+                      onRemove={(index) =>
+                        change(blocks.filter((_, i) => i !== index))
+                      }
                     />
                   ) : (
-                    <p className="pt-2 text-xs font-medium text-muted-foreground">Page 1</p>
+                    <p className="pt-2 text-xs font-medium text-muted-foreground">
+                      Page 1
+                    </p>
                   )}
                   {page.items.map(({ block, index }) => (
                     <BlockRow
@@ -415,7 +455,9 @@ export function ReportTemplateEditor({
                       first={index === 0}
                       last={index === blocks.length - 1}
                       dragging={dragging === index}
-                      onSelect={() => setSelected(selected === block.id ? null : block.id)}
+                      onSelect={() =>
+                        setSelected(selected === block.id ? null : block.id)
+                      }
                       onUp={() => move(index, index - 1)}
                       onDown={() => move(index, index + 1)}
                       onRemove={() => remove(block.id)}
@@ -463,7 +505,9 @@ export function ReportTemplateEditor({
           >
             <LetterPreview
               html={preview.data?.ok ? preview.data.html : null}
-              error={preview.data && !preview.data.ok ? preview.data.message : null}
+              error={
+                preview.data && !preview.data.ok ? preview.data.message : null
+              }
               loading={preview.isFetching}
               selected={settled.selected}
             />
@@ -570,16 +614,37 @@ function BlockRow({
           aria-expanded={selected}
           onClick={onSelect}
         >
-          <span className="truncate text-sm font-medium">{block.title || def.label}</span>
-          <span className="truncate text-xs text-muted-foreground">{sourceLine(block)}</span>
+          <span className="truncate text-sm font-medium">
+            {block.title || def.label}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            {sourceLine(block)}
+          </span>
         </button>
-        <Button variant="ghost" size="icon-sm" aria-label="Move up" disabled={first} onClick={onUp}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Move up"
+          disabled={first}
+          onClick={onUp}
+        >
           <ArrowUp />
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Move down" disabled={last} onClick={onDown}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Move down"
+          disabled={last}
+          onClick={onDown}
+        >
           <ArrowDown />
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label={`Remove ${def.label}`} onClick={onRemove}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Remove ${def.label}`}
+          onClick={onRemove}
+        >
           <X />
         </Button>
       </div>
@@ -608,7 +673,10 @@ function Choice<T extends string>({
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
       {/* oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the select only offers keys of choices */}
-      <Select value={current} onValueChange={(next) => onChange(String(next) as T)}>
+      <Select
+        value={current}
+        onValueChange={(next) => onChange(String(next) as T)}
+      >
         <SelectTrigger id={id} className="w-full">
           {/* oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an unknown value falls back to itself */}
           <SelectValue>{(v: string) => choices[v as T] ?? v}</SelectValue>
@@ -660,13 +728,18 @@ function BlockSettings({
   const metric = options.metric as ChartMetric | undefined;
   const forms = metric ? CHART_METRICS[metric]?.forms : undefined;
   const sam = "sam" in def || block.type === "summary";
-  const text = (key: "title" | "subtitle" | "author" | "name", label: string) => (
+  const text = (
+    key: "title" | "subtitle" | "author" | "name",
+    label: string,
+  ) => (
     <div className="flex flex-col gap-2">
       <Label htmlFor={`${ids}-${key}`}>{label}</Label>
       <Input
         id={`${ids}-${key}`}
         value={block[key] ?? ""}
-        onChange={(event) => onChange({ [key]: event.target.value || undefined })}
+        onChange={(event) =>
+          onChange({ [key]: event.target.value || undefined })
+        }
       />
     </div>
   );
@@ -692,10 +765,12 @@ function BlockSettings({
             choices={
               // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries widens the keys to string
               Object.fromEntries(
-              Object.entries(CHART_METRICS).map(([key, m]) => [key, m.label]),
-            ) as Record<ChartMetric, string>
+                Object.entries(CHART_METRICS).map(([key, m]) => [key, m.label]),
+              ) as Record<ChartMetric, string>
             }
-            onChange={(next) => onOptions({ metric: next, chart: CHART_METRICS[next].forms[0] })}
+            onChange={(next) =>
+              onOptions({ metric: next, chart: CHART_METRICS[next].forms[0] })
+            }
           />
           {forms ? (
             <Choice
@@ -704,7 +779,9 @@ function BlockSettings({
               value={options.chart}
               choices={
                 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.fromEntries widens the keys to string
-                Object.fromEntries(forms.map((form) => [form, CHART_FORMS[form]])) as Record<ChartForm, string>
+                Object.fromEntries(
+                  forms.map((form) => [form, CHART_FORMS[form]]),
+                ) as Record<ChartForm, string>
               }
               onChange={(chart) => onOptions({ chart })}
             />
@@ -713,17 +790,32 @@ function BlockSettings({
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         {settings.has("run") ? (
-          <Choice id={`${ids}-run`} label="Which run" value={options.run} choices={RUN_CHOICES} onChange={(run) => onOptions({ run })} />
+          <Choice
+            id={`${ids}-run`}
+            label="Which run"
+            value={options.run}
+            choices={RUN_CHOICES}
+            onChange={(run) => onOptions({ run })}
+          />
         ) : null}
         {settings.has("compare") ? (
-          <Choice id={`${ids}-compare`} label="Compare with" value={options.compare} choices={COMPARE_CHOICES} onChange={(compare) => onOptions({ compare })} />
+          <Choice
+            id={`${ids}-compare`}
+            label="Compare with"
+            value={options.compare}
+            choices={COMPARE_CHOICES}
+            onChange={(compare) => onOptions({ compare })}
+          />
         ) : null}
         {settings.has("device") ? (
           <Choice
             id={`${ids}-device`}
             label="Device"
             value={options.device === "both" ? "mobile" : options.device}
-            choices={{ mobile: DEVICE_CHOICES.mobile, desktop: DEVICE_CHOICES.desktop }}
+            choices={{
+              mobile: DEVICE_CHOICES.mobile,
+              desktop: DEVICE_CHOICES.desktop,
+            }}
             onChange={(device) => onOptions({ device })}
           />
         ) : null}
@@ -732,22 +824,47 @@ function BlockSettings({
             id={`${ids}-columns`}
             label="Columns"
             value={options.columns}
-            choices={{ "2": "Two equal", "2:1": "Wide, then narrow", "1:2": "Narrow, then wide", "3": "Three equal" }}
+            choices={{
+              "2": "Two equal",
+              "2:1": "Wide, then narrow",
+              "1:2": "Narrow, then wide",
+              "3": "Three equal",
+            }}
             onChange={(columns) => onOptions({ columns })}
           />
         ) : null}
         {settings.has("size") ? (
-          <Choice id={`${ids}-size`} label="Height" value={options.size} choices={{ s: "16px", m: "32px", l: "48px" }} onChange={(size) => onOptions({ size })} />
+          <Choice
+            id={`${ids}-size`}
+            label="Height"
+            value={options.size}
+            choices={{ s: "16px", m: "32px", l: "48px" }}
+            onChange={(size) => onOptions({ size })}
+          />
         ) : null}
         {settings.has("weight") ? (
-          <Choice id={`${ids}-weight`} label="Line" value={options.weight} choices={{ thin: "Thin", section: "Section" }} onChange={(weight) => onOptions({ weight })} />
+          <Choice
+            id={`${ids}-weight`}
+            label="Line"
+            value={options.weight}
+            choices={{ thin: "Thin", section: "Section" }}
+            onChange={(weight) => onOptions({ weight })}
+          />
         ) : null}
         {settings.has("style") ? (
-          <Choice id={`${ids}-style`} label="List" value={options.style} choices={{ bullets: "Bullets", numbers: "Numbers" }} onChange={(style) => onOptions({ style })} />
+          <Choice
+            id={`${ids}-style`}
+            label="List"
+            value={options.style}
+            choices={{ bullets: "Bullets", numbers: "Numbers" }}
+            onChange={(style) => onOptions({ style })}
+          />
         ) : null}
         {settings.has("limit") ? (
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`${ids}-limit`}>{block.type === "rank_trend" ? "Months" : "How many"}</Label>
+            <Label htmlFor={`${ids}-limit`}>
+              {block.type === "rank_trend" ? "Months" : "How many"}
+            </Label>
             <Input
               id={`${ids}-limit`}
               type="number"
@@ -756,7 +873,12 @@ function BlockSettings({
               value={options.limit ?? ""}
               onChange={(event) => {
                 const value = Number.parseInt(event.target.value, 10);
-                onOptions({ limit: Number.isFinite(value) && value > 0 ? Math.min(value, 500) : undefined });
+                onOptions({
+                  limit:
+                    Number.isFinite(value) && value > 0
+                      ? Math.min(value, 500)
+                      : undefined,
+                });
               }}
             />
           </div>
@@ -767,7 +889,9 @@ function BlockSettings({
             <Input
               id={`${ids}-keyword`}
               value={options.keyword ?? ""}
-              onChange={(event) => onOptions({ keyword: event.target.value || undefined })}
+              onChange={(event) =>
+                onOptions({ keyword: event.target.value || undefined })
+              }
             />
           </div>
         ) : null}
@@ -782,13 +906,18 @@ function BlockSettings({
               const on = options.tiles?.includes(tile.key) ?? false;
               const picked = options.tiles ?? [];
               return (
-                <label key={tile.key} className="flex items-center gap-2 text-sm">
+                <label
+                  key={tile.key}
+                  className="flex items-center gap-2 text-sm"
+                >
                   <Checkbox
                     checked={on}
                     disabled={!on && picked.length >= 4}
                     onCheckedChange={(checked) =>
                       onOptions({
-                        tiles: checked ? [...picked, tile.key] : picked.filter((key) => key !== tile.key),
+                        tiles: checked
+                          ? [...picked, tile.key]
+                          : picked.filter((key) => key !== tile.key),
                       })
                     }
                   />
@@ -803,7 +932,9 @@ function BlockSettings({
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
             checked={options.competitors ?? false}
-            onCheckedChange={(checked) => onOptions({ competitors: Boolean(checked) })}
+            onCheckedChange={(checked) =>
+              onOptions({ competitors: Boolean(checked) })
+            }
           />
           Show competitors too (needs competitors in Context)
         </label>
@@ -812,7 +943,9 @@ function BlockSettings({
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
             checked={options.appendix !== false}
-            onCheckedChange={(checked) => onOptions({ appendix: Boolean(checked) })}
+            onCheckedChange={(checked) =>
+              onOptions({ appendix: Boolean(checked) })
+            }
           />
           Put the full list in an appendix when it’s cut
         </label>
@@ -824,21 +957,28 @@ function BlockSettings({
             id={`${ids}-prompt`}
             rows={3}
             value={block.prompt ?? ""}
-            onChange={(event) => onChange({ prompt: event.target.value || undefined })}
+            onChange={(event) =>
+              onChange({ prompt: event.target.value || undefined })
+            }
           />
           <p className="text-[13px] text-muted-foreground">
-            SAM only writes the words. Every number comes from a data block in this report.
+            SAM only writes the words. Every number comes from a data block in
+            this report.
           </p>
         </div>
       ) : null}
       {settings.has("text") ? (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${ids}-text`}>{sam ? "Or type it yourself" : "Text"}</Label>
+          <Label htmlFor={`${ids}-text`}>
+            {sam ? "Or type it yourself" : "Text"}
+          </Label>
           <Textarea
             id={`${ids}-text`}
             rows={4}
             value={block.text ?? ""}
-            onChange={(event) => onChange({ text: event.target.value || undefined })}
+            onChange={(event) =>
+              onChange({ text: event.target.value || undefined })
+            }
           />
         </div>
       ) : null}
@@ -851,18 +991,24 @@ function BlockSettings({
             value={(block.items ?? []).join("\n")}
             onChange={(event) => {
               const items = event.target.value.split("\n");
-              onChange({ items: items.some((item) => item.trim()) ? items : undefined });
+              onChange({
+                items: items.some((item) => item.trim()) ? items : undefined,
+              });
             }}
           />
         </div>
       ) : null}
       {settings.has("terms") ? (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${ids}-terms`}>Terms, one per line as “Term: what it means”</Label>
+          <Label htmlFor={`${ids}-terms`}>
+            Terms, one per line as “Term: what it means”
+          </Label>
           <Textarea
             id={`${ids}-terms`}
             rows={4}
-            value={(block.terms ?? []).map((t) => `${t.term}: ${t.definition}`).join("\n")}
+            value={(block.terms ?? [])
+              .map((t) => `${t.term}: ${t.definition}`)
+              .join("\n")}
             onChange={(event) => {
               const terms = event.target.value.split("\n").flatMap((line) => {
                 const at = line.indexOf(":");
@@ -876,7 +1022,8 @@ function BlockSettings({
         </div>
       ) : null}
       <p className="text-[13px] text-muted-foreground">
-        No data, old data or a failed run follow the block rules: left out of the PDF, dated, or the previous run shown.
+        No data, old data or a failed run follow the block rules: left out of
+        the PDF, dated, or the previous run shown.
       </p>
     </div>
   );
@@ -901,7 +1048,12 @@ function BlockPicker({
     <div className="flex flex-col gap-4 rounded-lg border p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Add a block</h3>
-        <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Close"
+          onClick={onClose}
+        >
           <X />
         </Button>
       </div>
@@ -921,7 +1073,8 @@ function BlockPicker({
           const items = all.filter(
             ([type, def]) =>
               def.group === group &&
-              (!q || `${def.label} ${def.hint} ${type}`.toLowerCase().includes(q)),
+              (!q ||
+                `${def.label} ${def.hint} ${type}`.toLowerCase().includes(q)),
           );
           if (items.length === 0) return null;
           const expanded = Boolean(q) || open === group;
@@ -934,7 +1087,9 @@ function BlockPicker({
                 onClick={() => setOpen(open === group ? null : group)}
               >
                 {group}
-                <span className="text-xs text-muted-foreground">{items.length}</span>
+                <span className="text-xs text-muted-foreground">
+                  {items.length}
+                </span>
               </button>
               {expanded
                 ? items.map(([type, def]) => (
@@ -946,10 +1101,14 @@ function BlockPicker({
                     >
                       <span className="min-w-0">
                         <span className="block text-sm">{def.label}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{def.hint}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {def.hint}
+                        </span>
                       </span>
                       {inTemplate.has(type) ? (
-                        <span className="shrink-0 text-xs text-muted-foreground">In this template</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          In this template
+                        </span>
                       ) : null}
                     </button>
                   ))
@@ -959,7 +1118,8 @@ function BlockPicker({
         })}
       </div>
       <p className="text-[13px] text-muted-foreground">
-        Adding drops the block under the one you’re editing. Data blocks whose tool you haven’t run yet are still listed and fill in once you run it.
+        Adding drops the block under the one you’re editing. Data blocks whose
+        tool you haven’t run yet are still listed and fill in once you run it.
       </p>
     </div>
   );
@@ -1010,7 +1170,11 @@ function LetterPreview({
     const footer = kids.find((el) => el.dataset.block === "footer");
     const body = kids.filter((el) => el !== header && el !== footer);
     const room =
-      LETTER_H - 2 * PAGE_PAD - (header?.offsetHeight ?? 0) - (footer?.offsetHeight ?? 0) - 2 * BLOCK_GAP;
+      LETTER_H -
+      2 * PAGE_PAD -
+      (header?.offsetHeight ?? 0) -
+      (footer?.offsetHeight ?? 0) -
+      2 * BLOCK_GAP;
     const out: HTMLElement[][] = [[]];
     let used = 0;
     for (const el of body) {
@@ -1033,13 +1197,18 @@ function LetterPreview({
     }
     const list = out.filter((p) => p.length);
     setPages(list);
-    const at = selected ? list.findIndex((p) => p.some((el) => el.dataset.block === selected)) : -1;
-    setPage((current) => (at >= 0 ? at : Math.min(current, Math.max(0, list.length - 1))));
+    const at = selected
+      ? list.findIndex((p) => p.some((el) => el.dataset.block === selected))
+      : -1;
+    setPage((current) =>
+      at >= 0 ? at : Math.min(current, Math.max(0, list.length - 1)),
+    );
   };
 
   useEffect(() => {
     const showing = new Set(pages[page] ?? []);
-    for (const list of pages) for (const el of list) el.style.display = showing.has(el) ? "" : "none";
+    for (const list of pages)
+      for (const el of list) el.style.display = showing.has(el) ? "" : "none";
   }, [pages, page]);
 
   return (
@@ -1047,7 +1216,13 @@ function LetterPreview({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Preview</h2>
         <div className="flex items-center gap-1 text-sm">
-          <Button variant="ghost" size="icon-sm" aria-label="Page before" disabled={page === 0} onClick={() => setPage(page - 1)}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Page before"
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
             <ChevronLeft />
           </Button>
           <span className="tabular-nums">
@@ -1064,7 +1239,11 @@ function LetterPreview({
           </Button>
         </div>
       </div>
-      <div ref={box} className="w-full overflow-hidden rounded-md border bg-white" style={{ height: LETTER_H * scale }}>
+      <div
+        ref={box}
+        className="w-full overflow-hidden rounded-md border bg-white"
+        style={{ height: LETTER_H * scale }}
+      >
         {html ? (
           <iframe
             ref={frame}
@@ -1083,12 +1262,16 @@ function LetterPreview({
           />
         ) : (
           <p className="p-6 text-sm text-muted-foreground">
-            {error ?? (loading ? "Drawing the preview…" : "Add a block to see the report.")}
+            {error ??
+              (loading
+                ? "Drawing the preview…"
+                : "Add a block to see the report.")}
           </p>
         )}
       </div>
       <p className="text-[13px] text-muted-foreground">
-        US Letter, with your latest saved data. The outlined block is the one you’re editing. SAM’s words are written when a report is made.
+        US Letter, with your latest saved data. The outlined block is the one
+        you’re editing. SAM’s words are written when a report is made.
       </p>
     </div>
   );

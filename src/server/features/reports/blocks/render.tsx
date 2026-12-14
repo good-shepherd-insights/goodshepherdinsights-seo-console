@@ -4,7 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { REPORT_CSS } from "@/server/features/reports/blocks/css";
 import { fullDay, longDay } from "@/server/features/reports/blocks/format";
 import { LOADERS } from "@/server/features/reports/blocks/registry";
-import { coverRange, SAM_LINE } from "@/server/features/reports/blocks/textBlocks";
+import {
+  coverRange,
+  SAM_LINE,
+} from "@/server/features/reports/blocks/textBlocks";
 import type {
   ReportContext,
   Resolved,
@@ -24,16 +27,34 @@ import { REPORT_BLOCKS, type ReportBlock } from "@/shared/report-blocks";
  * the saved report, its share link and, printed, its US Letter PDF.
  */
 
-export type ResolvedBlock = { block: ReportBlock; resolved: Resolved; children: ResolvedBlock[] };
+export type ResolvedBlock = {
+  block: ReportBlock;
+  resolved: Resolved;
+  children: ResolvedBlock[];
+};
 
 const HIDDEN = new Set(["empty", "not_connected"]);
-const DERIVED = new Set(["summary", "methods", "toc", "cover", "branding", "kpi"]);
+const DERIVED = new Set([
+  "summary",
+  "methods",
+  "toc",
+  "cover",
+  "branding",
+  "kpi",
+]);
 
-async function resolveOne(block: ReportBlock, ctx: ReportContext): Promise<ResolvedBlock> {
+async function resolveOne(
+  block: ReportBlock,
+  ctx: ReportContext,
+): Promise<ResolvedBlock> {
   const children = await Promise.all(
     (block.children ?? []).map((child) => resolveOne(child, ctx)),
   );
-  if (DERIVED.has(block.type) || block.type === "columns" || block.type === "grid") {
+  if (
+    DERIVED.has(block.type) ||
+    block.type === "columns" ||
+    block.type === "grid"
+  ) {
     return { block, resolved: { state: "ready" }, children };
   }
   const loader = LOADERS[block.type];
@@ -62,13 +83,22 @@ export async function resolveBlocks(
   blocks: ReportBlock[],
   ctx: ReportContext,
 ): Promise<ResolvedBlock[]> {
-  const resolved = await Promise.all(blocks.map((block) => resolveOne(block, ctx)));
+  const resolved = await Promise.all(
+    blocks.map((block) => resolveOne(block, ctx)),
+  );
   const all = flat(resolved).filter(shown);
-  const methods = dedupe(all.flatMap((item) => (item.resolved.method ? [item.resolved.method] : [])));
-  const dates = all.flatMap((item) => (item.resolved.date ? [item.resolved.date] : []));
+  const methods = dedupe(
+    all.flatMap((item) => (item.resolved.method ? [item.resolved.method] : [])),
+  );
+  const dates = all.flatMap((item) =>
+    item.resolved.date ? [item.resolved.date] : [],
+  );
   const headlines = all.flatMap((item) => item.resolved.headline ?? []);
   const headings = all
-    .filter((item) => item.block.type === "subheading" || item.block.type === "heading")
+    .filter(
+      (item) =>
+        item.block.type === "subheading" || item.block.type === "heading",
+    )
     .map((item) => item.block.title ?? "")
     .filter(Boolean);
 
@@ -80,14 +110,22 @@ export async function resolveBlocks(
       const type = `${source}_kpis` as ReportBlock["type"];
       const loader = REPORT_BLOCKS[type] ? LOADERS[type] : undefined;
       item.resolved = loader
-        ? await loader({ ...block, type }, ctx).catch(() => ({ state: "empty" as const }))
-        : { state: "empty", missing: "Pick where the tile's number comes from." };
+        ? await loader({ ...block, type }, ctx).catch(() => ({
+            state: "empty" as const,
+          }))
+        : {
+            state: "empty",
+            missing: "Pick where the tile's number comes from.",
+          };
     }
     if (block.type === "summary") {
       const text = ctx.texts.get(block.id)?.text?.trim() || "";
       const numbers = headlines.slice(0, 3);
       if (!text && !ctx.preview) {
-        item.resolved = { state: "empty", missing: "SAM hasn't written the summary yet." };
+        item.resolved = {
+          state: "empty",
+          missing: "SAM hasn't written the summary yet.",
+        };
       } else {
         item.resolved = {
           state: "ready",
@@ -106,7 +144,8 @@ export async function resolveBlocks(
                   </>
                 ) : (
                   <p className="ph">
-                    SAM writes this when the report is made{block.prompt ? `: ${block.prompt}` : "."}
+                    SAM writes this when the report is made
+                    {block.prompt ? `: ${block.prompt}` : "."}
                   </p>
                 )}
               </div>
@@ -133,7 +172,11 @@ export async function resolveBlocks(
             body: (
               <div className="meth">
                 {methods.map((m) => (
-                  <MethodRow key={`${m.label}${m.detail}`} label={m.label} detail={m.detail} />
+                  <MethodRow
+                    key={`${m.label}${m.detail}`}
+                    label={m.label}
+                    detail={m.detail}
+                  />
                 ))}
               </div>
             ),
@@ -156,7 +199,10 @@ export async function resolveBlocks(
               </ol>
             ),
           }
-        : { state: "empty", missing: "Add section headings to list them here." };
+        : {
+            state: "empty",
+            missing: "Add section headings to list them here.",
+          };
     }
     if (block.type === "cover") {
       const range = coverRange(dates);
@@ -187,7 +233,11 @@ export async function resolveBlocks(
       };
     }
     if (block.type === "branding") {
-      item.resolved = { state: "ready", bare: true, body: <BrandCard name={ctx.brandName} /> };
+      item.resolved = {
+        state: "ready",
+        bare: true,
+        body: <BrandCard name={ctx.brandName} />,
+      };
     }
   }
   return resolved;
@@ -297,11 +347,7 @@ function BlockView({
   const caption = block.subtitle || resolved.caption;
   const stale = resolved.state === "stale";
   const isHeading = block.type === "heading" || block.type === "subheading";
-  const classes = [
-    "blk",
-    resolved.splits ? "sp" : "",
-    isHeading ? "sec" : "",
-  ]
+  const classes = ["blk", resolved.splits ? "sp" : "", isHeading ? "sec" : ""]
     .filter(Boolean)
     .join(" ");
   const head =
@@ -359,16 +405,35 @@ export function renderReportHtml(input: {
   const { ctx } = input;
   const visible = ctx.preview ? input.blocks : input.blocks.filter(shown);
   const appendices = flat(visible).filter((item) => item.resolved.appendix);
-  const letters = new Map(appendices.map((item, i) => [item.block.id, LETTERS[i] ?? String(i + 1)]));
+  const letters = new Map(
+    appendices.map((item, i) => [item.block.id, LETTERS[i] ?? String(i + 1)]),
+  );
   const all = flat(visible);
-  const tools = [...new Set(all.flatMap((item) => {
-    const source = REPORT_BLOCKS[item.block.type];
-    return item.resolved.method && "source" in source && source.source ? [item.resolved.method.label] : item.resolved.method ? [item.resolved.method.label] : [];
-  }))];
+  const tools = [
+    ...new Set(
+      all.flatMap((item) => {
+        const source = REPORT_BLOCKS[item.block.type];
+        return item.resolved.method && "source" in source && source.source
+          ? [item.resolved.method.label]
+          : item.resolved.method
+            ? [item.resolved.method.label]
+            : [];
+      }),
+    ),
+  ];
   const bySam = all.some((item) => ctx.texts.get(item.block.id));
-  const dates = all.flatMap((item) => (item.resolved.date ? [item.resolved.date] : []));
+  const dates = all.flatMap((item) =>
+    item.resolved.date ? [item.resolved.date] : [],
+  );
   const range = coverRange(dates);
-  const subtitle = [ctx.brandName, range ? (dates.length > 1 && range.includes(" to ") ? `data from ${range}` : `data of ${range}`) : null]
+  const subtitle = [
+    ctx.brandName,
+    range
+      ? dates.length > 1 && range.includes(" to ")
+        ? `data from ${range}`
+        : `data of ${range}`
+      : null,
+  ]
     .filter(Boolean)
     .join(" · ");
   let section = 0;
@@ -402,7 +467,8 @@ export function renderReportHtml(input: {
           <h1>{input.title}</h1>
           {subtitle ? <p className="cap">{subtitle}</p> : null}
         </div>
-        {input.branding === "client" && !all.some((item) => item.block.type === "branding") ? (
+        {input.branding === "client" &&
+        !all.some((item) => item.block.type === "branding") ? (
           <section className="blk" data-block="client-brand">
             <BrandCard name={ctx.brandName} />
           </section>
@@ -412,7 +478,9 @@ export function renderReportHtml(input: {
             key={item.block.id}
             item={item}
             appendixLetter={letters.get(item.block.id)}
-            sectionNumber={item.block.type === "subheading" ? ++section : undefined}
+            sectionNumber={
+              item.block.type === "subheading" ? ++section : undefined
+            }
           />
         ))}
         {appendices.length ? (
@@ -455,7 +523,10 @@ export function renderReportHtml(input: {
 }
 
 const escapeText = (value: string) =>
-  value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 
 const cssString = (value: string) =>
   `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("<", "\\3c ").replaceAll("\n", " ")}"`;

@@ -3,7 +3,13 @@ import { Ga4Service } from "@/server/features/ga4/services/Ga4Service";
 import { Ga4MeasurementHealthService } from "@/server/features/ga4/services/Ga4MeasurementHealthService";
 import { Ga4OrganicOverviewService } from "@/server/features/ga4/services/Ga4OrganicOverviewService";
 import { Ga4ReportingService } from "@/server/features/ga4/services/Ga4ReportingService";
-import { compact, day, fullDay, num, pct } from "@/server/features/reports/blocks/format";
+import {
+  compact,
+  day,
+  fullDay,
+  num,
+  pct,
+} from "@/server/features/reports/blocks/format";
 import {
   OTHERS_COLOR,
   SERIES_COLORS,
@@ -11,7 +17,10 @@ import {
   type Part,
   type Tile,
 } from "@/server/features/reports/blocks/kit";
-import type { ChartRead, ChartResult } from "@/server/features/reports/blocks/chartData";
+import type {
+  ChartRead,
+  ChartResult,
+} from "@/server/features/reports/blocks/chartData";
 import {
   empty,
   notConnected,
@@ -54,7 +63,11 @@ function base(overview: Overview): Resolved {
   const { startDate, endDate } = overview.request.resolvedDateRange;
   const now = overview.current;
   const then = overview.previous;
-  const line = (label: string, name: string, format = (v: number) => num(v)) => {
+  const line = (
+    label: string,
+    name: string,
+    format = (v: number) => num(v),
+  ) => {
     const value = metric(now, name);
     const before = metric(then, name);
     return value === null
@@ -94,7 +107,10 @@ function base(overview: Overview): Resolved {
 
 async function withGa4(
   ctx: ReportContext,
-  draw: (overview: Overview, resolved: Resolved) => Resolved | Promise<Resolved>,
+  draw: (
+    overview: Overview,
+    resolved: Resolved,
+  ) => Resolved | Promise<Resolved>,
 ): Promise<Resolved> {
   if (!(await connected(ctx))) return notConnected(NOT_CONNECTED);
   try {
@@ -157,7 +173,10 @@ export async function ga4Parts(
     const report = await ctx.once(`ga4:${breakdown}`, () =>
       Ga4ReportingService.runReport({
         projectId: ctx.project.id,
-        kind: breakdown === "channel" ? "traffic_acquisition" : "audience_breakdown",
+        kind:
+          breakdown === "channel"
+            ? "traffic_acquisition"
+            : "audience_breakdown",
         channel: "all",
         limit: 20,
         ...(breakdown === "channel"
@@ -165,22 +184,33 @@ export async function ga4Parts(
           : { audienceBreakdown: "device" as const }),
       }),
     );
-    const key = breakdown === "channel" ? "sessionDefaultChannelGroup" : "deviceCategory";
+    const key =
+      breakdown === "channel" ? "sessionDefaultChannelGroup" : "deviceCategory";
     const rows = sortBy(
       report.rows.flatMap((row) => {
         const label = row[key];
         const sessions = row.sessions;
         return typeof label === "string" && typeof sessions === "number"
-          ? [{ label: label.charAt(0).toUpperCase() + label.slice(1), value: sessions }]
+          ? [
+              {
+                label: label.charAt(0).toUpperCase() + label.slice(1),
+                value: sessions,
+              },
+            ]
           : [];
       }),
       [(row) => row.value, "desc"],
     );
-    if (rows.length === 0) return empty("Google Analytics has no visits for this period.");
+    if (rows.length === 0)
+      return empty("Google Analytics has no visits for this period.");
     const rest = rows.slice(4).reduce((sum, row) => sum + row.value, 0);
     const parts: Part[] = [
-      ...rows.slice(0, 4).map((row, i) => ({ ...row, color: SERIES_COLORS[i] ?? OTHERS_COLOR })),
-      ...(rest > 0 ? [{ label: "Others", value: rest, color: OTHERS_COLOR }] : []),
+      ...rows
+        .slice(0, 4)
+        .map((row, i) => ({ ...row, color: SERIES_COLORS[i] ?? OTHERS_COLOR })),
+      ...(rest > 0
+        ? [{ label: "Others", value: rest, color: OTHERS_COLOR }]
+        : []),
     ];
     const { startDate, endDate } = report.request.resolvedDateRange;
     const ready: Resolved = {
@@ -190,7 +220,13 @@ export async function ga4Parts(
         `All visits by ${breakdown}, ${fullDay(startDate)} to ${fullDay(endDate)}: ${parts.map((p) => `${p.label} ${num(p.value)}`).join(", ")}.`,
       ],
     };
-    chart = { resolved: ready, data: { shape: "parts", rows: [{ label: `${day(startDate)} to ${day(endDate)}`, parts }] } };
+    chart = {
+      resolved: ready,
+      data: {
+        shape: "parts",
+        rows: [{ label: `${day(startDate)} to ${day(endDate)}`, parts }],
+      },
+    };
     return ready;
   });
   return chart ?? result;
@@ -201,11 +237,20 @@ export async function ga4Funnel(ctx: ReportContext): Promise<ChartResult> {
   let chart: ChartRead | null = null;
   const result = await withGa4(ctx, (overview, resolved) => {
     const steps = [
-      { label: "Visits from Google", value: metric(overview.current, "sessions") },
-      { label: "Engaged visits", value: metric(overview.current, "engagedSessions") },
+      {
+        label: "Visits from Google",
+        value: metric(overview.current, "sessions"),
+      },
+      {
+        label: "Engaged visits",
+        value: metric(overview.current, "engagedSessions"),
+      },
       { label: "Key events", value: metric(overview.current, "keyEvents") },
-    ].flatMap((step) => (step.value === null ? [] : [{ label: step.label, value: step.value }]));
-    if (steps.length < 2) return empty("Google Analytics has too little data for this period.");
+    ].flatMap((step) =>
+      step.value === null ? [] : [{ label: step.label, value: step.value }],
+    );
+    if (steps.length < 2)
+      return empty("Google Analytics has too little data for this period.");
     chart = { resolved, data: { shape: "funnel", steps } };
     return resolved;
   });
@@ -213,33 +258,62 @@ export async function ga4Funnel(ctx: ReportContext): Promise<ChartResult> {
 }
 
 const SETUP_CHECKS: { issue: string; ok: string; bad: string }[] = [
-  { issue: "no_web_stream", ok: "Your website sends data to Google Analytics", bad: "No website is sending data to Google Analytics" },
-  { issue: "enhanced_measurement_disabled", ok: "Scrolls, clicks and downloads are measured", bad: "Scrolls, clicks and downloads aren't measured" },
-  { issue: "site_search_measurement_disabled", ok: "Searches on your site are measured", bad: "Searches on your site aren't measured" },
-  { issue: "no_key_events_configured", ok: "Key events (calls, forms, sales) are set up", bad: "No key events (calls, forms, sales) are set up" },
+  {
+    issue: "no_web_stream",
+    ok: "Your website sends data to Google Analytics",
+    bad: "No website is sending data to Google Analytics",
+  },
+  {
+    issue: "enhanced_measurement_disabled",
+    ok: "Scrolls, clicks and downloads are measured",
+    bad: "Scrolls, clicks and downloads aren't measured",
+  },
+  {
+    issue: "site_search_measurement_disabled",
+    ok: "Searches on your site are measured",
+    bad: "Searches on your site aren't measured",
+  },
+  {
+    issue: "no_key_events_configured",
+    ok: "Key events (calls, forms, sales) are set up",
+    bad: "No key events (calls, forms, sales) are set up",
+  },
 ];
 
-export async function ga4Setup(_block: ReportBlock, ctx: ReportContext): Promise<Resolved> {
+export async function ga4Setup(
+  _block: ReportBlock,
+  ctx: ReportContext,
+): Promise<Resolved> {
   if (!(await connected(ctx))) return notConnected(NOT_CONNECTED);
   try {
     const health = await ctx.once("ga4:health", () =>
       Ga4MeasurementHealthService.getMeasurementHealth(ctx.project.id),
     );
     const issues = new Set(health.issues);
-    const rows = SETUP_CHECKS.map((check) => ({ ...check, failing: issues.has(check.issue) }));
+    const rows = SETUP_CHECKS.map((check) => ({
+      ...check,
+      failing: issues.has(check.issue),
+    }));
     const passing = rows.filter((row) => !row.failing).length;
     return {
       state: "ready",
       date: ctx.now,
       title: "Google Analytics setup",
       caption: `${passing} of ${rows.length} checks pass`,
-      facts: rows.map((row) => `Google Analytics setup: ${row.failing ? row.bad : row.ok}.`),
-      method: { label: "Analytics setup", detail: `Google Analytics settings · checked ${fullDay(ctx.now)}` },
+      facts: rows.map(
+        (row) => `Google Analytics setup: ${row.failing ? row.bad : row.ok}.`,
+      ),
+      method: {
+        label: "Analytics setup",
+        detail: `Google Analytics settings · checked ${fullDay(ctx.now)}`,
+      },
       body: (
         <div>
           {rows.map((row) => (
             <div className="chk2" key={row.issue}>
-              <span className={row.failing ? "bad" : "ok"}>{row.failing ? "✕" : "✓"}</span>
+              <span className={row.failing ? "bad" : "ok"}>
+                {row.failing ? "✕" : "✓"}
+              </span>
               <span>{row.failing ? row.bad : row.ok}</span>
               <span />
             </div>

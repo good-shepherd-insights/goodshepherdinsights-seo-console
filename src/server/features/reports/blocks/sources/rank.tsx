@@ -86,7 +86,9 @@ function pickCompare(
   }
   if (compare === "year_ago") {
     const target = Date.parse(current.at) - 365 * 86_400_000;
-    const near = sortBy(older, (run) => Math.abs(Date.parse(run.at) - target))[0];
+    const near = sortBy(older, (run) =>
+      Math.abs(Date.parse(run.at) - target),
+    )[0];
     return near && Math.abs(Date.parse(near.at) - target) <= 20 * 86_400_000
       ? near
       : null;
@@ -249,9 +251,15 @@ function base(data: RankData, ctx: ReportContext): Resolved {
       .slice(0, 15)
       .map((keyword) => {
         const to = data.pos(data.current, keyword.id);
-        const from = data.previous ? data.pos(data.previous, keyword.id) : undefined;
+        const from = data.previous
+          ? data.pos(data.previous, keyword.id)
+          : undefined;
         const where = (p: number | null | undefined) =>
-          p === undefined ? "not checked" : p === null ? `not in top ${data.depth}` : `position ${p}`;
+          p === undefined
+            ? "not checked"
+            : p === null
+              ? `not in top ${data.depth}`
+              : `position ${p}`;
         return `"${keyword.keyword}": ${where(to)}${data.previous ? ` (was ${where(from)})` : ""}${keyword.volume ? `, ${num(keyword.volume)} searches a month` : ""}${keyword.url ? `, page ${pathOf(keyword.url)}` : ""}.`;
       }),
   ].filter(Boolean);
@@ -267,13 +275,18 @@ function base(data: RankData, ctx: ReportContext): Resolved {
         : []),
       {
         value: num(now.page1),
-        label: then ? `on page 1, ${now.page1 === then.page1 ? "same as before" : `${now.page1 > then.page1 ? "up" : "down"} from ${then.page1}`}` : "on page 1",
+        label: then
+          ? `on page 1, ${now.page1 === then.page1 ? "same as before" : `${now.page1 > then.page1 ? "up" : "down"} from ${then.page1}`}`
+          : "on page 1",
       },
       ...(now.average !== null
         ? [
             {
               value: num(now.average, 1),
-              label: then?.average != null ? `average position, from ${num(then.average, 1)}` : "average position",
+              label:
+                then?.average != null
+                  ? `average position, from ${num(then.average, 1)}`
+                  : "average position",
             },
           ]
         : []),
@@ -306,7 +319,11 @@ export function rankKpis(block: ReportBlock, ctx: ReportContext) {
     const moved = moves(data);
     const up = moved.filter((m) => m.gain > 0).length;
     const down = moved.filter((m) => m.gain < 0).length;
-    const countTile = (label: string, value: number, before: number | undefined): Tile => ({
+    const countTile = (
+      label: string,
+      value: number,
+      before: number | undefined,
+    ): Tile => ({
       label,
       value: num(value),
       unit: `of ${now.checked}`,
@@ -329,7 +346,9 @@ export function rankKpis(block: ReportBlock, ctx: ReportContext) {
         value: now.average === null ? null : num(now.average, 1),
         missing: `None in the top ${data.depth}`,
         change:
-          now.average !== null && then?.average != null && now.average !== then.average
+          now.average !== null &&
+          then?.average != null &&
+          now.average !== then.average
             ? {
                 lead: `${num(Math.abs(then.average - now.average), 1)} ${now.average < then.average ? "better" : "worse"}`,
                 tone: now.average < then.average ? "up" : "down",
@@ -379,9 +398,17 @@ function bandParts(values: number[]) {
 function rankBandsBody(data: RankData) {
   const rows = [
     ...(data.previous
-      ? [{ label: day(data.previous.at), parts: bandParts(stats(data, data.previous).bands) }]
+      ? [
+          {
+            label: day(data.previous.at),
+            parts: bandParts(stats(data, data.previous).bands),
+          },
+        ]
       : []),
-    { label: day(data.current.at), parts: bandParts(stats(data, data.current).bands) },
+    {
+      label: day(data.current.at),
+      parts: bandParts(stats(data, data.current).bands),
+    },
   ];
   return <Stacked rows={rows} />;
 }
@@ -412,13 +439,19 @@ function rankTrendBody(data: RankData, months?: number) {
       byMonth.set(run.at.slice(0, 7), run);
     }
     picked = [...byMonth.values()].map((run) => ({
-      label: new Date(run.at).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
+      label: new Date(run.at).toLocaleDateString("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      }),
       run,
     }));
   } else {
     picked = runs.slice(-12).map((run) => ({ label: day(run.at), run }));
   }
-  const points = picked.map(({ label, run }) => ({ label, value: stats(data, run).average }));
+  const points = picked.map(({ label, run }) => ({
+    label,
+    value: stats(data, run).average,
+  }));
   if (points.filter((p) => p.value !== null).length < 2) return null;
   return {
     count: points.length,
@@ -444,7 +477,9 @@ export function rankTrend(block: ReportBlock, ctx: ReportContext) {
       );
     return {
       ...resolved,
-      title: months ? `Average position, last ${months} months` : "Average position over time",
+      title: months
+        ? `Average position, last ${months} months`
+        : "Average position over time",
       caption: months
         ? "Lower is better · monthly checks"
         : `Lower is better · ${scope(data)} · ${trend.count} checks`,
@@ -466,14 +501,23 @@ export function rankTable(block: ReportBlock, ctx: ReportContext) {
         columns={[
           { header: "Keyword", cell: (row) => row.keyword },
           ...(showUrl
-            ? [{ header: "Page", cell: (row: Keyword) => (row.url ? pathOf(row.url) : "–") }]
+            ? [
+                {
+                  header: "Page",
+                  cell: (row: Keyword) => (row.url ? pathOf(row.url) : "–"),
+                },
+              ]
             : []),
           ...(previous
             ? [
                 {
                   header: day(previous.at),
                   right: true,
-                  cell: (row: Keyword) => <span className="mut">{where(data.pos(previous, row.id))}</span>,
+                  cell: (row: Keyword) => (
+                    <span className="mut">
+                      {where(data.pos(previous, row.id))}
+                    </span>
+                  ),
                 },
               ]
             : []),
@@ -538,8 +582,14 @@ export function rankMovers(block: ReportBlock, ctx: ReportContext) {
     if (!data.previous || moved.length === 0)
       return empty("Biggest movers need two rank checks with a change.");
     const limit = block.options?.limit ?? 6;
-    const ups = sortBy(moved.filter((m) => m.gain > 0), [(m) => m.gain, "desc"]);
-    const downs = sortBy(moved.filter((m) => m.gain < 0), [(m) => m.gain, "asc"]);
+    const ups = sortBy(
+      moved.filter((m) => m.gain > 0),
+      [(m) => m.gain, "desc"],
+    );
+    const downs = sortBy(
+      moved.filter((m) => m.gain < 0),
+      [(m) => m.gain, "asc"],
+    );
     const rows = [
       ...ups.slice(0, Math.ceil(limit / 2)),
       ...downs.slice(0, Math.floor(limit / 2)),
@@ -576,8 +626,18 @@ export async function rankChart(
   const resolved = base(data, ctx);
   if (metric === "bands") {
     const rows = [
-      ...(data.previous ? [{ label: day(data.previous.at), parts: bandParts(stats(data, data.previous).bands) }] : []),
-      { label: day(data.current.at), parts: bandParts(stats(data, data.current).bands) },
+      ...(data.previous
+        ? [
+            {
+              label: day(data.previous.at),
+              parts: bandParts(stats(data, data.previous).bands),
+            },
+          ]
+        : []),
+      {
+        label: day(data.current.at),
+        parts: bandParts(stats(data, data.current).bands),
+      },
     ];
     return { resolved, data: { shape: "parts", rows } };
   }
@@ -585,11 +645,23 @@ export async function rankChart(
     if (!data.previous) return empty("Movement needs two rank checks.");
     const moved = moves(data).filter((m) => m.gain !== 0);
     const take = block.options?.limit ?? 5;
-    const ups = sortBy(moved.filter((m) => m.gain > 0), [(m) => m.gain, "desc"]);
-    const downs = sortBy(moved.filter((m) => m.gain < 0), [(m) => m.gain, "asc"]);
-    const rows = [...ups.slice(0, Math.ceil(take * 0.6)), ...downs.slice(0, Math.floor(take * 0.4))];
-    if (rows.length === 0) return empty("No keyword moved between the two checks.");
-    const page1 = rows.some((r) => r.from > 10 || r.to > 10) && rows.some((r) => r.from <= 10 || r.to <= 10);
+    const ups = sortBy(
+      moved.filter((m) => m.gain > 0),
+      [(m) => m.gain, "desc"],
+    );
+    const downs = sortBy(
+      moved.filter((m) => m.gain < 0),
+      [(m) => m.gain, "asc"],
+    );
+    const rows = [
+      ...ups.slice(0, Math.ceil(take * 0.6)),
+      ...downs.slice(0, Math.floor(take * 0.4)),
+    ];
+    if (rows.length === 0)
+      return empty("No keyword moved between the two checks.");
+    const page1 =
+      rows.some((r) => r.from > 10 || r.to > 10) &&
+      rows.some((r) => r.from <= 10 || r.to <= 10);
     return {
       resolved,
       data: {
