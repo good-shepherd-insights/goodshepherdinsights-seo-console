@@ -81,6 +81,61 @@ export function SheetBrand() {
   );
 }
 
+/** One row of a `.bars` chart: name, bar scaled to `max`, value. */
+export function Bar({
+  name,
+  value,
+  max,
+  color,
+  label,
+}: {
+  name: ReactNode;
+  value: number;
+  max: number;
+  color: string;
+  label?: ReactNode;
+}) {
+  const width = max === 0 ? 0 : Math.max((value / max) * 100, value ? 0.8 : 0);
+  return (
+    <>
+      <span className="n">{name}</span>
+      <span className="trk">
+        <i style={{ width: `${width.toFixed(1)}%`, background: color }} />
+      </span>
+      <span className="v">{label ?? value.toLocaleString("en-US")}</span>
+    </>
+  );
+}
+
+/** Labeled facts in a grid, for a document's "About this" section. */
+export function Facts({
+  items,
+  columns,
+}: {
+  items: [string, ReactNode][];
+  columns: number;
+}) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${columns}, 1fr)`,
+        gap: "10px 14px",
+        fontSize: 12.5,
+      }}
+    >
+      {items.map(([label, value]) => (
+        <span key={label} style={{ overflowWrap: "anywhere" }}>
+          <span className="cap" style={{ display: "block" }}>
+            {label}
+          </span>
+          {value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Prints `document` on its own: Download PDF calls `print`. The document is
  * mounted only while printing, at the top of the page body, so the app

@@ -15,7 +15,11 @@ import { assertFilterConditionBudget } from "@/server/lib/dataforseo/filters";
 import type { ResearchScope } from "@/shared/researchScope";
 import type { RelevantPagesItem } from "@/server/lib/dataforseo";
 import { computeHasMore } from "@/server/features/domain/services/pagination";
-import type { DomainKeywordsFilters } from "@/types/schemas/domain";
+import {
+  DOMAIN_KEYWORDS_PAGE_SIZES,
+  type DomainKeywordsFilters,
+} from "@/types/schemas/domain";
+import { SavedResultRepository } from "@/server/features/saved-results/SavedResultRepository";
 
 const DOMAIN_PAGES_PAGE_TTL_SECONDS = 12 * 60 * 60;
 
@@ -165,6 +169,42 @@ export function pagesPageKey(input: PagesPageInput, organizationId: string) {
     filters: input.filters,
     search: input.search,
   });
+}
+
+/**
+ * The newest stored default page list (page 1, by traffic, no filters) of a
+ * site in this market, of any age, at any page size. Reads the database only.
+ */
+export async function getSavedPagesList(params: {
+  organizationId: string;
+  projectId: string;
+  domain: string;
+  locationCode: number;
+  languageCode: string;
+}) {
+  const { organizationId, ...request } = params;
+  const keys = await Promise.all(
+    (["domain", "subdomains"] as const).flatMap((scope) =>
+      DOMAIN_KEYWORDS_PAGE_SIZES.map((pageSize) =>
+        pagesPageKey(
+          {
+            ...request,
+            scope,
+            page: 1,
+            pageSize,
+            sortMode: "traffic",
+            sortOrder: "desc",
+            filters: {},
+          },
+          organizationId,
+        ),
+      ),
+    ),
+  );
+  const parsed = domainPagesPageResultSchema.safeParse(
+    (await SavedResultRepository.getNewest(params.projectId, keys))?.payload,
+  );
+  return parsed.success ? parsed.data : null;
 }
 
 export async function getPagesPage(

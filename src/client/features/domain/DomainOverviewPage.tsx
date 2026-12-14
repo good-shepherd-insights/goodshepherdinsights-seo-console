@@ -1,11 +1,13 @@
 /* eslint-disable max-lines, max-lines-per-function -- Domain Overview keeps page-only orchestration colocated to avoid fake indirection. */
 import { useCallback, useEffect, useMemo, useRef, type FormEvent } from "react";
 import { useForm, useStore } from "@tanstack/react-form";
-import { Info } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { FileText, Info } from "lucide-react";
 import { runOnSubmit, SavedStamp } from "@/client/components/SavedResult";
 import { BackButton, PageHeader } from "@/client/components/PageHeader";
 import { Alert, AlertDescription } from "@/client/components/ui/alert";
 import { Badge } from "@/client/components/ui/badge";
+import { Button } from "@/client/components/ui/button";
 import { Card } from "@/client/components/ui/card";
 import { DataTableTabs } from "@/client/components/table/DataTableToolbar";
 import { TabsTrigger } from "@/client/components/ui/tabs";
@@ -684,6 +686,24 @@ export function DomainOverviewPage({
                     ]}
                   />
                   {analyze.button}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    nativeButton={false}
+                    render={
+                      <Link
+                        to="/p/$projectId/domain/report"
+                        params={{ projectId }}
+                        search={{
+                          domain: state.overview.domain,
+                          loc: routeState.sentLocationCode,
+                        }}
+                      />
+                    }
+                  >
+                    <FileText data-icon="inline-start" />
+                    Report
+                  </Button>
                 </div>
               </div>
               {analyze.insight ? (

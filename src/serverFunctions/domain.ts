@@ -14,6 +14,10 @@ import { overviewRequestKey } from "@/server/features/domain/services/DomainServ
 import { keywordsPageKey } from "@/server/features/domain/services/domainKeywordsPage";
 import { pagesPageKey } from "@/server/features/domain/services/domainPagesPage";
 import { parseResearchTargetOrThrow } from "@/server/lib/domainUtils";
+import {
+  getDomainOverviewReport,
+  saveDomainOverviewReport,
+} from "@/server/features/domain/services/domainOverviewReport";
 
 function shouldUseDomainE2eFixtures() {
   return import.meta.env.VITE_E2E_DOMAIN_FIXTURES === "1";
@@ -125,3 +129,35 @@ export const getDomainPagesPage = createServerFn({ method: "POST" })
       fetch: () => DomainService.getPagesPage(input, context),
     });
   });
+
+/** The Domain Overview report: saved results only, nothing is billed. */
+export const getDomainOverviewReportDocument = createServerFn({
+  method: "POST",
+})
+  .middleware(requireProjectContext)
+  .validator(domainOverviewSchema)
+  .handler(({ data, context }) =>
+    getDomainOverviewReport({
+      organizationId: context.organizationId,
+      projectId: context.projectId,
+      domain: data.domain,
+      ...resolveLabsMarket(data, context.project),
+    }),
+  );
+
+/**
+ * The report behind the Domain Overview report's Share dialog: the report
+ * saved to the Reports page (again, if it was saved before).
+ */
+export const prepareDomainOverviewShare = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(domainOverviewSchema)
+  .handler(({ data, context }) =>
+    saveDomainOverviewReport({
+      organizationId: context.organizationId,
+      projectId: context.projectId,
+      userId: context.userId,
+      domain: data.domain,
+      ...resolveLabsMarket(data, context.project),
+    }),
+  );
