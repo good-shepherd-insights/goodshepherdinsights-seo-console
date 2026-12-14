@@ -116,6 +116,8 @@ export async function fetchLiveSerp(
   const response = await dataforseoPost(
     "/v3/serp/google/organic/live/advanced",
     [serpQueryParams(input)],
+    // A live SERP took up to 60s on dev: never cut one off and run it again.
+    { attemptTimeoutMs: null },
   );
   // DataForSEO uses a task error for a valid empty SERP. Keep the charged
   // response in the normal billing path and return an empty item list.

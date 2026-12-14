@@ -169,6 +169,24 @@ describe("DataForSEO transport", () => {
     expect(deadline.count(25_000)).toBe(0);
   });
 
+  it("lets a read that opts out of the attempt deadline run to its answer", async () => {
+    const deadline = deadlines();
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(stalled);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = dataforseoPost("/v3/serp/google/organic/live/advanced", [], {
+      attemptTimeoutMs: null,
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    deadline.fire(90_000, 0);
+
+    await expect(result).rejects.toMatchObject({
+      code: "UPSTREAM_UNAVAILABLE",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(deadline.count(25_000)).toBe(0);
+  });
+
   // An abort that isn't one attempt's own deadline arrives as a bare
   // DOMException. Left unclassified it escapes as an anonymous INTERNAL_ERROR,
   // and the budget is spent, so it is not retried. Both names are reachable:

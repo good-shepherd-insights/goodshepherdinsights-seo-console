@@ -19,7 +19,9 @@ const DATAFORSEO_REQUEST_TIMEOUT_MS = 90_000;
 // One attempt of an idempotent read. One of DataForSEO's API hosts takes
 // connections and then never answers (seen from prod, Dec 2026), so a stalled
 // attempt is dropped and retried on a new connection instead of spending the
-// whole budget. Healthy reads answer in a few seconds.
+// whole budget. Reads measured on dev (Nov-Dec 2026) took at most 16s, so 25s
+// is above any honest read and three attempts fit the 90s budget. Calls that
+// can take longer (live SERP, up to 60s) opt out with attemptTimeoutMs: null.
 const DATAFORSEO_ATTEMPT_TIMEOUT_MS = 25_000;
 // Retry idempotent reads on a stalled attempt, a transient 5xx or a 429.
 // Total attempts = retries + 1, all inside the request timeout above.
@@ -140,6 +142,7 @@ function asDataforseoTimeoutError(error: unknown, url: RequestInfo): unknown {
 function createAuthenticatedFetch(
   classify?: DataforseoErrorClassifier,
   maxServerErrorRetries = DATAFORSEO_MAX_RETRIES,
+  attemptTimeoutMs: number | null = DATAFORSEO_ATTEMPT_TIMEOUT_MS,
 ) {
   return async (url: RequestInfo, init?: RequestInit): Promise<Response> => {
     const providerFetch = await getDataforseoFetch();
@@ -163,12 +166,10 @@ function createAuthenticatedFetch(
       const retriesLeft = attempt < maxServerErrorRetries;
       // Only idempotent reads get a per-attempt deadline: billed calls
       // (maxServerErrorRetries 0) are never replayed, so they keep the budget.
-      const attemptSignal = retriesLeft
-        ? AbortSignal.any([
-            signal,
-            AbortSignal.timeout(DATAFORSEO_ATTEMPT_TIMEOUT_MS),
-          ])
-        : signal;
+      const attemptSignal =
+        retriesLeft && attemptTimeoutMs !== null
+          ? AbortSignal.any([signal, AbortSignal.timeout(attemptTimeoutMs)])
+          : signal;
       let response: Response;
       try {
         response = await providerFetch(url, {
@@ -260,6 +261,12 @@ type DataforseoRequestOptions = {
    * a transient 5xx or a 429.
    */
   maxServerErrorRetries?: number;
+  /**
+   * One attempt's deadline before a read is retried; 25s unless given. null
+   * for a call whose honest answer can take longer: cutting it off would bill
+   * the finished call and then run it again.
+   */
+  attemptTimeoutMs?: number | null;
   /** The sandbox host validates requests like production at zero cost. */
   baseUrl?: string;
   signal?: AbortSignal;
@@ -274,6 +281,7 @@ async function requestDataforseo<TTask extends DataforseoTaskLike>(
   const doFetch = createAuthenticatedFetch(
     options.classify,
     options.maxServerErrorRetries,
+    options.attemptTimeoutMs,
   );
   const url = `${options.baseUrl ?? API_BASE}${path}`;
   const response = await doFetch(url, {
@@ -333,6 +341,7 @@ export function dataforseoPostResponse(
   const doFetch = createAuthenticatedFetch(
     options.classify,
     options.maxServerErrorRetries,
+    options.attemptTimeoutMs,
   );
   return doFetch(`${API_BASE}${path}`, {
     method: "POST",
