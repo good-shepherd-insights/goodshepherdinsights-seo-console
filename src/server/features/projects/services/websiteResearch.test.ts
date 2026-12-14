@@ -9,6 +9,7 @@ const {
   listSections,
   listCompetitors,
   listKeywords,
+  spend,
 } = vi.hoisted(() => ({
   generateText:
     vi.fn<
@@ -23,6 +24,7 @@ const {
   listSections: vi.fn(),
   listCompetitors: vi.fn(),
   listKeywords: vi.fn(),
+  spend: vi.fn(),
 }));
 vi.mock("ai", async (importOriginal) => ({
   NoObjectGeneratedError: (await importOriginal<typeof Ai>())
@@ -46,7 +48,9 @@ vi.mock("@/server/lib/chatAgent", () => ({
   requireOpenRouterCostUsd: vi.fn(),
 }));
 vi.mock("@/server/billing/researchSpend", () => ({
-  billResearchSpend: vi.fn(),
+  chargeResearch: vi.fn((_c, _a, _o, work: (spend: unknown) => unknown) =>
+    work(spend),
+  ),
 }));
 vi.mock(
   "@/server/features/project-context/repositories/ProjectContextRepository",
@@ -59,7 +63,6 @@ vi.mock(
 
 import { NoObjectGeneratedError } from "ai";
 import { researchWebsite } from "./websiteResearch";
-import { billResearchSpend } from "@/server/billing/researchSpend";
 import { AppError } from "@/server/lib/errors";
 import { customer } from "@/server/features/ai-visibility/services/aiVisibilityTestFixtures";
 
@@ -88,6 +91,7 @@ const competitor = {
   sourceUrl: "https://rival.com/",
 };
 const overview = "Saved overview".padEnd(3800, ".");
+const savedKeys = ["business_overview", "positioning", "writing_preferences"];
 type ResearchTools = {
   search_competitors: {
     execute: (input: { queries: string[] }) => Promise<unknown>;
@@ -98,9 +102,9 @@ type ResearchTools = {
 };
 
 beforeEach(() => {
-  listSections.mockResolvedValue([
-    { key: "business_overview", content: overview },
-  ]);
+  listSections.mockResolvedValue(
+    savedKeys.map((key) => ({ key, content: overview })),
+  );
   listCompetitors.mockResolvedValue([
     { domain: "saved-rival.com", name: "Saved rival", notes: "User notes" },
   ]);
@@ -149,6 +153,22 @@ const invalidJson = new NoObjectGeneratedError({
 });
 
 describe("researchWebsite", () => {
+  it.each([
+    { billed: true, calls: 1 },
+    { billed: false, calls: 0 },
+  ])(
+    "bills competitor research only when billed is $billed",
+    async ({ billed, calls }) => {
+      listCompetitors.mockResolvedValue([]);
+
+      await researchWebsite("https://saved.com", project, customer, { billed });
+
+      expect(search).toHaveBeenCalled();
+      // Billed, the search's cost counts toward the one research charge.
+      expect(spend).toHaveBeenCalledTimes(calls);
+    },
+  );
+
   it("does no research when all project fields are already saved", async () => {
     expect(
       await researchWebsite("https://saved.com", project, customer),
@@ -421,22 +441,5 @@ describe("researchWebsite", () => {
       researchWebsite("https://saved.com", project, customer),
     ).rejects.toThrow("Website research was incomplete");
     expect(search).toHaveBeenCalledOnce();
-  });
-
-  it("bills Context reads of a site that stays unreadable", async () => {
-    listSections.mockResolvedValue([]);
-    readSite.mockImplementation(
-      async (_site, _pages, usage: { contextCredits: number }) => {
-        usage.contextCredits += 1;
-        return { pages: [] };
-      },
-    );
-
-    await expect(
-      researchWebsite("https://saved.com", project, customer),
-    ).rejects.toThrow(AppError);
-    expect(billResearchSpend).toHaveBeenCalledWith(customer, [
-      expect.objectContaining({ provider: "context", costUsd: 0.0025 }),
-    ]);
   });
 });

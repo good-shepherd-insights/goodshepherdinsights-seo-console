@@ -117,7 +117,8 @@ function ImportKeywordsDialog({
 }) {
   const [text, setText] = useState("");
   const [tag, setTag] = useState("");
-  const [fetchStats, setFetchStats] = useState(true);
+  // Off until the user ticks it: fetching stats uses credits.
+  const [fetchStats, setFetchStats] = useState(false);
   const listId = useId();
   const tagId = useId();
   const statsId = useId();

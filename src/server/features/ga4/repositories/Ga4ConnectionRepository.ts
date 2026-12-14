@@ -40,6 +40,9 @@ async function upsert(input: {
     .onConflictDoUpdate({
       target: ga4Connections.projectId,
       set: {
+        // A different property starts its history sync over.
+        historySyncedThrough: sql`case when ${ga4Connections.propertyId} = ${input.propertyId}
+          then ${ga4Connections.historySyncedThrough} end`,
         organizationId: input.organizationId,
         propertyId: input.propertyId,
         propertyDisplayName: input.propertyDisplayName,

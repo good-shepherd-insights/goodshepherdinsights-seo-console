@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/client/components/ui/table";
+import { AGENT_CONNECTIONS_QUERY_KEY } from "@/client/features/agents/useAgentStatuses";
 import { useOrganizations } from "@/client/features/settings/useOrganizations";
 import { captureClientEvent } from "@/client/lib/posthog";
 import {
@@ -42,20 +43,16 @@ export function McpConnectionsSettings() {
   const disconnectMutation = useMutation({
     mutationFn: (connection: McpConnection) =>
       revokeMcpConnection({
-        data:
-          connection.kind === "oauth"
-            ? { kind: "oauth", grantId: connection.id }
-            : {
-                kind: "stripe",
-                organizationId: connection.organizationId,
-                stripeAccountId: connection.stripeAccountId,
-              },
+        data: { grantId: connection.id },
       }),
-    onSuccess: (_, connection) => {
-      captureClientEvent("mcp:connection_revoked", { kind: connection.kind });
+    onSuccess: () => {
+      captureClientEvent("mcp:connection_revoked", { kind: "oauth" });
       toast.success("Agent disconnected");
       setDisconnecting(null);
       void queryClient.invalidateQueries({ queryKey: ["mcpConnections"] });
+      void queryClient.invalidateQueries({
+        queryKey: AGENT_CONNECTIONS_QUERY_KEY,
+      });
     },
   });
 
@@ -63,8 +60,8 @@ export function McpConnectionsSettings() {
     <section className="space-y-3">
       <SectionHeader title="Connected agents" />
       <p className="text-sm">
-        AI clients signed in to {PRODUCT_NAME} with OAuth or added through
-        Stripe Projects.
+        AI tools like ChatGPT, Claude and Cursor that you signed in to{" "}
+        {PRODUCT_NAME}.
       </p>
 
       <QueryState
@@ -134,9 +131,7 @@ export function McpConnectionsSettings() {
           onClose={() => setDisconnecting(null)}
           onConfirm={() => disconnectMutation.mutate(disconnecting)}
         >
-          {disconnecting.kind === "oauth"
-            ? `It will have to sign in to ${PRODUCT_NAME} again.`
-            : "Stripe can't create new keys, and the keys it created stop working."}
+          {`It will have to sign in to ${PRODUCT_NAME} again.`}
         </ConfirmDialog>
       ) : null}
     </section>

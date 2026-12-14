@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { KeywordAreaService } from "@/server/features/keywords/services/KeywordAreaService";
 import { createServerFn } from "@tanstack/react-start";
 import {
   deleteSavedKeywordTagSchema,
@@ -16,6 +18,7 @@ import { KeywordResearchService } from "@/server/features/keywords/services/Keyw
 import { KeywordSuggestionService } from "@/server/features/keywords/services/KeywordSuggestionService";
 import { recordResearchStep } from "@/server/features/activation/researchActivation";
 import { requireProjectContext } from "@/serverFunctions/middleware";
+import { savedResult } from "@/server/features/saved-results/savedResult";
 import { resolveMarket } from "@/shared/keyword-locations";
 
 function shouldUseKeywordE2eFixtures() {
@@ -40,10 +43,31 @@ export const researchKeywords = createServerFn({ method: "POST" })
       return fixtures.getKeywordResearchFixture(input);
     }
 
-    const result = await KeywordResearchService.research(input, context);
+    const { cacheKey } = await KeywordResearchService.planResearch(
+      input,
+      context,
+    );
+    const result = await savedResult({
+      kind: "keyword_research",
+      context,
+      target: input.keywords.join(", "),
+      request: cacheKey,
+      market: input,
+      fetch: () => KeywordResearchService.research(input, context),
+      keep: (research) => research.rows.length > 0,
+    });
     await recordResearchStep(context.projectId, "keywords");
     return result;
   });
+
+// Where a new search starts: the project's last search area, else its market
+// and the business's state. Reads stored data only.
+export const getKeywordArea = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(z.object({ projectId: z.string().min(1) }))
+  .handler(({ context }) =>
+    KeywordAreaService.getDefaultArea(context.projectId, context.project),
+  );
 
 export const saveKeywords = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
@@ -129,16 +153,22 @@ export const refreshSavedKeywordMetrics = createServerFn({ method: "POST" })
 export const getSerpAnalysis = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(serpAnalysisSchema)
-  .handler(async ({ data, context }) =>
-    KeywordResearchService.getSerpAnalysis(
-      {
-        ...data,
-        ...resolveMarket(data, context.project),
-        projectId: context.projectId,
-      },
+  .handler(async ({ data, context }) => {
+    const input = {
+      ...data,
+      ...resolveMarket(data, context.project),
+      projectId: context.projectId,
+    };
+    return savedResult({
+      kind: "serp",
       context,
-    ),
-  );
+      target: input.keyword,
+      request: input,
+      fetch: () => KeywordResearchService.getSerpAnalysis(input, context),
+      // DataForSEO reports "no results" transiently.
+      keep: (result) => result.items.length > 0,
+    });
+  });
 
 /** Searches worth running for the project: free, from saved topics and Search Console. */
 export const getKeywordSuggestions = createServerFn({ method: "POST" })

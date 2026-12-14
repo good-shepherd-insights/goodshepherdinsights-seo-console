@@ -42,6 +42,7 @@ export function Ga4ConnectCard({
     return (
       <CardShell
         title="Google Analytics"
+        sam="Google Analytics"
         icon={<GoogleAnalyticsLogo className="size-5" />}
       >
         <EmptyState

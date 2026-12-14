@@ -1,5 +1,13 @@
 import { sql } from "drizzle-orm";
-import { index, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  doublePrecision,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 import { organization } from "./better-auth-schema";
 import { projects } from "./app.schema";
 
@@ -20,13 +28,21 @@ export const gscConnections = pgTable(
     organizationId: text("organization_id")
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
-    // Stored verbatim from sites.list — "sc-domain:example.com" or
-    // "https://example.com/". Never normalize; GSC matches it byte-for-byte.
+    // Stored verbatim from sites.list — "sc-domain:example.com",
+    // "https://example.com/", or "sc-creator-profile:...". Never normalize;
+    // GSC matches it byte-for-byte.
     siteUrl: text("site_url").notNull(),
+    // Populated from sites.list `platformProperty` for social/video properties
+    // (e.g. platform "youtube", handle "@channel"); null for website properties.
+    platform: text("platform"),
+    platformHandle: text("platform_handle"),
     // Whose google-search-console grant getAccessToken should use.
     connectedByUserId: text("connected_by_user_id").notNull(),
     gscAccountId: text("gsc_account_id"),
     connectedAccountEmail: text("connected_account_email"),
+    // The last day the daily history sync kept (googleHistory.ts); null until
+    // its first run, and again when the property changes.
+    historySyncedThrough: text("history_synced_through"),
     createdAt: text("created_at").notNull().default(isoNow),
     updatedAt: text("updated_at").notNull().default(isoNow),
   },
@@ -34,5 +50,31 @@ export const gscConnections = pgTable(
     // One selected property per project in v1; switching replaces the row.
     uniqueIndex("gsc_connections_project_idx").on(table.projectId),
     index("gsc_connections_organization_idx").on(table.organizationId),
+  ],
+);
+
+// Search Console clicks per day, page and query, kept by the daily collector
+// (googleHistory.ts) so history outlives Google's 16 months. Unlike the
+// other history tables a day's row is updated in place: Google revises its
+// last few days, and the final figure replaces the provisional one.
+export const gscDaily = pgTable(
+  "gsc_daily",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    page: text("page").notNull(),
+    query: text("query").notNull(),
+    clicks: integer("clicks").notNull(),
+    impressions: integer("impressions").notNull(),
+    ctr: doublePrecision("ctr").notNull(),
+    position: doublePrecision("position").notNull(),
+    capturedAt: text("captured_at").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.projectId, table.date, table.page, table.query],
+    }),
   ],
 );

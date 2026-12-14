@@ -7,7 +7,7 @@ A site audit crawls your website and checks every page it reads for SEO issues, 
 
 ## Start an audit
 
-1. Open **Site Audit** in the project sidebar, under My Site.
+1. Open **Site Audit** in the project sidebar, under Site Tools.
 2. Enter the URL to start from. A bare domain like `example.com` works.
 3. Set **Max pages**. The default is 50.
 4. Turn on any options you want:
@@ -80,10 +80,10 @@ Hosted accounts also have a cap on the total size of the audits they keep. If yo
 ## Credits
 
 - **Crawling and checking pages:** no credits.
-- **Lighthouse:** up to about $0.14 per audit.
-- **Render JavaScript:** the form shows "Costs up to" a dollar amount before you start, about $1.28 per 1,000 pages. You need that much in credits to start. If the cost runs higher than expected, the audit stops.
+- **Lighthouse:** up to about $0.36 per audit.
+- **Render JavaScript:** the form shows "Costs up to" a dollar amount before you start, about $3.50 per 1,000 pages. You need that much in credits to start. If the cost runs higher than expected, the audit stops.
 
-The dashboard's **Scan my website** turns both on, so it uses a few cents of credits.
+The dashboard's **Scan my website** turns both on for up to 50 pages, so it uses up to about $0.54 of credits.
 
 ## Use your assistant
 

@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from "@/shared/branding";
 import {
   AuthorizationError,
+  GrantType,
   OAuthError,
   OAuthProvider,
   authorizationErrorRedirect,
@@ -39,16 +40,7 @@ import { asksForChatGptSignIn } from "@/shared/chatgpt-sign-in";
 import { normalizeClientRegistrationRequest } from "@/server/mcp/oauth-registration";
 import { resolveHostedContext } from "@/middleware/ensure-user/hosted";
 import { handleMcpApiKeyRequest } from "@/server/mcp/api-key-auth";
-import {
-  unauthenticated,
-  notFound,
-  rateLimited,
-  forbidden,
-  projectDefault,
-  serviceUnavailable,
-  crawlTargetBlocked,
-  authConfigMissing,
-} from "@/shared/errors";
+import { AgentSignIns } from "@/server/mcp/agent-sign-ins";
 
 const OAUTH_TOKEN_PATH = "/api/auth/oauth2/token";
 const OAUTH_REGISTER_PATH = "/api/auth/oauth2/register";
@@ -227,6 +219,12 @@ async function handleOAuthConsentResponse(
   }
 
   if (!body.data.accept) {
+    await recordFailedSignIn(
+      request,
+      oauth,
+      authRequest,
+      "Sign-in was declined",
+    );
     return jsonResponse({
       redirectTo: authorizationErrorRedirect(
         authRequest,
@@ -245,6 +243,12 @@ async function handleOAuthConsentResponse(
   try {
     scopes = getGrantedMcpScopes(authRequest.scope);
   } catch (error) {
+    await recordFailedSignIn(
+      request,
+      oauth,
+      authRequest,
+      "The agent asked for access we don’t offer",
+    );
     return jsonResponse(
       {
         error: error instanceof Error ? error.message : "Invalid OAuth scopes",
@@ -253,14 +257,47 @@ async function handleOAuthConsentResponse(
     );
   }
 
-  const redirectTo = await completeMcpGrant({
-    request,
-    oauth,
-    authRequest,
-    scopes,
-    context,
-  });
+  let redirectTo: string;
+  try {
+    redirectTo = await completeMcpGrant({
+      request,
+      oauth,
+      authRequest,
+      scopes,
+      context,
+    });
+  } catch (error) {
+    await recordFailedSignIn(
+      request,
+      oauth,
+      authRequest,
+      "Something went wrong finishing the sign-in",
+    );
+    throw error;
+  }
   return jsonResponse({ redirectTo });
+}
+
+// A sign-in that did not end in a grant, for the agent list on /ai. Only for
+// a signed-in person: there is no one to show it to otherwise.
+async function recordFailedSignIn(
+  request: Request,
+  oauth: OAuthHelpers,
+  authRequest: AuthRequest,
+  failureReason: string,
+) {
+  const context = await resolveContextForConsent(request).catch(() => null);
+  if (!context) return;
+  await AgentSignIns.recordAgentSignIn({
+    userId: context.userId,
+    organizationId: context.organizationId,
+    clientId: authRequest.clientId,
+    clientName: (
+      await oauth.lookupClient(authRequest.clientId).catch(() => null)
+    )?.clientName,
+    redirectUri: authRequest.redirectUri,
+    failureReason,
+  });
 }
 
 // The provider sets OAUTH_PROVIDER on the env it hands the default handler,
@@ -345,7 +382,13 @@ function createProvider(appFetch: AppFetch, resource: string) {
       scopes_supported: [MCP_SCOPE],
       resource_name: `${PRODUCT_NAME} MCP`,
     },
-    tokenExchangeCallback: ({ props, requestedScope }) => {
+    tokenExchangeCallback: async ({
+      grantType,
+      grantId,
+      userId,
+      props,
+      requestedScope,
+    }) => {
       if (!requestedScope.includes(MCP_SCOPE)) {
         throw new OAuthError("invalid_scope", {
           description: "The mcp scope is required",
@@ -354,6 +397,20 @@ function createProvider(appFetch: AppFetch, resource: string) {
 
       const authContext =
         workersOAuthMcpPropsSchema.parse(props)[MCP_AUTH_CONTEXT_PROP];
+      // Collecting or refreshing tokens restarts the grant's idle window
+      // (refreshTokenIdleTTL), so the agent list on /ai knows when it lapses.
+      if (
+        grantType === GrantType.AUTHORIZATION_CODE ||
+        grantType === GrantType.REFRESH_TOKEN
+      ) {
+        await AgentSignIns.recordAgentTokens({
+          userId,
+          grantId,
+          expiresAt: new Date(
+            Date.now() + MCP_REFRESH_TOKEN_TTL_SECONDS * 1000,
+          ),
+        });
+      }
       return {
         accessTokenProps: createWorkersOAuthMcpProps({
           ...authContext,

@@ -3,7 +3,6 @@ import { requireOrgPermission } from "@/server/auth/org-gate";
 import { completeOnboardingFromAgent } from "@/server/features/activation/mcpActivation";
 import { ProjectService } from "@/server/features/projects/services/ProjectService";
 import { AppError } from "@/server/lib/errors";
-import { forbidden, jsonRequired } from "@/shared/errors";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { isHostedMcpClient, type ToolContext } from "@/server/mcp/context";
@@ -78,7 +77,10 @@ export const createProjectTool = {
     // out of error reporting while still naming the bad field.
     const parsedInput = createProjectSchema.safeParse(args);
     if (!parsedInput.success) {
-      throw new AppError(jsonRequired.code, jsonRequired.message);
+      throw new AppError(
+        "VALIDATION_ERROR",
+        z.prettifyError(parsedInput.error),
+      );
     }
     const input = parsedInput.data;
     const project = await ProjectService.createProject(

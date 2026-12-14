@@ -53,12 +53,15 @@ export function TableBulkActionButton({
   onClick,
   disabled,
   variant = "default",
+  pressed,
 }: {
   icon?: ReactNode;
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
   variant?: "default" | "danger";
+  /** For an action that toggles something open, such as a panel. */
+  pressed?: boolean;
 }) {
   return (
     <Button
@@ -66,10 +69,11 @@ export function TableBulkActionButton({
       size="sm"
       onClick={onClick}
       disabled={disabled}
+      aria-pressed={pressed}
       className={
         variant === "danger"
           ? "text-destructive hover:bg-destructive/10 hover:text-destructive"
-          : undefined
+          : "aria-pressed:bg-primary/10 aria-pressed:text-primary"
       }
     >
       {icon}

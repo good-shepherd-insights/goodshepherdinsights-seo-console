@@ -23,16 +23,21 @@ import {
 
 export type OverviewCard = {
   key: OverviewCardId;
-  hasData: boolean;
   node: ReactNode;
 };
 
 const CARD_NAMES: Record<OverviewCardId, string> = {
-  newQueries: "New keywords",
-  gsc: "Google Search Console",
-  ga4: "Google Analytics",
+  keywordResearch: "Keyword research",
+  domainOverview: "Domain overview",
+  competitors: "Competitors",
+  rankTracking: "Rank tracking",
+  localSeo: "Local SEO",
+  backlinks: "Backlinks",
   audit: "Site health",
-  backlinks: "New backlinks",
+  gsc: "GSC",
+  ga4: "Google Analytics",
+  newQueries: "New keywords",
+  savedKeywords: "Saved keywords",
 };
 
 // The whole card still drags; the handle shows that it can.
@@ -133,15 +138,16 @@ export function OverviewCardGrid({
 
   const ordered = orderOverviewCards(cards, orderQuery.data ?? null);
   const visibleIds = ordered.map((card) => card.key);
+  // A saved order from before a card existed lacks it: the save needs every id.
+  const base = [...(orderQuery.data ?? []), ...visibleIds];
   const completeOrder = [
-    ...visibleIds,
-    ...overviewCardIdSchema.options.filter((id) => !visibleIds.includes(id)),
+    ...new Set([...base, ...overviewCardIdSchema.options]),
   ];
 
   const moveCard = (from: number, to: number) => {
     const next = [...visibleIds];
     next.splice(to, 0, ...next.splice(from, 1));
-    save.mutate(mergeOverviewCardOrder(orderQuery.data ?? completeOrder, next));
+    save.mutate(mergeOverviewCardOrder(completeOrder, next));
   };
 
   if (orderQuery.isPending) {

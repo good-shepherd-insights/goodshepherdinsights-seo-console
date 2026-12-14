@@ -34,13 +34,16 @@ export const EXCLUDED_TABLES = new Set([
   "organization",
   "member",
   "invitation",
+  "member_projects",
+  "invitation_projects",
   "guest_accounts",
+  // Sign-ins of agents to this install's own MCP server; the Gateway serves
+  // MCP itself.
+  "agent_connections",
   // Hosted-only billing, sign-up analytics and account erasure.
   "billing_customer_status",
   "user_signup_campaigns",
   "account_deletion_requests",
-  "stripe_projects_grant",
-  "stripe_projects_resource",
   // Made with this install's own Google client. Members connect Google again
   // on the Gateway.
   "gsc_connections",
@@ -68,11 +71,6 @@ export const transferCommandSchema = z.discriminatedUnion("command", [
     users: z.array(transferUserSchema).max(10_000),
   }),
   z.object({ command: z.literal("rows"), ...importRowsSchema.shape }),
-  z.object({
-    command: z.literal("chat"),
-    sessionId: z.string().min(1),
-    messages: z.array(z.unknown()).min(1).max(500),
-  }),
   z.object({ command: z.literal("finish") }),
 ]);
 

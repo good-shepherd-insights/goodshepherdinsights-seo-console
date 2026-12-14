@@ -15,53 +15,27 @@ export type BillingTab = (typeof BILLING_TABS)[number]["value"];
 export type PlanStatus = "free" | "paid";
 
 export const AUTUMN_PAID_PLAN_ID = "base-plan";
-// Sold as Growth and Ultimate. The constants keep upstream's names so merges stay clean.
-export const AUTUMN_PRO_PLAN_ID = "growth-plan";
-export const AUTUMN_AGENCY_PLAN_ID = "ultimate-plan";
-// The tiers billed yearly, at ten months' price. Credits still refill monthly.
-export const AUTUMN_PAID_ANNUAL_PLAN_ID = "base-plan-annual";
-export const AUTUMN_PRO_ANNUAL_PLAN_ID = "pro-plan-annual";
-export const AUTUMN_AGENCY_ANNUAL_PLAN_ID = "agency-plan-annual";
-/** The plans the app sells through checkout. */
-export const CHECKOUT_PLAN_IDS = [
-  AUTUMN_PAID_PLAN_ID,
-  AUTUMN_PRO_PLAN_ID,
-  AUTUMN_AGENCY_PLAN_ID,
-  AUTUMN_PAID_ANNUAL_PLAN_ID,
-  AUTUMN_PRO_ANNUAL_PLAN_ID,
-  AUTUMN_AGENCY_ANNUAL_PLAN_ID,
-] as const;
+/** The one Plan the app sells through checkout. */
+export const CHECKOUT_PLAN_IDS = [AUTUMN_PAID_PLAN_ID] as const;
 export type CheckoutPlanId = (typeof CHECKOUT_PLAN_IDS)[number];
-// The monthly plans by price, cheapest first. Moving up to a pricier tier is
-// self-serve. Moving down goes through support: a downgrade after spending
-// the bigger plan's credits would buy them at the smaller plan's price.
-const MONTHLY_PLANS_BY_PRICE: readonly string[] = [
-  AUTUMN_PAID_PLAN_ID,
-  AUTUMN_PRO_PLAN_ID,
-  AUTUMN_AGENCY_PLAN_ID,
-];
-const UPGRADE_PLAN_IDS: readonly string[] = [
-  AUTUMN_PRO_PLAN_ID,
-  AUTUMN_AGENCY_PLAN_ID,
-];
-
-/** Whether the plan is one the app can upgrade from. Checkout sells annual
- *  plans to organizations without a plan; a change to or from one, like a
- *  plan granted by hand, goes through support. */
+// The Plan changes through the app's plan page; hand-granted plans change
+// through support.
 export function isMonthlyPlan(planId: string | null) {
-  return planId !== null && MONTHLY_PLANS_BY_PRICE.includes(planId);
+  return planId === AUTUMN_PAID_PLAN_ID;
 }
 
-export function canUpgradePlan(fromPlanId: string | null, toPlanId: string) {
-  const from =
-    fromPlanId === null ? -1 : MONTHLY_PLANS_BY_PRICE.indexOf(fromPlanId);
-  return (
-    from !== -1 &&
-    UPGRADE_PLAN_IDS.includes(toPlanId) &&
-    MONTHLY_PLANS_BY_PRICE.indexOf(toPlanId) > from
-  );
-}
 export const AUTUMN_SEO_DATA_TOP_UP_PLAN_ID = "credit-top-up";
+// The same credits, at the Plan's pack discounts (PLAN_TOP_UP_DISCOUNTS).
+export const AUTUMN_PLAN_TOP_UP_PLAN_ID = "credit-top-up-plan";
+export const TOP_UP_PLAN_IDS: readonly string[] = [
+  AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
+  AUTUMN_PLAN_TOP_UP_PLAN_ID,
+];
+// SAM, sold to Free and Plan users: its own monthly SAM credits.
+export const AUTUMN_SAM_ADDON_PLAN_ID = "sam-addon";
+// New accounts: $1 once for $4 of credits on top of Free's $1, $5 in all.
+export const AUTUMN_STARTER_OFFER_PLAN_ID = "starter-offer";
+export const FREE_PLAN_LIMITS = { users: 1, projects: 1 } as const;
 export const AUTUMN_PAID_PLAN_FEATURE_ID = "paid_plan";
 // Granted by both the free plan (now the Autumn Default, so every non-paid
 // user gets it) and the paid plans. It opens every feature.
@@ -70,26 +44,36 @@ export const AUTUMN_MANAGED_ACCESS_FEATURE_ID = "managed_service_access";
 // from these (monthly usage_credits first, then rolled-over topup_credits).
 export const AUTUMN_SEO_DATA_BALANCE_FEATURE_ID = "usage_credits";
 export const AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID = "topup_credits";
+// SAM's own AI credit system, priced per model by Autumn (trackTokens).
+export const AUTUMN_SAM_CREDITS_FEATURE_ID = "sam_ai_credits";
 export const AUTUMN_SEO_DATA_CREDITS_PER_USD = 1000;
-const SEO_DATA_COST_MARKUP = 1.28;
+const SEO_DATA_COST_MARKUP = 3.5;
 export const LOW_CREDITS_THRESHOLD_USD = 0.25;
 
 export const TOP_UP_MIN_USD = 5;
 export const TOP_UP_MAX_USD = 5000;
-// What a bulk top-up saves. Autumn charges the price: these mirror the volume
-// tiers on its credit-top-up plan, so change both together.
-export const TOP_UP_DISCOUNTS = [
-  { minUsd: 5000, percent: 10 },
-  { minUsd: 2500, percent: 8 },
-  { minUsd: 1000, percent: 6 },
-  { minUsd: 500, percent: 4 },
-  { minUsd: 100, percent: 2 },
+// What a pack saves on the Plan; Free pays face value. Autumn charges the
+// price: these mirror the volume tiers on its credit-top-up-plan plan, so
+// change both together. Credits sell at cost x SEO_DATA_COST_MARKUP.
+const PLAN_TOP_UP_DISCOUNTS = [
+  { minUsd: 1000, percent: 12 },
+  { minUsd: 500, percent: 10 },
+  { minUsd: 100, percent: 8 },
+  { minUsd: 0, percent: 5 },
 ] as const;
+/** "5% to 12%": what the Plan's packs save, smallest to largest. */
+export const PLAN_TOP_UP_DISCOUNT_RANGE = `${PLAN_TOP_UP_DISCOUNTS.at(-1)?.percent}% to ${PLAN_TOP_UP_DISCOUNTS[0].percent}%`;
 
-export function topUpPrice(creditsUsd: number) {
-  const percentOff =
-    TOP_UP_DISCOUNTS.find((tier) => creditsUsd >= tier.minUsd)?.percent ?? 0;
+export function topUpPrice(creditsUsd: number, onPlan: boolean) {
+  const percentOff = onPlan
+    ? (PLAN_TOP_UP_DISCOUNTS.find((tier) => creditsUsd >= tier.minUsd)
+        ?.percent ?? 0)
+    : 0;
   return { percentOff, priceUsd: (creditsUsd * (100 - percentOff)) / 100 };
+}
+
+export function topUpPlanId(onPlan: boolean) {
+  return onPlan ? AUTUMN_PLAN_TOP_UP_PLAN_ID : AUTUMN_SEO_DATA_TOP_UP_PLAN_ID;
 }
 
 // Auto-reload: Autumn buys top-up credits with the saved card whenever the
@@ -150,10 +134,6 @@ export const autoReloadSettingsSchema = z
   });
 export type AutoReloadSettings = z.infer<typeof autoReloadSettingsSchema>;
 
-// DataForSEO's raw price for one Google Ads search_volume live call (up to
-// 1,000 keywords). Local keyword research adds one call to each search.
-export const LOCAL_VOLUME_COST_USD = 0.09;
-
 // Passed through to Stripe's checkout.sessions.create so checkout collects the
 // legal business name, tax ID (EU VAT etc.), and full billing address — makes
 // invoices valid for business customers. Display only, no Stripe Tax. Stripe
@@ -164,7 +144,7 @@ export const AUTUMN_CHECKOUT_SESSION_PARAMS = {
   customer_update: { name: "auto", address: "auto" },
 } as const;
 
-export function roundUsdForBilling(value: number) {
+function roundUsdForBilling(value: number) {
   return Math.round(value * 100000) / 100000;
 }
 

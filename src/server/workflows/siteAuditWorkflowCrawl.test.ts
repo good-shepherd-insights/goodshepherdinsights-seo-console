@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- every crawl-chunk behavior is tested against the one set of mocks below */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CrawledPageResult } from "@/server/lib/audit/types";
 
@@ -14,13 +15,21 @@ const mocks = vi.hoisted(() => ({
   sleepUntil: vi.fn(),
   getCrawlThrottle: vi.fn(),
   saveCrawlThrottle: vi.fn(),
-  renderPage: vi.fn<typeof RenderedPageService.renderPage>(),
+  renderPage:
+    vi.fn<
+      (url: string, options: { usage: RenderUsage }) => Promise<RenderedPage>
+    >(),
 }));
 vi.mock("cloudflare:workers", () => ({
   env: { CONTEXT_API_KEY: "context-test-key" },
 }));
-vi.mock("@/server/lib/audit/rendered-page", () => ({
-  RenderedPageService: { renderPage: mocks.renderPage },
+// One page's worst case: a Cloudflare attempt and a Context credit.
+const PAGE_WORST_USD = 0.0014;
+vi.mock("@/server/lib/audit/renderers", () => ({
+  createRenderer: async ({ usage }: { usage: RenderUsage }) => ({
+    render: (url: string) => mocks.renderPage(url, { usage }),
+    maxUsdPerPage: 0.0014,
+  }),
 }));
 vi.mock("cloudflare:workflows", () => ({
   NonRetryableError: class extends Error {},
@@ -45,25 +54,26 @@ vi.mock("@/server/lib/audit/ids", () => ({
 
 import { runCrawlPhase } from "@/server/workflows/siteAuditWorkflowCrawl";
 import { parseRobotsTxt } from "@/server/lib/audit/discovery";
-import type { RenderedPageService } from "@/server/lib/audit/rendered-page";
-import {
-  estimateRenderingCredits,
-  renderUsageCredits,
-} from "@/shared/audit-rendering";
+import type { RenderedPage } from "@/server/lib/audit/renderers/types";
+import { creditsForProviderUsd } from "@/shared/billing";
+import { renderUsageCredits, type RenderUsage } from "@/shared/prices";
 
 const ORIGIN = "https://example.com";
 const HTML = "<html><title>A page</title><body><h1>A page</h1></body></html>";
 let saved: CrawledPageResult[];
 let urls: string[];
-let renderUsage: { cloudflareAttempts: number; contextCredits: number };
+let renderUsage: RenderUsage;
 
 beforeEach(async () => {
-  // Load the lazy HTML parser before advancing the fake network clock.
+  // Load the lazily imported parser and browser modules before advancing the
+  // fake network clock: an import still loading when the clock jumps lets the
+  // timers run out early and leaves the crawl waiting on a frozen clock.
   await import("@/server/lib/audit/page-analyzer");
+  await import("@/server/lib/audit/renderers");
   vi.useFakeTimers();
   vi.setSystemTime(0);
   saved = [];
-  renderUsage = { cloudflareAttempts: 0, contextCredits: 0 };
+  renderUsage = { usd: 0 };
   let checkpoint: unknown;
   mocks.getCrawlThrottle.mockImplementation(async () =>
     structuredClone(checkpoint),
@@ -184,7 +194,9 @@ describe("crawl pacing and cooldowns", () => {
     expect(peak).toBe(2);
   });
 
-  it("slows down after a 429 and speeds back up once the site keeps serving", async () => {
+  // Hostinger served every page at the slowed pace and refused pages again
+  // once the crawl sped back up, so the pace holds for the rest of the audit.
+  it("slows down after a 429 and stays slow while the site keeps serving", async () => {
     const starts: number[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
       starts.push(Date.now());
@@ -198,8 +210,7 @@ describe("crawl pacing and cooldowns", () => {
     expect(await result).toEqual({ pagesCrawled: 100, completed: true });
     expect(starts[1]).toBe(30_000);
     const gaps = starts.slice(1).map((at, i) => at - starts[i]);
-    expect(gaps.slice(1, 15).every((gap) => gap >= 2_000)).toBe(true);
-    expect(gaps.slice(-20).every((gap) => gap < 2_000)).toBe(true);
+    expect(gaps.slice(1).every((gap) => gap >= 2_000)).toBe(true);
     expect(saved.every((page) => page.fetchClass === "ok")).toBe(true);
     expect(mocks.claimChunk.mock.calls.length).toBeGreaterThan(1);
   });
@@ -353,18 +364,14 @@ describe("rendering usage", () => {
   it("sums what every chunk rendered for the audit's one settlement", async () => {
     serve(() => 200);
     mocks.renderPage.mockImplementation(async (_url, { usage }) => {
-      usage.cloudflareAttempts += 1;
-      usage.contextCredits += 1;
+      usage.usd += 0.001;
       return { html: HTML, status: 200 };
     });
     // 250 pages take two chunks of at most 200.
     const run = crawl(250, true);
     await vi.runAllTimersAsync();
     await run;
-    expect(renderUsage).toEqual({
-      cloudflareAttempts: 250,
-      contextCredits: 250,
-    });
+    expect(renderUsage.usd).toBeCloseTo(0.25);
   });
 });
 
@@ -388,11 +395,10 @@ describe("rendering credit hold", () => {
   it("stops before rendering could cost more than the hold", async () => {
     serve(() => 200);
     mocks.renderPage.mockImplementation(async (_url, { usage }) => {
-      usage.cloudflareAttempts += 1;
-      usage.contextCredits += 1;
+      usage.usd += PAGE_WORST_USD;
       return { html: HTML, status: 200 };
     });
-    const credits = estimateRenderingCredits(10).high;
+    const credits = creditsForProviderUsd(10 * PAGE_WORST_USD);
     const run = crawl(100, true, undefined, { deadlineAt: Infinity, credits });
     await vi.runAllTimersAsync();
     expect(await run).toMatchObject({

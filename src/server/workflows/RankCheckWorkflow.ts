@@ -1,24 +1,9 @@
+/* eslint-disable max-lines -- the rank check workflow and its steps stay together */
 import {
   WorkflowEntrypoint,
   type WorkflowEvent,
   type WorkflowStep,
 } from "cloudflare:workers";
-import {
-  insufficientCredits,
-  serviceUnavailable,
-  serviceTaskMissing,
-  urlInvalid,
-  domainInvalid,
-  crawlTargetBlocked,
-  forbidden,
-  notImplemented,
-  jsonRequired,
-  domainRequired,
-  unauthenticated,
-  notFound,
-  rateLimited,
-  authConfigMissing,
-} from "@/shared/errors";
 import { NonRetryableError } from "cloudflare:workflows";
 import { withPgClient } from "@/db";
 import { yieldingStep } from "@/server/workflows/yieldingStep";
@@ -27,8 +12,12 @@ import {
   type BillingCustomerContext,
 } from "@/server/billing/subscription";
 import { RankTrackingRepository } from "@/server/features/rank-tracking/repositories/RankTrackingRepository";
+import { BlockReportService } from "@/server/features/reports/services/BlockReportService";
 import { failRunIfActive } from "@/server/features/rank-tracking/services/rankCheckRunGuards";
-import { runQueuedCheck } from "@/server/workflows/rankCheckPaths";
+import {
+  runQueuedCheck,
+  SINGLE_ATTEMPT_STEP_CONFIG,
+} from "@/server/workflows/rankCheckPaths";
 import {
   READ_WINDOW_MS,
   retryRankChecks,
@@ -439,8 +428,12 @@ export class RankCheckWorkflow extends WorkflowEntrypoint<
       }
 
       try {
-        await pgStep(step, "resolve-goto-urls", FREE_STEP_CONFIG, () =>
-          resolveRunGotoUrls(runId),
+        // Metered, so it runs once like the other paid steps.
+        await pgStep(
+          step,
+          "resolve-goto-urls",
+          SINGLE_ATTEMPT_STEP_CONFIG,
+          () => resolveRunGotoUrls(client, runId),
         );
       } catch (error) {
         // The positions are saved and the goto links still work, so this
@@ -462,6 +455,25 @@ export class RankCheckWorkflow extends WorkflowEntrypoint<
           batchError,
         }),
       );
+
+      // Templates set to make a report every month make it now, from the
+      // fresh ranks. A report that can't be made never fails the check.
+      await pgStep(step, "monthly-reports", FREE_STEP_CONFIG, async () => {
+        const run = await RankTrackingRepository.getRunById(runId);
+        if (run?.status !== "completed") return null;
+        try {
+          await BlockReportService.makeMonthlyReports({
+            projectId,
+            organizationId: billingCustomer.organizationId,
+            userId: billingCustomer.userId,
+          });
+        } catch (error) {
+          console.warn(
+            `[rank-check] ${runId} monthly reports not made: ${describeError(error)}`,
+          );
+        }
+        return null;
+      });
     } catch (error) {
       // Cloudflare resets the Workflow's Durable Object on a deploy or its own
       // restarts. The engine replays the run from its last finished step and

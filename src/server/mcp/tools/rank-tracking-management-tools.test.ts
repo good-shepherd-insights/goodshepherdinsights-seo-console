@@ -3,17 +3,20 @@ import { z } from "zod";
 import { AppError } from "@/server/lib/errors";
 import { addRankTrackingKeywordsTool } from "./add-rank-tracking-keywords";
 import { createRankTrackerTool } from "./create-rank-tracker";
+import { estimateRankTrackerCostTool } from "./estimate-rank-tracker-cost";
 import { getRankTrackerTool } from "./get-rank-tracker";
 import { runRankTrackerTool } from "./run-rank-tracker";
 import { makeToolContext, textContent } from "./tool-test-support";
 
 const mocks = vi.hoisted(() => ({
-  getProjectForOrganization: vi.fn(),
+  getAccessibleProject: vi.fn(),
   createConfig: vi.fn(),
   getTracker: vi.fn(),
   addKeywords: vi.fn(),
   refreshKeywordMetrics: vi.fn(),
   triggerCheck: vi.fn(),
+  estimateCost: vi.fn(),
+  isHosted: vi.fn(),
   captureServerEvent: vi.fn(),
   waitUntil: vi.fn(),
 }));
@@ -24,7 +27,7 @@ vi.mock("cloudflare:workers", () => ({
 }));
 vi.mock("@/server/features/projects/services/ProjectService", () => ({
   ProjectService: {
-    getProjectForOrganization: mocks.getProjectForOrganization,
+    getAccessibleProject: mocks.getAccessibleProject,
   },
 }));
 vi.mock("@/server/features/rank-tracking/services/RankTrackingService", () => ({
@@ -34,7 +37,12 @@ vi.mock("@/server/features/rank-tracking/services/RankTrackingService", () => ({
     addKeywords: mocks.addKeywords,
     refreshKeywordMetrics: mocks.refreshKeywordMetrics,
     triggerCheck: mocks.triggerCheck,
+    estimateCost: mocks.estimateCost,
   },
+}));
+vi.mock("@/server/lib/runtime-env", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isHostedServerAuthMode: mocks.isHosted,
 }));
 vi.mock("@/server/lib/posthog", () => ({
   captureServerEvent: mocks.captureServerEvent,
@@ -55,7 +63,7 @@ const createdConfig = {
 
 describe("rank tracking management MCP tools", () => {
   beforeEach(() => {
-    mocks.getProjectForOrganization.mockResolvedValue({
+    mocks.getAccessibleProject.mockResolvedValue({
       id: projectId,
       domain: "openseo.so",
       locationCode: 2840,
@@ -122,6 +130,44 @@ describe("rank tracking management MCP tools", () => {
       results: { rows: [{ googleSerpUrl: url }] },
     });
   });
+
+  it.each([
+    { hosted: true, dollars: false },
+    { hosted: false, dollars: true },
+  ])(
+    "quotes a rank check in credits, with dollars only self-hosted (hosted: $hosted)",
+    async ({ hosted, dollars }) => {
+      mocks.isHosted.mockResolvedValue(hosted);
+      mocks.estimateCost.mockResolvedValue({
+        costUsd: 0.034,
+        costCredits: 34,
+        keywordCount: 1,
+        devicesCount: 1,
+        totalChecks: 1,
+        existingKeywordCount: 1,
+        additionalKeywordCount: 0,
+        scheduledEstimate: {
+          scheduleInterval: "weekly",
+          costUsd: 0.034,
+          costCredits: 34,
+          checksPerMonth: 4,
+          monthlyCostUsd: 0.136,
+          monthlyCostCredits: 136,
+        },
+      });
+
+      const result = await estimateRankTrackerCostTool.handler(
+        { projectId, trackerId },
+        toolContext,
+      );
+
+      expect(textContent(result)).toContain("136 credits");
+      expect(textContent(result).includes("$")).toBe(dollars);
+      expect(JSON.stringify(result.structuredContent).includes("Usd")).toBe(
+        dollars,
+      );
+    },
+  );
 
   it("requires maxCostCredits to run a rank tracker", () => {
     expect(

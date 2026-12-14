@@ -40,6 +40,7 @@ export function SavedKeywordsFilters({
   return (
     <>
       <DataTableToolbar
+        sam="Saved keywords"
         actions={
           <SavedKeywordsTagFilter
             availableTags={availableTags}

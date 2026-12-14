@@ -18,6 +18,7 @@ import { FreePlanAlert } from "./FreePlanAlert";
 import { RankRunAlerts } from "./RankRunAlerts";
 import { ScheduledChecksPausedAlert } from "./ScheduledChecksPausedAlert";
 import { RankTrackingDetailHeader } from "./RankTrackingDetailHeader";
+import { LocationSwitcher } from "./LocationSwitcher";
 import { RankTrackingOverview } from "./RankTrackingOverview";
 import { RankTrackingTable } from "./RankTrackingTable";
 import {
@@ -84,13 +85,17 @@ export function RankTrackingDomainDetail({
   projectId,
   search,
   onSearchChange,
+  activeConfigs,
   onEdit,
+  onAddLocation,
 }: {
   config: RankTrackingConfig;
   projectId: string;
   search: RankTrackingDetailSearch;
   onSearchChange: (update: Partial<RankTrackingDetailSearch>) => void;
-  onEdit: () => void;
+  activeConfigs: RankTrackingConfig[];
+  onEdit: (keywordCount: number) => void;
+  onAddLocation: (keywordCount: number) => void;
 }) {
   const planStatus = useHostedPlanGate();
   const queryClient = useQueryClient();
@@ -154,8 +159,6 @@ export function RankTrackingDomainDetail({
   const handleKeywordsAdded = (result: {
     added: number;
     overLimit?: { limit: number; notAdded: number };
-    checkTriggered: boolean;
-    checkScheduledSoon: boolean;
   }) => {
     void queryClient.invalidateQueries({
       queryKey: ["rankTrackingCostEstimate", projectId, config.id],
@@ -179,13 +182,7 @@ export function RankTrackingDomainDetail({
         `${notAdded} keyword${notAdded !== 1 ? "s" : ""} not added. ${keywordLimitMessage(limit)}`,
       );
     }
-    if (result.checkScheduledSoon) {
-      toast.info("The scheduled check within the hour covers these keywords");
-    } else if (
-      !result.checkTriggered &&
-      result.added > 0 &&
-      planStatus === "paid"
-    ) {
+    if (result.added > 0 && planStatus === "paid") {
       toast.info("Use 'Check rankings' to check these keywords");
     }
   };
@@ -267,8 +264,17 @@ export function RankTrackingDomainDetail({
           }
           comparePeriod={comparePeriod}
           onComparePeriodChange={(compare) => onSearchChange({ compare })}
-          onEdit={onEdit}
+          onEdit={() => onEdit(trackedKeywordCount)}
           onToggleAddKeywords={() => setShowAddKeywords((c) => !c)}
+          locationSwitcher={
+            <LocationSwitcher
+              config={config}
+              activeConfigs={activeConfigs}
+              projectId={projectId}
+              search={search}
+              onAddLocation={() => onAddLocation(trackedKeywordCount)}
+            />
+          }
         />
 
         {showAddKeywords && (
@@ -390,7 +396,7 @@ export function RankTrackingDomainDetail({
         <CheckConfirmModal
           keywordCount={pendingCheck.count}
           devices={config.devices}
-          costUsd={costEstimate?.costUsd}
+          costCredits={costEstimate?.costCredits}
           isScheduled={isScheduledRankTrackingInterval(config.scheduleInterval)}
           isPending={isPending}
           onRunNow={() =>

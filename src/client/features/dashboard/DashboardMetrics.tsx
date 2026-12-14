@@ -31,7 +31,8 @@ export function MetricRow({
   metrics: {
     label: string;
     value: string;
-    change: number | null;
+    /** Left out for a stored result, which has nothing to compare with. */
+    change?: number | null;
     dotClass?: string;
   }[];
 }) {
@@ -51,11 +52,13 @@ export function MetricRow({
           <dd className="mt-1 text-xl leading-7 font-semibold tabular-nums">
             {metric.value}
           </dd>
-          <dd
-            className={cn("text-xs tabular-nums", changeClass(metric.change))}
-          >
-            {changeLabel(metric.change)}
-          </dd>
+          {metric.change === undefined ? null : (
+            <dd
+              className={cn("text-xs tabular-nums", changeClass(metric.change))}
+            >
+              {changeLabel(metric.change)}
+            </dd>
+          )}
         </div>
       ))}
     </dl>

@@ -12,9 +12,11 @@ import * as sqliteGsc from "./gsc.schema";
 import * as sqliteTelemetry from "./telemetry.schema";
 import * as sqliteAiVisibility from "./ai-visibility.schema";
 import * as sqliteLocalSeo from "./local-seo.schema";
-import * as sqliteStripeProjects from "./stripe-projects.schema";
 import * as sqliteEmbeds from "./embeds.schema";
 import * as sqliteEveryAppTransfer from "./every-app-transfer.schema";
+import * as sqliteHistory from "./history.schema";
+import * as sqliteHistoryOffsite from "./history-offsite.schema";
+import * as sqliteAgentWallets from "./agent-wallets.schema";
 import * as pgApp from "./pg/app.schema";
 import * as pgProjectContext from "./pg/project-context.schema";
 import * as pgReports from "./pg/reports.schema";
@@ -28,9 +30,11 @@ import * as pgGsc from "./pg/gsc.schema";
 import * as pgTelemetry from "./pg/telemetry.schema";
 import * as pgAiVisibility from "./pg/ai-visibility.schema";
 import * as pgLocalSeo from "./pg/local-seo.schema";
-import * as pgStripeProjects from "./pg/stripe-projects.schema";
 import * as pgEmbeds from "./pg/embeds.schema";
 import * as pgEveryAppTransfer from "./pg/every-app-transfer.schema";
+import * as pgHistory from "./pg/history.schema";
+import * as pgHistoryOffsite from "./pg/history-offsite.schema";
+import * as pgAgentWallets from "./pg/agent-wallets.schema";
 
 // Canonical schema barrel. Repositories import their tables from here and the
 // provider-aware `db` from "@/db", so each repository is written ONCE for both
@@ -55,9 +59,11 @@ type AppSchema = typeof sqliteApp &
   typeof sqliteTelemetry &
   typeof sqliteAiVisibility &
   typeof sqliteLocalSeo &
-  typeof sqliteStripeProjects &
   typeof sqliteEmbeds &
-  typeof sqliteEveryAppTransfer;
+  typeof sqliteEveryAppTransfer &
+  typeof sqliteHistory &
+  typeof sqliteHistoryOffsite &
+  typeof sqliteAgentWallets;
 
 const runtimeSchema =
   getDatabaseProvider() === "postgres"
@@ -75,9 +81,11 @@ const runtimeSchema =
         ...pgTelemetry,
         ...pgAiVisibility,
         ...pgLocalSeo,
-        ...pgStripeProjects,
         ...pgEmbeds,
         ...pgEveryAppTransfer,
+        ...pgHistory,
+        ...pgHistoryOffsite,
+        ...pgAgentWallets,
       }
     : {
         ...sqliteApp,
@@ -93,9 +101,11 @@ const runtimeSchema =
         ...sqliteTelemetry,
         ...sqliteAiVisibility,
         ...sqliteLocalSeo,
-        ...sqliteStripeProjects,
         ...sqliteEmbeds,
         ...sqliteEveryAppTransfer,
+        ...sqliteHistory,
+        ...sqliteHistoryOffsite,
+        ...sqliteAgentWallets,
       };
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by schema-parity.test.ts
@@ -106,7 +116,12 @@ export const {
   userSignupCampaigns,
   accountDeletionRequests,
   guestAccounts,
+  agentConnections,
+  agentWallets,
+  agentWalletNonces,
   projects,
+  memberProjects,
+  invitationProjects,
   savedKeywords,
   savedKeywordTags,
   savedKeywordTagAssignments,
@@ -119,7 +134,10 @@ export const {
   projectActivationState,
   dashboardCardPositions,
   dashboardStepDismissals,
+  dashboardSetupProgress,
+  actionPlanSteps,
   backlinkSnapshots,
+  domainResults,
   dataRefreshClaims,
   crawlerCredentials,
   projectContextSections,
@@ -158,9 +176,31 @@ export const {
   localRankPoints,
   localRankBusinesses,
   localRankResults,
-  stripeProjectsGrants,
-  stripeProjectsResources,
   projectEmbeds,
   everyAppTransfers,
   everyAppTransferUsers,
+  gscDaily,
+  ga4Daily,
+  businessReviews,
+  domainSnapshots,
+  domainKeywordRankings,
+  domainTopPages,
+  keywordMetricsHistory,
+  keywordMonthlyVolumes,
+  serpSnapshots,
+  serpResults,
+  backlinks,
+  referringDomains,
+  localSerpResults,
+  businessProfileSnapshots,
+  businessQuestions,
+  businessPosts,
+  urlInspections,
+  aiMentionSnapshots,
+  serpCompetitors,
+  backlinkPages,
+  backlinkHistory,
+  aiCitedPages,
+  aiMentions,
+  aiResponses,
 } = schema;

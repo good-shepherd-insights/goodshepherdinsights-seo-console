@@ -150,6 +150,7 @@ export function GoogleConnectionCard({
   return (
     <CardShell
       title={config.title}
+      sam={config.title}
       icon={<Logo className="size-5" />}
       action={
         <ConnectionStatusPill

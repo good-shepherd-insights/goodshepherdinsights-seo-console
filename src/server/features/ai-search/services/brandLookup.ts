@@ -1,20 +1,4 @@
 import { waitUntil } from "cloudflare:workers";
-import {
-  insufficientCredits,
-  serviceUnavailable,
-  serviceTaskMissing,
-  urlInvalid,
-  domainInvalid,
-  crawlTargetBlocked,
-  forbidden,
-  notImplemented,
-  jsonRequired,
-  domainRequired,
-  unauthenticated,
-  notFound,
-  rateLimited,
-  authConfigMissing,
-} from "@/shared/errors";
 import { identity, sortBy } from "remeda";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { createDataforseoClient } from "@/server/lib/dataforseo";
@@ -41,6 +25,7 @@ import {
   type BrandLookupInput,
   type BrandLookupResult,
 } from "@/types/schemas/ai-search";
+import { BRAND_LOOKUP_MENTIONS_PER_PLATFORM } from "@/shared/prices";
 import { detectTarget } from "@/shared/targetDetection";
 import {
   parseResearchTarget,
@@ -59,9 +44,6 @@ const BRAND_LOOKUP_TTL_SECONDS = 24 * 60 * 60;
 
 const PLATFORMS: LlmPlatform[] = ["chat_gpt", "google"];
 
-// Prompt rows supply explainable examples for cited pages. Ranked source rows
-// come from top_pages so the table is not limited to this sample.
-const MENTIONS_PER_PLATFORM = 100;
 const TOP_SOURCES_PER_PLATFORM = 10;
 
 export async function getBrandLookup(
@@ -204,8 +186,7 @@ function resolveResearchTarget(
   if (!parsed.ok) {
     // An explicit scope that doesn't fit the input (Subfolder without a path)
     // must error, not silently run an unscoped lookup.
-    if (input.scope)
-      throw new AppError(domainInvalid.code, domainInvalid.message);
+    if (input.scope) throw new AppError("VALIDATION_ERROR", parsed.message);
     return null;
   }
   return parsed.target;
@@ -257,7 +238,9 @@ async function fetchPlatformData(
       platform,
       locationCode,
       languageCode,
-      limit: MENTIONS_PER_PLATFORM,
+      // Prompt rows supply explainable examples for cited pages. Ranked
+      // source rows come from top_pages so the table is not limited to this.
+      limit: BRAND_LOOKUP_MENTIONS_PER_PLATFORM,
     }),
   ]);
 

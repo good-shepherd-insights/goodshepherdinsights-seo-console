@@ -1,6 +1,6 @@
 import { AppError } from "@/server/lib/errors";
 
-function statusForAppError(code: string): number {
+export function statusForAppError(code: string): number {
   switch (code) {
     case "UNAUTHENTICATED":
       return 401;
@@ -12,7 +12,15 @@ function statusForAppError(code: string): number {
     case "UNKNOWN_LOCATION":
       return 400;
     case "PAYMENT_REQUIRED":
+    case "PLAN_LIMIT_REACHED":
+    case "INSUFFICIENT_CREDITS":
       return 402;
+    case "CONFLICT":
+      return 409;
+    case "RATE_LIMITED":
+      return 429;
+    case "UPSTREAM_UNAVAILABLE":
+      return 503;
     default:
       return 500;
   }

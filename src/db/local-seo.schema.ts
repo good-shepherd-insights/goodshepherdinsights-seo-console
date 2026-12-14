@@ -2,12 +2,14 @@ import { sql } from "drizzle-orm";
 import {
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { projects } from "./app.schema";
+import { byDate } from "./history-columns";
 import { LocalPointStatus, LocalScanStatus } from "@/shared/local-seo";
 
 export const localRankTrackers = sqliteTable(
@@ -196,5 +198,32 @@ export const localRankResults = sqliteTable(
     ),
     // Deleting a scan's businesses cascades through this column.
     index("local_rank_results_business_idx").on(t.businessId),
+  ],
+);
+
+// Every Google review seen for a business, one row per review per reviews
+// fetch, so rating, text and owner-reply changes stay on record.
+export const businessReviews = sqliteTable(
+  "business_reviews",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    reviewId: text("review_id").notNull(),
+    cid: text("cid"),
+    placeId: text("place_id"),
+    businessTitle: text("business_title"),
+    rating: real("rating"),
+    text: text("text"),
+    author: text("author"),
+    publishedAt: text("published_at"),
+    ownerAnswer: text("owner_answer"),
+    ownerAnsweredAt: text("owner_answered_at"),
+    capturedAt: text("captured_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.reviewId, t.capturedAt] }),
+    index("business_reviews_cid_idx").on(t.projectId, t.cid),
+    byDate("business_reviews", t),
   ],
 );

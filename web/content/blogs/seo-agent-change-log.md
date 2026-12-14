@@ -128,7 +128,7 @@ The setup above relies on your agent following rules. If you want pages that can
 
 Moazzan had tried building an SEO tool from scratch before, at the agency he worked for in late 2023. Two developers spent three months on it, and "it just ended miserably." With the fork, he only had to build what Importivity needed: "Anytime I felt that I needed something, I just built it." [Our other post on Importivity](/blogs/replace-seo-agency-with-ai) covers the rest of what he built.
 
-I'd love to see more companies running forks like his. Self-hosting with your own DataForSEO account skips our 28% fee on data. You run hosting and updates yourself, and you need your own Google OAuth client for Search Console. [Self-hosting guide](/docs/self-hosting).
+I'd love to see more companies running forks like his. Self-hosting means you pay DataForSEO directly with your own account. You run hosting and updates yourself, and you need your own Google OAuth client for Search Console. [Self-hosting guide](/docs/self-hosting).
 
 If you build something better on your fork, tell us.
 

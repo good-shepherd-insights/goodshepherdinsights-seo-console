@@ -9,7 +9,7 @@ import {
   index,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
-import { organization, user } from "./better-auth-schema";
+import { invitation, member, organization, user } from "./better-auth-schema";
 
 export const userOnboardingAnswers = sqliteTable(
   "user_onboarding_answers",
@@ -138,6 +138,9 @@ export const projects = sqliteTable(
     // Soft delete: archived projects are hidden everywhere but their data
     // (keywords, rank tracking, audits) is preserved.
     archivedAt: text("archived_at"),
+    // Set when an archived project is deleted. The row stays so the data and
+    // history under it are kept; a deleted project is gone from every list.
+    deletedAt: text("deleted_at"),
     // The Prompt Research keywords from AI visibility setup, one
     // per line, most important first. Null until setup runs.
     aiResearchKeywords: text("ai_research_keywords"),
@@ -160,6 +163,42 @@ export const projects = sqliteTable(
     // list queries seq-scan. Per-org row counts are small, so the archived/
     // created_at ordering sorts cheaply on top of this single-column lookup.
     index("projects_organization_id_idx").on(table.organizationId),
+  ],
+);
+
+// The projects a "member" teammate can open. Owners and admins open every
+// project in the organization and have no rows here.
+export const memberProjects = sqliteTable(
+  "member_projects",
+  {
+    memberId: text("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.memberId, table.projectId] }),
+    index("member_projects_project_idx").on(table.projectId),
+  ],
+);
+
+// The projects a pending "member" invitation grants, copied into
+// member_projects when it is accepted.
+export const invitationProjects = sqliteTable(
+  "invitation_projects",
+  {
+    invitationId: text("invitation_id")
+      .notNull()
+      .references(() => invitation.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.invitationId, table.projectId] }),
+    index("invitation_projects_project_idx").on(table.projectId),
   ],
 );
 
@@ -451,6 +490,43 @@ export const rankSnapshots = sqliteTable(
   ],
 );
 
+// One person's sign-ins of an AI agent over MCP, for the agent list on /ai.
+// The OAuth grant itself lives in OAUTH_KV and is gone once it expires or is
+// revoked; this row outlives it, so a lapsed sign-in reads as expired instead
+// of never connected. A declined or failed sign-in has no grant and keeps its
+// reason. Disconnecting stamps revoked_at. Timestamps are ISO strings written by
+// the app.
+export const agentConnections = sqliteTable(
+  "agent_connections",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull(),
+    // Self-reported by the client when it registered.
+    clientName: text("client_name").notNull(),
+    redirectUri: text("redirect_uri").notNull(),
+    // Null for a sign-in that did not finish.
+    grantId: text("grant_id"),
+    failureReason: text("failure_reason"),
+    // When the grant lapses unless the agent refreshes it first.
+    expiresAt: text("expires_at"),
+    lastUsedAt: text("last_used_at"),
+    // When the person disconnected it here. The row stays a while so the
+    // agent list can say so.
+    revokedAt: text("revoked_at"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    index("agent_connections_user_idx").on(table.userId),
+    uniqueIndex("agent_connections_grant_idx").on(table.grantId),
+  ],
+);
+
 // Dashboard activation milestones. Organization-scoped: MCP OAuth grants are
 // user-level, so any member connecting an external MCP client satisfies the
 // milestone for the whole organization. Timestamps are first-occurrence only
@@ -513,6 +589,7 @@ export const backlinkSnapshots = sqliteTable(
     lostBacklinks: integer("lost_backlinks"),
     newReferringDomains: integer("new_referring_domains"),
     lostReferringDomains: integer("lost_referring_domains"),
+    backlinksSpamScore: real("backlinks_spam_score"),
     capturedAt: text("captured_at")
       .notNull()
       .default(sql`(current_timestamp)`),
@@ -521,6 +598,40 @@ export const backlinkSnapshots = sqliteTable(
     index("backlink_snapshots_project_captured_idx").on(
       table.projectId,
       table.capturedAt,
+    ),
+  ],
+);
+
+// Every provider result the app fetched (Domain overview, Keyword research,
+// Backlinks, SERP, AI search and the rest), dated. Reopening a lookup serves
+// the newest one, so it is never bought again until the user refreshes it;
+// older fetches stay as history. kind names the tool, domain holds the site,
+// keyword or brand it is about, request_key hashes the request. payload is the
+// result exactly as it was served.
+export const domainResults = sqliteTable(
+  "domain_results",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    domain: text("domain").notNull(),
+    requestKey: text("request_key").notNull(),
+    payload: text("payload").notNull(),
+    // The market the request sent, and the one DataForSEO reported back.
+    locationCode: integer("location_code"),
+    locationName: text("location_name"),
+    languageCode: text("language_code"),
+    reportedLocationCode: integer("reported_location_code"),
+    reportedLocationName: text("reported_location_name"),
+    fetchedAt: text("fetched_at").notNull(),
+  },
+  (table) => [
+    index("domain_results_request_idx").on(
+      table.projectId,
+      table.requestKey,
+      table.fetchedAt,
     ),
   ],
 );
@@ -559,6 +670,41 @@ export const dashboardStepDismissals = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.userId, table.projectId, table.step] }),
     index("dashboard_step_dismissals_project_idx").on(table.projectId),
+  ],
+);
+
+// The Action plan steps a project marked done, by the step's stable key.
+// The plan itself is a saved result (domain_results, kind action_plan).
+export const actionPlanSteps = sqliteTable(
+  "action_plan_steps",
+  {
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    stepKey: text("step_key").notNull(),
+    doneAt: text("done_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.stepKey] })],
+);
+
+// Where each person is in a project's Get started page, so they come back to
+// the same step. Skips are dashboard_step_dismissals rows for the same person
+// and project; which cards are ready is derived from the tools' stored results.
+export const dashboardSetupProgress = sqliteTable(
+  "dashboard_setup_progress",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    currentStep: text("current_step").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.projectId] }),
+    index("dashboard_setup_progress_project_idx").on(table.projectId),
   ],
 );
 

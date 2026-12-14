@@ -70,7 +70,7 @@ export const setupSteps: {
   },
 ];
 
-export function isAgentConnected(activation: DashboardActivation) {
+function isAgentConnected(activation: DashboardActivation) {
   return (
     activation.mcp.authorizedAt !== null ||
     activation.mcp.firstToolCallAt !== null

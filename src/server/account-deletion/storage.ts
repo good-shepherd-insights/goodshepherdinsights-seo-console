@@ -2,8 +2,8 @@ import {
   getGoogleAccessToken,
   revokeGoogleToken,
 } from "@/server/features/google/googleOAuth";
-import type { SamChatAgent } from "@/server/features/sam/SamChatAgent";
 import { deleteR2Prefix } from "@/server/lib/r2";
+import { deleteSamChats, type SamPass } from "@/server/sam-api/pass";
 import { DashboardCacheService } from "@/server/features/dashboard/services/DashboardCacheService";
 import { deleteProjectAiObjects } from "@/server/features/ai-visibility/services/aiVisibilityStorage";
 import {
@@ -19,7 +19,7 @@ type StorageErasureInput = {
   organizationIds: string[];
   /** Every project of the erased organizations. */
   projectIds: string[];
-  samSessionIds: string[];
+  samChats: SamPass[];
   auditIds: string[];
   activeAuditWorkflowIds: string[];
   activeRankWorkflowIds: string[];
@@ -154,14 +154,7 @@ export async function eraseAccountStorage(
     googleRevocations.push(await revokeGoogleAccount(payload.userId, account));
   }
 
-  // env.d.ts declares the DO bindings untyped (ambient contexts can't import
-  // the classes); narrow here so the erasure RPCs are typed.
-  const samChat =
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the binding is declared as this class in wrangler.jsonc
-    env.SAM_CHAT as unknown as DurableObjectNamespace<SamChatAgent>;
-  for (const sessionId of payload.samSessionIds) {
-    await samChat.get(samChat.idFromName(sessionId)).destroyForErasure();
-  }
+  await deleteSamChats(payload.samChats);
   for (const auditId of payload.auditIds) {
     // The scratchpad DO lives in the open-seo-audit worker; destroy is the
     // same full wipe destroyForErasure performs.
@@ -212,7 +205,6 @@ export async function eraseAccountStorage(
       localRankTerminated: localRankWorkflowsTerminated,
     },
     durableObjects: {
-      sam: payload.samSessionIds.length,
       auditScratchpads: payload.auditIds.length,
     },
     kv: {

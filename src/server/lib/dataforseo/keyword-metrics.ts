@@ -63,7 +63,7 @@ function toMonthlySearches(
   }));
 }
 
-function normalizeKeywordOverview(
+export function normalizeKeywordOverview(
   item: KeywordOverviewItem,
   keyword: string,
 ): KeywordMetricRow {
@@ -90,7 +90,7 @@ function normalizeKeywordOverview(
 
 // Google Ads items (countries Labs doesn't cover) carry volume/CPC/competition
 // but no keyword difficulty or search intent.
-function normalizeAdsKeyword(
+export function normalizeAdsKeyword(
   item: AdsKeywordItem,
   keyword: string,
 ): KeywordMetricRow {

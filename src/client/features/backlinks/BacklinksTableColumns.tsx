@@ -25,12 +25,19 @@ import type { DomainRatings } from "./useAhrefsDomainRatings";
 export type BacklinksDisplayRow =
   | {
       kind: "link";
+      /** Stable across expanding and collapsing, so a ticked row stays ticked. */
+      id: string;
       row: BacklinksRow;
       depth: 0 | 1;
       expandable: boolean;
       expanded: boolean;
     }
-  | { kind: "status"; domain: string; status: "loading" | "error" | "empty" };
+  | {
+      kind: "status";
+      id: string;
+      domain: string;
+      status: "loading" | "error" | "empty";
+    };
 
 function BacklinksSourceLink({
   url,

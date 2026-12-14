@@ -1,12 +1,10 @@
 import { z } from "zod";
-import {
-  domainInvalid,
-  insufficientCredits,
-  serviceUnavailable,
-  serviceTaskMissing,
-  urlInvalid,
-} from "@/shared/errors";
+import { serviceUnavailable } from "@/shared/errors";
 import { supportsWebSearchCountry } from "@/shared/prompt-search-countries";
+import {
+  LLM_RESPONSE_WEB_SEARCH_DEFAULT,
+  resolveLlmMentionsLimit,
+} from "@/shared/prices";
 import {
   llmAggregatedTotalSchema,
   llmCrossAggregatedItemSchema,
@@ -48,13 +46,6 @@ const assertOptions = (path: string) =>
 function clampLimit(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.floor(value)));
 }
-
-// Request defaults shared with pricing.ts, whose estimates must reserve for
-// what this module actually sends.
-export function resolveLlmMentionsLimit(limit?: number): number {
-  return clampLimit(limit ?? 100, 1, 1000);
-}
-export const LLM_RESPONSE_WEB_SEARCH_DEFAULT = true;
 
 function targetList(target: LlmTarget): LlmTarget[] {
   return [target];
@@ -213,7 +204,10 @@ export async function fetchLlmCrossAggregatedMetrics(
   input: LlmCrossAggregatedMetricsInput,
 ): Promise<DataforseoApiResponse<LlmCrossAggregatedItem[]>> {
   if (input.groups.length < 2 || input.groups.length > 10) {
-    throw new AppError(domainInvalid.code, domainInvalid.message);
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "DataForSEO llm_mentions/cross_aggregated_metrics requires 2 to 10 target groups",
+    );
   }
 
   const response = await dataforseoPost(
@@ -279,7 +273,10 @@ export async function fetchLlmResponse(
   // check runs against the live (cached, free) model catalog so newly released
   // models work without a code change.
   if (!(await isKnownLlmModelName(input.modelSlug, input.modelName))) {
-    throw new AppError(domainInvalid.code, domainInvalid.message);
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Unsupported DataForSEO model_name "${input.modelName}" for ${input.modelSlug}`,
+    );
   }
 
   // `web_search: true` is permission, not an instruction — models regularly
@@ -294,7 +291,10 @@ export async function fetchLlmResponse(
     input.webSearchCountryCode &&
     !supportsWebSearchCountry(input.modelSlug, input.webSearchCountryCode)
   ) {
-    throw new AppError(domainInvalid.code, domainInvalid.message);
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Unsupported web-search country ${input.webSearchCountryCode} for ${input.modelSlug}`,
+    );
   }
   // The country only geolocates the search: every model rejects it with 40501
   // "you must enable 'web_search'" when search is off (verified 2026-09-30).

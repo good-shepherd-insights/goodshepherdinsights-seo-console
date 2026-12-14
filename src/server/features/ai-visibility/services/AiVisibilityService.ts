@@ -14,6 +14,7 @@ import { loadAiTrend } from "./aiVisibilityTrend";
 import {
   listAiResearchKeywords,
   researchAiPrompts,
+  markTrackedPrompts,
   updateAiResearchKeywords,
 } from "./aiPromptResearch";
 import type { GenerateAiPromptsInput } from "@/types/schemas/aiPromptSuggestions";
@@ -37,6 +38,7 @@ export const AiVisibilityService = {
       options,
     ),
   researchPrompts: researchAiPrompts,
+  markTrackedPrompts,
   listResearchKeywords: listAiResearchKeywords,
   updateResearchKeywords: updateAiResearchKeywords,
   getTracker,

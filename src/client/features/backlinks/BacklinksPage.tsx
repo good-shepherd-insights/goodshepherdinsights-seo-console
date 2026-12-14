@@ -21,6 +21,7 @@ import {
   BACKLINKS_DEFAULT_SORT,
   DEFAULT_BACKLINKS_PAGE_SIZE,
 } from "@/types/schemas/backlinks";
+import { includeSpamParam } from "@/client/features/backlinks/backlinksPageUtils";
 
 export function BacklinksPage({
   projectId,
@@ -182,7 +183,7 @@ export function BacklinksPage({
           onViewChange={(view) => updateSearch({ view, page: undefined })}
           onHideSpamChange={(hideSpam) =>
             updateSearch({
-              includeSpam: hideSpam ? undefined : true,
+              includeSpam: includeSpamParam(hideSpam),
               page: undefined,
             })
           }

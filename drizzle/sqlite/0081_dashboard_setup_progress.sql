@@ -1,0 +1,11 @@
+CREATE TABLE `dashboard_setup_progress` (
+	`user_id` text NOT NULL,
+	`project_id` text NOT NULL,
+	`current_step` text NOT NULL,
+	`updated_at` text NOT NULL,
+	PRIMARY KEY(`user_id`, `project_id`),
+	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `dashboard_setup_progress_project_idx` ON `dashboard_setup_progress` (`project_id`);

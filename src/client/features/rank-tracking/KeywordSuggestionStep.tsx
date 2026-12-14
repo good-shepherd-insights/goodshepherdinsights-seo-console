@@ -154,6 +154,8 @@ export function KeywordSuggestionStep({
 }: Props) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [hasInitialized, setHasInitialized] = useState(false);
+  // The lookup is billed, so it waits for the user's click.
+  const [requested, setRequested] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([
     { id: "traffic", desc: true },
   ]);
@@ -179,7 +181,10 @@ export function KeywordSuggestionStep({
       getDomainKeywordSuggestions({
         data: { projectId, domain, locationCode },
       }),
-    enabled: labsSupported,
+    enabled: labsSupported && requested,
+    retry: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
 
   const data = suggestionsQuery.data ?? [];
@@ -252,6 +257,20 @@ export function KeywordSuggestionStep({
         />
         <DialogFooter>
           <Button onClick={onClose}>Continue</Button>
+        </DialogFooter>
+      </>
+    );
+  }
+
+  if (!requested) {
+    return (
+      <>
+        <StepHeader title="Choose keywords to track" />
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Skip
+          </Button>
+          <Button onClick={() => setRequested(true)}>Find keywords</Button>
         </DialogFooter>
       </>
     );

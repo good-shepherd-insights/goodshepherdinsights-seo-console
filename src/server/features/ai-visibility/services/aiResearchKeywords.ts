@@ -2,14 +2,15 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { runBatch } from "@/db/runBatch";
 import {
-  checkUsageCreditsDepleted,
+  getOrCreateOrganizationCustomer,
+  getUsageCreditsRemaining,
   type BillingCustomerContext,
 } from "@/server/billing/subscription";
 import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
 import { researchWebsite } from "@/server/features/projects/services/websiteResearch";
 import {
-  WEBSITE_UNREADABLE_MESSAGE,
+  isWebsiteUnreadableMessage,
   websiteResearchSchema,
   type WebsiteResearch,
 } from "@/types/schemas/projectWebsite";
@@ -25,6 +26,7 @@ import {
   startWebsiteTrackingRun,
 } from "./websiteTrackingSetup";
 import { startWorkflow } from "@/server/lib/startWorkflow";
+import { prices } from "@/shared/prices";
 
 /**
  * AI visibility is set up once the project has a tracker. Website setup
@@ -75,7 +77,7 @@ async function readSetupRun(projectId: string) {
     return {
       instance,
       status: "failed" as const,
-      failure: message.includes(WEBSITE_UNREADABLE_MESSAGE)
+      failure: isWebsiteUnreadableMessage(message)
         ? ("website_unreadable" as const)
         : // Setup can make more outgoing requests than the 50
           // Cloudflare Workers Free allows, so self-hosts there fail here.
@@ -122,17 +124,21 @@ export async function startAiResearchSetup(
 ) {
   const setup = await getAiResearchSetup(input.projectId);
   if (setup.status !== "none" && setup.status !== "failed") return setup;
-  // Any user with > 0 shared usage credits can start and complete this task.
-  // Once admitted, never recheck or reserve credits during research: finish
-  // all model calls and searches, then bill actual spend, allowing a negative balance.
-  if (
-    (await isHostedServerAuthMode()) &&
-    (await checkUsageCreditsDepleted(customer)).depleted
-  )
-    throw new AppError(
-      "INSUFFICIENT_CREDITS",
-      "You need usage credits to set up AI visibility.",
-    );
+  // The research step holds the research quote, so a balance that can't
+  // cover it is refused here instead of failing the workflow midway.
+  if (await isHostedServerAuthMode()) {
+    const { id } = await getOrCreateOrganizationCustomer(customer);
+    const { monthlyRemaining, topupRemaining } =
+      await getUsageCreditsRemaining(id);
+    if (
+      Math.max(monthlyRemaining, 0) + Math.max(topupRemaining, 0) <
+      prices.research.credits()
+    )
+      throw new AppError(
+        "INSUFFICIENT_CREDITS",
+        "You need usage credits to set up AI visibility.",
+      );
+  }
   const { instance } = await readSetupRun(input.projectId);
   if (instance) await instance.restart();
   else

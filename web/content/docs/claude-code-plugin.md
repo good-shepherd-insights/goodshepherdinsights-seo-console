@@ -52,7 +52,7 @@ Use this if you want OpenSEO's tools without the skills. Use user scope to make 
 claude mcp add --transport http --scope user openseo https://app.openseo.so/mcp
 ```
 
-After adding the server, approve the OpenSEO login when prompted. To use an API key instead of signing in, see [Connect with an API key](/docs/mcp#connect-with-an-api-key).
+After adding the server, approve the OpenSEO login when prompted.
 
 ## Finish the login
 
@@ -139,4 +139,4 @@ If the OpenSEO connection doesn't show as authenticated, run `/mcp`, select Open
 
 ## Other clients
 
-This page covers Claude. For Codex in the CLI or the ChatGPT desktop app, see [Use OpenSEO with Codex](/docs/codex-plugin). For ChatGPT, see the [ChatGPT guide](/docs/chatgpt). For Cursor or an API key setup, see [Set up OpenSEO MCP](/docs/mcp) and [Set up OpenSEO Agent Skills](/docs/skills/setup).
+This page covers Claude. For Codex in the CLI or the ChatGPT desktop app, see [Use OpenSEO with Codex](/docs/codex-plugin). For ChatGPT, see the [ChatGPT guide](/docs/chatgpt). For Cursor, see [Set up OpenSEO MCP](/docs/mcp) and [Set up OpenSEO Agent Skills](/docs/skills/setup).

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { QueryKey } from "@tanstack/react-query";
 import { createColumnHelper } from "@tanstack/react-table";
 import { ExternalLink, Globe } from "lucide-react";
 import { ErrorState } from "@/client/components/ErrorState";
@@ -11,6 +12,12 @@ import { TablePagination } from "@/client/components/table/TablePagination";
 import { exportRows } from "@/client/lib/exportRows";
 import type { SerpResultItem } from "@/types/keywords";
 import { safeHttpUrl } from "@/shared/safe-url";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
+import {
+  RunButton,
+  SavedRefresh,
+  savedLabel,
+} from "@/client/components/SavedResult";
 
 const columnHelper = createColumnHelper<SerpResultItem>();
 
@@ -70,6 +77,9 @@ export function SerpAnalysisCard({
   page,
   pageSize,
   onPageChange,
+  area,
+  saved,
+  runKeys,
 }: {
   items: SerpResultItem[];
   keyword?: string | null;
@@ -87,6 +97,12 @@ export function SerpAnalysisCard({
   page: number;
   pageSize: number;
   onPageChange: (p: number) => void;
+  /** The place the results are for, such as "Maryland". */
+  area?: string;
+  /** When the results were fetched, and the queries their Refresh re-runs. */
+  saved?: { savedAt: string; queryKeys: QueryKey[] } | null;
+  /** Nothing saved for this keyword: Run fetches these queries. */
+  runKeys?: QueryKey[] | null;
 }) {
   const totalPages = Math.ceil(items.length / pageSize);
   const pageItems = useMemo(
@@ -94,6 +110,9 @@ export function SerpAnalysisCard({
     [items, page, pageSize],
   );
   const table = useDataTable({ data: pageItems, columns });
+  const analyze = useAnalyzeWithSam(
+    keyword ? `Search results for ${keyword}` : "Search results",
+  );
   const hasItems = !loading && items.length > 0;
 
   // Out of credits, a retry can't help, but "Show top results" still brings
@@ -126,30 +145,38 @@ export function SerpAnalysisCard({
           <DataTableToolbar
             actions={
               hasItems ? (
-                <ExportMenu
-                  actions={["sheets", "csv"]}
-                  onExport={(format) =>
-                    void exportRows({
-                      format,
-                      feature: "serp_analysis",
-                      headers: ["Rank", "Title", "URL", "Domain"],
-                      rows: items.map((item) => [
-                        item.rank,
-                        item.title ?? "",
-                        item.url,
-                        item.domain,
-                      ]),
-                      filename: "serp-analysis",
-                    })
-                  }
-                />
+                <>
+                  {saved ? (
+                    <SavedRefresh queryKeys={saved.queryKeys} compact />
+                  ) : null}
+                  {analyze.button}
+                  <ExportMenu
+                    actions={["sheets", "csv"]}
+                    onExport={(format) =>
+                      void exportRows({
+                        format,
+                        feature: "serp_analysis",
+                        headers: ["Rank", "Title", "URL", "Domain"],
+                        rows: items.map((item) => [
+                          item.rank,
+                          item.title ?? "",
+                          item.url,
+                          item.domain,
+                        ]),
+                        filename: "serp-analysis",
+                      })
+                    }
+                  />
+                </>
               ) : null
             }
           >
             <div className="flex min-w-0 flex-col">
               <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
                 <Globe className="size-3.5 shrink-0" />
-                SERP Analysis
+                <span className="shrink-0 whitespace-nowrap">
+                  SERP Analysis
+                </span>
                 {keyword ? (
                   <span className="truncate font-normal text-muted-foreground">
                     : {keyword}
@@ -157,8 +184,14 @@ export function SerpAnalysisCard({
                 ) : null}
               </h3>
               {hasItems ? (
-                <span className="text-xs text-muted-foreground">
-                  {items.length} organic results
+                <span className="truncate text-xs text-muted-foreground">
+                  {[
+                    `${items.length} organic results`,
+                    area,
+                    saved ? savedLabel(saved.savedAt) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               ) : loading ? (
                 <span className="text-xs text-muted-foreground" role="status">
@@ -167,6 +200,11 @@ export function SerpAnalysisCard({
               ) : null}
             </div>
           </DataTableToolbar>
+          {hasItems && analyze.insight ? (
+            <div className="border-b border-border px-4 py-3">
+              {analyze.insight}
+            </div>
+          ) : null}
           {error && hasItems ? (
             <div className="border-b border-border px-4 py-3">
               <ErrorState
@@ -183,6 +221,7 @@ export function SerpAnalysisCard({
           ? { kind: "error", title: error, action: errorAction }
           : {
               title: "No SERP details available for this keyword yet.",
+              action: runKeys ? <RunButton queryKeys={runKeys} /> : undefined,
               description: keyword
                 ? "Try clicking another keyword to load data."
                 : undefined,

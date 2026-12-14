@@ -159,12 +159,17 @@ async function buildInventory(userId: string, organizationIds: string[]) {
   const inProjects = <T>(query: () => Promise<T[]>) =>
     projectIds.length === 0 ? Promise.resolve([] as T[]) : query();
 
-  const samSessionIds = (
+  const samChats = (
     await db
-      .select({ id: samSessions.id })
+      .select({
+        sessionId: samSessions.id,
+        projectId: samSessions.projectId,
+        organizationId: projects.organizationId,
+      })
       .from(samSessions)
+      .innerJoin(projects, eq(projects.id, samSessions.projectId))
       .where(eq(samSessions.userId, userId))
-  ).map((row) => row.id);
+  ).map((row) => ({ ...row, sub: userId }));
 
   // Scratchpad DOs self-destroy at finalize and via a 7-day alarm, and the
   // audit-progress KV key has a 30-minute TTL, so older audits have no
@@ -306,7 +311,7 @@ async function buildInventory(userId: string, organizationIds: string[]) {
 
   return {
     projectIds,
-    samSessionIds,
+    samChats,
     auditIds,
     r2Keys,
     googleAccounts,

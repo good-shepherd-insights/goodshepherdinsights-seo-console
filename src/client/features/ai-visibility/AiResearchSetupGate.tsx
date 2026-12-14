@@ -107,7 +107,9 @@ export function AiResearchSetupGate({
   };
   const save = useMutation({
     mutationFn: (accepted: Omit<SaveProjectWebsiteSetup, "projectId">) =>
-      saveProjectWebsiteSetup({ data: { ...accepted, projectId } }),
+      saveProjectWebsiteSetup({
+        data: { ...accepted, projectId, runTracking: true },
+      }),
     onSuccess: loadSetupResults,
   });
   const status = setup.data?.status;
@@ -150,6 +152,7 @@ export function AiResearchSetupGate({
           <WebsiteSetupReview
             projectId={projectId}
             research={data.review}
+            draftedOverview={data.missingOverview}
             saving={save.isPending}
             error={save.isError}
             onSave={(accepted) => save.mutate(accepted)}
@@ -234,7 +237,7 @@ export function AiResearchSetupGate({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {isEveryAppClientAuthMode()
                   ? "Research and a first run of your prompts use the DataForSEO and OpenRouter keys on your Every App gateway."
-                  : "Research and a first run of your prompts use a small amount of usage credits."}
+                  : "Reading your site, searching Google for your competitors and a first run of your prompts are charged to your usage credits."}
               </p>
             </div>
           </CardContent>

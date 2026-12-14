@@ -1,4 +1,4 @@
-import { type UIMessage } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -7,6 +7,7 @@ import {
   Pencil,
   Undo2,
 } from "lucide-react";
+import { AnalysisCard, ApprovalAsk } from "@/client/components/chat/SamParts";
 import { CopyButton } from "@/client/components/CopyButton";
 import { Markdown } from "@/client/components/Markdown";
 import { Badge } from "@/client/components/ui/badge";
@@ -23,7 +24,8 @@ import { Textarea } from "@/client/components/ui/textarea";
 // ("Get serp results"). SAM exposes the full MCP tool surface, too many tools
 // to curate a per-tool label map by hand.
 function humanizeToolLabel(partType: string): string {
-  const name = partType.replace(/^tool-/, "").replace(/_/g, " ");
+  // SAM's app tools carry an "app_" prefix.
+  const name = partType.replace(/^tool-(app_)?/, "").replace(/_/g, " ");
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
@@ -154,9 +156,12 @@ function ReasoningBlock({
 function ToolBadge({
   part,
   live,
+  waiting,
 }: {
   part: UIMessage["parts"][number];
   live: boolean;
+  /** Another call in this step waits for the user's go-ahead, holding this one. */
+  waiting: boolean;
 }) {
   const label = humanizeToolLabel(part.type);
   const skillName = skillNameFromPart(part);
@@ -166,14 +171,20 @@ function ToolBadge({
   const isDone = state === "output-available";
   // A "running" part in a message that is no longer being generated never
   // finished — the turn was interrupted. Show it as failed, not spinning.
-  const isError = state === "output-error" || (!isDone && !live);
-  const isRunning = !isError && !isDone;
+  const isError = state === "output-error" || (!isDone && !live && !waiting);
+  const isRunning = !isError && !isDone && !waiting;
   return (
     <Badge
       variant={isError ? "destructive" : "secondary"}
       className="h-6 px-2.5 font-normal"
     >
-      {isRunning ? <Spinner /> : isError ? <AlertTriangle /> : <Check />}
+      {isRunning ? (
+        <Spinner />
+      ) : isError ? (
+        <AlertTriangle />
+      ) : isDone ? (
+        <Check />
+      ) : null}
       {isRunning ? `${runningText}…` : doneText}
     </Badge>
   );
@@ -194,6 +205,8 @@ export function ChatMessage({
   streaming,
   onUndo,
   onEdit,
+  onAsk,
+  onApproval,
 }: {
   message: UIMessage;
   /** True while this message is still being generated: reasoning spinners
@@ -201,6 +214,10 @@ export function ChatMessage({
   streaming?: boolean;
   onUndo?: () => void;
   onEdit?: (newText: string) => void;
+  /** Send a follow-up or an action from an analysis. */
+  onAsk?: (text: string) => void;
+  /** Answer a paused tool call. */
+  onApproval?: (id: string, approved: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -216,8 +233,6 @@ export function ChatMessage({
         <div className="flex flex-col items-end gap-1.5 pl-8 sm:pl-16">
           <Textarea
             className="max-h-36 max-w-xl"
-            // Browsers without CSS field-sizing size the box from `rows`.
-            rows={Math.min(6, Math.max(2, draft.split("\n").length))}
             value={draft}
             autoFocus
             onChange={(event) => setDraft(event.target.value)}
@@ -269,6 +284,9 @@ export function ChatMessage({
     );
   }
 
+  const awaitingApproval = message.parts.some(
+    (part) => isToolUIPart(part) && part.state === "approval-requested",
+  );
   return (
     <div className="group flex flex-col gap-1">
       <div className="min-w-0 space-y-2 text-sm">
@@ -287,9 +305,37 @@ export function ChatMessage({
               <Markdown key={index}>{part.text}</Markdown>
             ) : null;
           }
+          // Anthropic's tool search: plumbing, not work the user asked for.
+          if (part.type === "tool-toolSearch") return null;
+          // SAM's one credit go-ahead for the run: only shown while it asks.
+          if (
+            part.type === "tool-confirm_credits" &&
+            !(isToolUIPart(part) && part.state === "approval-requested")
+          )
+            return null;
+          if (part.type === "tool-show_analysis") {
+            return (
+              <AnalysisCard
+                key={index}
+                part={part}
+                live={Boolean(streaming)}
+                onAsk={onAsk}
+              />
+            );
+          }
+          if (isToolUIPart(part) && part.state === "approval-requested") {
+            return (
+              <ApprovalAsk key={index} part={part} onApproval={onApproval} />
+            );
+          }
           if (part.type.startsWith("tool-")) {
             return (
-              <ToolBadge key={index} part={part} live={Boolean(streaming)} />
+              <ToolBadge
+                key={index}
+                part={part}
+                live={Boolean(streaming)}
+                waiting={awaitingApproval}
+              />
             );
           }
           return null;

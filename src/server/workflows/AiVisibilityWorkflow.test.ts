@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   sleepUntil: vi.fn(),
   steps: vi.fn(),
 }));
-vi.mock("cloudflare:workers", () => ({ WorkflowEntrypoint: vi.fn() }));
+vi.mock("cloudflare:workers", () => ({ WorkflowEntrypoint: vi.fn(), env: {} }));
 vi.mock("@/server/features/ai-visibility/services/aiResearchKeywords", () => ({
   runAiResearchSetup: vi.fn(),
 }));
@@ -38,9 +38,13 @@ vi.mock(
     markAiRunFailed: mocks.markFailed,
   }),
 );
-vi.mock("@/server/features/ai-visibility/services/aiVisibilityBilling", () => ({
-  settleAiRun: mocks.settle,
-}));
+vi.mock(
+  "@/server/features/ai-visibility/services/aiVisibilityBilling",
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    settleAiRun: mocks.settle,
+  }),
+);
 vi.mock("./pgStep", () => ({
   pgStep: (
     _step: unknown,
@@ -59,7 +63,7 @@ const customer = {
   userEmail: "user@example.com",
 };
 const task = { tag: "answer", taskId: "task", engine: "chatgpt" };
-const hold = { hold: { lockId: "lock" }, path: [], tasks: [task] };
+const hold = { reservation: { action: "aiAnswers" }, tasks: [task] };
 function execute() {
   // The mocked base and pgStep use no execution context, bindings, or step methods besides the sleeps.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- minimal test runtime boundary

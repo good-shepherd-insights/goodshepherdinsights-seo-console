@@ -11,10 +11,12 @@ export interface SerpLocationResult {
   displayLabel: string;
 }
 
-// Sub-country granularities users actually target. Deliberately excludes
-// Postal Code (~32k extra rows for the US alone), State (national-ish), and
-// long-tail types like Airport / University.
+// Sub-country granularities users actually target, states included so
+// Keyword research can scope volume to one. Deliberately excludes Postal Code
+// (~32k extra rows for the US alone) and long-tail types like Airport /
+// University.
 const INCLUDED_LOCATION_TYPES = new Set([
+  "State",
   "City",
   "County",
   "Municipality",
@@ -42,8 +44,9 @@ const KV_TTL_SECONDS = 30 * 24 * 60 * 60;
 /** Edge-cache hot reads so repeat searches skip the central KV store. */
 const KV_HOT_READ_TTL_SECONDS = 24 * 60 * 60;
 
+// v2: the list gained states; v1 entries lack them.
 function cacheKey(iso: string): string {
-  return `serp-locations:${iso}`;
+  return `serp-locations:v2:${iso}`;
 }
 
 /**

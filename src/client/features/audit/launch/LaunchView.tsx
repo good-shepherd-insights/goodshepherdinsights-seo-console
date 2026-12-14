@@ -37,11 +37,14 @@ export function LaunchView({
         <PageHeader title="Site Audit" />
 
         <LaunchFormCard
+          projectId={projectId}
           launchForm={controller.launchForm}
           commitMaxPagesInput={controller.commitMaxPagesInput}
           maxPagesLimit={controller.maxPagesLimit}
           canRenderJavaScript={controller.canRenderJavaScript}
           outOfCredits={controller.outOfCredits}
+          syncScopeForUrl={controller.syncScopeForUrl}
+          setScope={controller.setScope}
         />
 
         <AuditHistorySection

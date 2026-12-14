@@ -13,7 +13,7 @@ vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: isHostedMock,
 }));
 vi.mock("@/server/billing/subscription", () => ({
-  customerHasPaidPlan: hasPaidPlanMock,
+  customerHasFeatureAccess: hasPaidPlanMock,
   getOrCreateOrganizationCustomer: getOrCreateCustomerMock,
 }));
 vi.mock("@/server/features/audit/repositories/AuditRepository", () => ({
@@ -57,10 +57,10 @@ describe("resolveAuditLimitTier", () => {
   });
 });
 
-it("allows a hosted account without a paid subscription through the free audit tier", async () => {
+it("refuses a hosted account without feature access", async () => {
   isHostedMock.mockResolvedValue(true);
   hasPaidPlanMock.mockResolvedValue(false);
-  await expect(AuditService.resolveAuditLimitTier(customer)).resolves.toBe(
-    "free",
-  );
+  await expect(
+    AuditService.resolveAuditLimitTier(customer),
+  ).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
 });

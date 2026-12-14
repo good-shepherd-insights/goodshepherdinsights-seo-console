@@ -27,10 +27,7 @@ export function accountLabel(account: GooglePickerAccount) {
   return account.email ?? `Google account · ${account.accountId.slice(-6)}`;
 }
 
-export function accountStatus(
-  account: GooglePickerAccount,
-  provider: "gsc" | "ga4",
-) {
+function accountStatus(account: GooglePickerAccount, provider: "gsc" | "ga4") {
   if (account.requiresReconnect) return "Connection expired";
   if (account.unavailable) {
     return account.apiDisabled

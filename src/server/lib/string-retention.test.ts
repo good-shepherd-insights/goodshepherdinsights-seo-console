@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 describe("retained string memory", () => {
-  it.each(["scraped text", "tool output"])(
+  it.each(["scraped text"])(
     "releases the large source behind %s",
     (scenario) => {
       // Isolate GC from Vitest's heap. Each result must outlive its independently
@@ -18,7 +18,6 @@ describe("retained string memory", () => {
           `
           import assert from "node:assert/strict";
           import { readPages } from ${JSON.stringify(new URL("./scrape.ts", import.meta.url).href)};
-          import { capToolOutput } from ${JSON.stringify(new URL("../features/sam/samToolOutput.ts", import.meta.url).href)};
           const scenario = ${JSON.stringify(scenario)};
           const title = "Example memory regression 🌱";
           globalThis.fetch = async () => {
@@ -35,22 +34,11 @@ describe("retained string memory", () => {
             }), { headers: { "content-type": "text/html" } });
           };
           const makeResult = async () => {
-            if (scenario === "scraped text") {
-              // Documentation-only IP avoids DNS; fetch is fully stubbed.
-              const result = await readPages(["https://192.0.2.1/example"]);
-              assert.equal(result.blocked, false);
-              assert.equal(result.pages[0].title, title);
-              assert.ok(result.pages[0].text.length <= 4000);
-              return result;
-            }
-            const input = { pages: [{ text: new TextDecoder().decode(
-              new TextEncoder().encode("x".repeat(1_500_000))) }] };
-            const budget = 2000;
-            const result = capToolOutput(input, budget);
-            assert.ok(JSON.stringify(result).length <= budget);
-            assert.equal(input.pages[0].text.length, 1_500_000);
-            assert.ok(result.pages[0].text.length <= 8000);
-            assert.ok(result.truncated.includes("shortened"));
+            // Documentation-only IP avoids DNS; fetch is fully stubbed.
+            const result = await readPages(["https://192.0.2.1/example"]);
+            assert.equal(result.blocked, false);
+            assert.equal(result.pages[0].title, title);
+            assert.ok(result.pages[0].text.length <= 4000);
             return result;
           };
           const collect = async () => {

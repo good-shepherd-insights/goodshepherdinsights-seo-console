@@ -9,7 +9,7 @@ const files = import.meta.glob<string>("/.agents/skills/*/SKILL.md", {
 });
 
 /** Upstream's name and addresses, replaced with ours. */
-export function brandSkillText(text: string) {
+function brandSkillText(text: string) {
   return text
     .replace(
       /https:\/\/openseo\.so\/docs\/skills\/([\w-]+)/g,

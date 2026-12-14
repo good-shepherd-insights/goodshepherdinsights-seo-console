@@ -38,7 +38,6 @@ import { Route as ApiPrivacyRegionRouteImport } from './routes/api/privacy-regio
 import { Route as ApiSignUpStatusRouteImport } from './routes/api/sign-up-status'
 import { Route as RReportIdRouteImport } from './routes/r/$reportId'
 import { Route as SkillsNameRouteImport } from './routes/skills/$name'
-import { Route as StripeProjectsLoginRouteImport } from './routes/stripe-projects.login'
 import { Route as AppBillingFixPaymentRouteImport } from './routes/_app/billing_.fix-payment'
 import { Route as AppHelpDataforseoApiKeyRouteImport } from './routes/_app/help/dataforseo-api-key'
 import { Route as AppHelpOpenrouterApiKeyRouteImport } from './routes/_app/help/openrouter-api-key'
@@ -48,6 +47,10 @@ import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/setti
 import { Route as AuthenticatedOnboardingIndexRouteImport } from './routes/_authenticated.onboarding.index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiAutumnSplatRouteImport } from './routes/api/autumn/$'
+import { Route as ApiSamMcpRouteImport } from './routes/api/sam/mcp'
+import { Route as ApiSamUsageRouteImport } from './routes/api/sam/usage'
+import { Route as ApiV1ToolRouteImport } from './routes/api/v1/$tool'
+import { Route as ApiV1OpenapiDotjsonRouteImport } from './routes/api/v1/openapi[.]json'
 import { Route as ETokenIndexRouteImport } from './routes/e/$token/index'
 import { Route as ETokenWidgetRouteImport } from './routes/e/$token/$widget'
 import { Route as ETokenDataRouteImport } from './routes/e/$token/data'
@@ -59,8 +62,10 @@ import { Route as AppPProjectIdIndexRouteImport } from './routes/_app/p/$project
 import { Route as AppPProjectIdAiVisibilityRouteImport } from './routes/_app/p/$projectId/ai-visibility'
 import { Route as AppPProjectIdBacklinksRouteImport } from './routes/_app/p/$projectId/backlinks'
 import { Route as AppPProjectIdBrandLookupRouteImport } from './routes/_app/p/$projectId/brand-lookup'
+import { Route as AppPProjectIdCompetitorsRouteImport } from './routes/_app/p/$projectId/competitors'
 import { Route as AppPProjectIdContextRouteImport } from './routes/_app/p/$projectId/context'
 import { Route as AppPProjectIdDomainRouteImport } from './routes/_app/p/$projectId/domain'
+import { Route as AppPProjectIdGetStartedRouteImport } from './routes/_app/p/$projectId/get-started'
 import { Route as AppPProjectIdKeywordsRouteImport } from './routes/_app/p/$projectId/keywords'
 import { Route as AppPProjectIdLocalSeoRouteImport } from './routes/_app/p/$projectId/local-seo'
 import { Route as AppPProjectIdPromptExplorerRouteImport } from './routes/_app/p/$projectId/prompt-explorer'
@@ -80,13 +85,16 @@ import { Route as AppPProjectIdRankTrackingIndexRouteImport } from './routes/_ap
 import { Route as AppPProjectIdRankTrackingConfigIdRouteImport } from './routes/_app/p/$projectId/rank-tracking/$configId'
 import { Route as AppPProjectIdReportsIndexRouteImport } from './routes/_app/p/$projectId/reports/index'
 import { Route as AppPProjectIdReportsReportIdRouteImport } from './routes/_app/p/$projectId/reports/$reportId'
+import { Route as AppPProjectIdReportsActionPlanRouteImport } from './routes/_app/p/$projectId/reports/action-plan'
 import { Route as AppPProjectIdReportsTemplatesRouteImport } from './routes/_app/p/$projectId/reports/templates'
 import { Route as AppPProjectIdSettingsIndexRouteImport } from './routes/_app/p/$projectId/settings/index'
 import { Route as AppPProjectIdSettingsContextRouteImport } from './routes/_app/p/$projectId/settings/context'
 import { Route as AppPProjectIdSettingsIntegrationsRouteImport } from './routes/_app/p/$projectId/settings/integrations'
+import { Route as ApiSamChatSessionIdActionRouteImport } from './routes/api/sam/chat.$sessionId.$action'
 import { Route as ReportMapGrantZXYRouteImport } from './routes/report-map/$grant/$z/$x/$y'
 import { Route as AppPProjectIdAiVisibilityPromptsPromptIdRouteImport } from './routes/_app/p/$projectId/ai-visibility/prompts/$promptId'
 import { Route as AppPProjectIdAuditIssuesResultIdRouteImport } from './routes/_app/p/$projectId/audit/issues/$resultId'
+import { Route as AppPProjectIdAuditReportAuditIdRouteImport } from './routes/_app/p/$projectId/audit/report/$auditId'
 import { Route as ApiLocalSeoMapsProjectIdZXYRouteImport } from './routes/api/local-seo/maps/$projectId/$z/$x/$y'
 
 const AppRouteRoute = AppRouteRouteImport.update({
@@ -234,11 +242,6 @@ const SkillsNameRoute = SkillsNameRouteImport.update({
   path: '/skills/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StripeProjectsLoginRoute = StripeProjectsLoginRouteImport.update({
-  id: '/stripe-projects/login',
-  path: '/stripe-projects/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AppBillingFixPaymentRoute = AppBillingFixPaymentRouteImport.update({
   id: '/billing_/fix-payment',
   path: '/billing/fix-payment',
@@ -283,6 +286,26 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 const ApiAutumnSplatRoute = ApiAutumnSplatRouteImport.update({
   id: '/api/autumn/$',
   path: '/api/autumn/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSamMcpRoute = ApiSamMcpRouteImport.update({
+  id: '/api/sam/mcp',
+  path: '/api/sam/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSamUsageRoute = ApiSamUsageRouteImport.update({
+  id: '/api/sam/usage',
+  path: '/api/sam/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ToolRoute = ApiV1ToolRouteImport.update({
+  id: '/api/v1/$tool',
+  path: '/api/v1/$tool',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1OpenapiDotjsonRoute = ApiV1OpenapiDotjsonRouteImport.update({
+  id: '/api/v1/openapi.json',
+  path: '/api/v1/openapi.json',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ETokenIndexRoute = ETokenIndexRouteImport.update({
@@ -342,6 +365,12 @@ const AppPProjectIdBrandLookupRoute =
     path: '/brand-lookup',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
+const AppPProjectIdCompetitorsRoute =
+  AppPProjectIdCompetitorsRouteImport.update({
+    id: '/competitors',
+    path: '/competitors',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdContextRoute = AppPProjectIdContextRouteImport.update({
   id: '/context',
   path: '/context',
@@ -350,6 +379,11 @@ const AppPProjectIdContextRoute = AppPProjectIdContextRouteImport.update({
 const AppPProjectIdDomainRoute = AppPProjectIdDomainRouteImport.update({
   id: '/domain',
   path: '/domain',
+  getParentRoute: () => AppPProjectIdRouteRoute,
+} as any)
+const AppPProjectIdGetStartedRoute = AppPProjectIdGetStartedRouteImport.update({
+  id: '/get-started',
+  path: '/get-started',
   getParentRoute: () => AppPProjectIdRouteRoute,
 } as any)
 const AppPProjectIdKeywordsRoute = AppPProjectIdKeywordsRouteImport.update({
@@ -458,6 +492,12 @@ const AppPProjectIdReportsReportIdRoute =
     path: '/reports/$reportId',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
+const AppPProjectIdReportsActionPlanRoute =
+  AppPProjectIdReportsActionPlanRouteImport.update({
+    id: '/reports/action-plan',
+    path: '/reports/action-plan',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdReportsTemplatesRoute =
   AppPProjectIdReportsTemplatesRouteImport.update({
     id: '/reports/templates',
@@ -482,6 +522,12 @@ const AppPProjectIdSettingsIntegrationsRoute =
     path: '/integrations',
     getParentRoute: () => AppPProjectIdSettingsRoute,
   } as any)
+const ApiSamChatSessionIdActionRoute =
+  ApiSamChatSessionIdActionRouteImport.update({
+    id: '/api/sam/chat/$sessionId/$action',
+    path: '/api/sam/chat/$sessionId/$action',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ReportMapGrantZXYRoute = ReportMapGrantZXYRouteImport.update({
   id: '/report-map/$grant/$z/$x/$y',
   path: '/report-map/$grant/$z/$x/$y',
@@ -497,6 +543,12 @@ const AppPProjectIdAuditIssuesResultIdRoute =
   AppPProjectIdAuditIssuesResultIdRouteImport.update({
     id: '/audit/issues/$resultId',
     path: '/audit/issues/$resultId',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
+const AppPProjectIdAuditReportAuditIdRoute =
+  AppPProjectIdAuditReportAuditIdRouteImport.update({
+    id: '/audit/report/$auditId',
+    path: '/audit/report/$auditId',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
 const ApiLocalSeoMapsProjectIdZXYRoute =
@@ -533,7 +585,6 @@ export interface FileRoutesByFullPath {
   '/api/sign-up-status': typeof ApiSignUpStatusRoute
   '/r/$reportId': typeof RReportIdRoute
   '/skills/$name': typeof SkillsNameRoute
-  '/stripe-projects/login': typeof StripeProjectsLoginRoute
   '/p/$projectId': typeof AppPProjectIdRouteRouteWithChildren
   '/billing/fix-payment': typeof AppBillingFixPaymentRoute
   '/help/dataforseo-api-key': typeof AppHelpDataforseoApiKeyRoute
@@ -541,6 +592,10 @@ export interface FileRoutesByFullPath {
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/autumn/$': typeof ApiAutumnSplatRoute
+  '/api/sam/mcp': typeof ApiSamMcpRoute
+  '/api/sam/usage': typeof ApiSamUsageRoute
+  '/api/v1/$tool': typeof ApiV1ToolRoute
+  '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/e/$token/$widget': typeof ETokenWidgetRoute
   '/e/$token/data': typeof ETokenDataRoute
   '/report-map/$grant/copyright': typeof ReportMapGrantCopyrightRoute
@@ -553,8 +608,10 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
+  '/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/get-started': typeof AppPProjectIdGetStartedRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -570,9 +627,11 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/local-seo/$trackerId': typeof AppPProjectIdLocalSeoTrackerIdRoute
   '/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
+  '/p/$projectId/reports/action-plan': typeof AppPProjectIdReportsActionPlanRoute
   '/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
   '/p/$projectId/settings/integrations': typeof AppPProjectIdSettingsIntegrationsRoute
+  '/api/sam/chat/$sessionId/$action': typeof ApiSamChatSessionIdActionRoute
   '/report-map/$grant/$z/$x/$y': typeof ReportMapGrantZXYRoute
   '/p/$projectId/ai-visibility/': typeof AppPProjectIdAiVisibilityIndexRoute
   '/p/$projectId/audit/': typeof AppPProjectIdAuditIndexRoute
@@ -582,6 +641,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/settings/': typeof AppPProjectIdSettingsIndexRoute
   '/p/$projectId/ai-visibility/prompts/$promptId': typeof AppPProjectIdAiVisibilityPromptsPromptIdRoute
   '/p/$projectId/audit/issues/$resultId': typeof AppPProjectIdAuditIssuesResultIdRoute
+  '/p/$projectId/audit/report/$auditId': typeof AppPProjectIdAuditReportAuditIdRoute
   '/api/local-seo/maps/$projectId/$z/$x/$y': typeof ApiLocalSeoMapsProjectIdZXYRoute
 }
 export interface FileRoutesByTo {
@@ -610,13 +670,16 @@ export interface FileRoutesByTo {
   '/api/sign-up-status': typeof ApiSignUpStatusRoute
   '/r/$reportId': typeof RReportIdRoute
   '/skills/$name': typeof SkillsNameRoute
-  '/stripe-projects/login': typeof StripeProjectsLoginRoute
   '/billing/fix-payment': typeof AppBillingFixPaymentRoute
   '/help/dataforseo-api-key': typeof AppHelpDataforseoApiKeyRoute
   '/help/openrouter-api-key': typeof AppHelpOpenrouterApiKeyRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/autumn/$': typeof ApiAutumnSplatRoute
+  '/api/sam/mcp': typeof ApiSamMcpRoute
+  '/api/sam/usage': typeof ApiSamUsageRoute
+  '/api/v1/$tool': typeof ApiV1ToolRoute
+  '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/e/$token/$widget': typeof ETokenWidgetRoute
   '/e/$token/data': typeof ETokenDataRoute
   '/report-map/$grant/copyright': typeof ReportMapGrantCopyrightRoute
@@ -628,8 +691,10 @@ export interface FileRoutesByTo {
   '/s/$token': typeof STokenIndexRoute
   '/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
+  '/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
   '/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/p/$projectId/get-started': typeof AppPProjectIdGetStartedRoute
   '/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
   '/p/$projectId/sam': typeof AppPProjectIdSamRoute
@@ -642,9 +707,11 @@ export interface FileRoutesByTo {
   '/p/$projectId/local-seo/$trackerId': typeof AppPProjectIdLocalSeoTrackerIdRoute
   '/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
+  '/p/$projectId/reports/action-plan': typeof AppPProjectIdReportsActionPlanRoute
   '/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
   '/p/$projectId/settings/integrations': typeof AppPProjectIdSettingsIntegrationsRoute
+  '/api/sam/chat/$sessionId/$action': typeof ApiSamChatSessionIdActionRoute
   '/report-map/$grant/$z/$x/$y': typeof ReportMapGrantZXYRoute
   '/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityIndexRoute
   '/p/$projectId/audit': typeof AppPProjectIdAuditIndexRoute
@@ -654,6 +721,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/settings': typeof AppPProjectIdSettingsIndexRoute
   '/p/$projectId/ai-visibility/prompts/$promptId': typeof AppPProjectIdAiVisibilityPromptsPromptIdRoute
   '/p/$projectId/audit/issues/$resultId': typeof AppPProjectIdAuditIssuesResultIdRoute
+  '/p/$projectId/audit/report/$auditId': typeof AppPProjectIdAuditReportAuditIdRoute
   '/api/local-seo/maps/$projectId/$z/$x/$y': typeof ApiLocalSeoMapsProjectIdZXYRoute
 }
 export interface FileRoutesById {
@@ -686,7 +754,6 @@ export interface FileRoutesById {
   '/api/sign-up-status': typeof ApiSignUpStatusRoute
   '/r/$reportId': typeof RReportIdRoute
   '/skills/$name': typeof SkillsNameRoute
-  '/stripe-projects/login': typeof StripeProjectsLoginRoute
   '/_app/': typeof AppIndexRoute
   '/_app/p/$projectId': typeof AppPProjectIdRouteRouteWithChildren
   '/_app/billing_/fix-payment': typeof AppBillingFixPaymentRoute
@@ -695,6 +762,10 @@ export interface FileRoutesById {
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/autumn/$': typeof ApiAutumnSplatRoute
+  '/api/sam/mcp': typeof ApiSamMcpRoute
+  '/api/sam/usage': typeof ApiSamUsageRoute
+  '/api/v1/$tool': typeof ApiV1ToolRoute
+  '/api/v1/openapi.json': typeof ApiV1OpenapiDotjsonRoute
   '/e/$token/$widget': typeof ETokenWidgetRoute
   '/e/$token/data': typeof ETokenDataRoute
   '/report-map/$grant/copyright': typeof ReportMapGrantCopyrightRoute
@@ -707,8 +778,10 @@ export interface FileRoutesById {
   '/_app/p/$projectId/ai-visibility': typeof AppPProjectIdAiVisibilityRouteWithChildren
   '/_app/p/$projectId/backlinks': typeof AppPProjectIdBacklinksRoute
   '/_app/p/$projectId/brand-lookup': typeof AppPProjectIdBrandLookupRoute
+  '/_app/p/$projectId/competitors': typeof AppPProjectIdCompetitorsRoute
   '/_app/p/$projectId/context': typeof AppPProjectIdContextRoute
   '/_app/p/$projectId/domain': typeof AppPProjectIdDomainRoute
+  '/_app/p/$projectId/get-started': typeof AppPProjectIdGetStartedRoute
   '/_app/p/$projectId/keywords': typeof AppPProjectIdKeywordsRoute
   '/_app/p/$projectId/local-seo': typeof AppPProjectIdLocalSeoRouteWithChildren
   '/_app/p/$projectId/prompt-explorer': typeof AppPProjectIdPromptExplorerRoute
@@ -724,9 +797,11 @@ export interface FileRoutesById {
   '/_app/p/$projectId/local-seo/$trackerId': typeof AppPProjectIdLocalSeoTrackerIdRoute
   '/_app/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/_app/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
+  '/_app/p/$projectId/reports/action-plan': typeof AppPProjectIdReportsActionPlanRoute
   '/_app/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/_app/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
   '/_app/p/$projectId/settings/integrations': typeof AppPProjectIdSettingsIntegrationsRoute
+  '/api/sam/chat/$sessionId/$action': typeof ApiSamChatSessionIdActionRoute
   '/report-map/$grant/$z/$x/$y': typeof ReportMapGrantZXYRoute
   '/_app/p/$projectId/ai-visibility/': typeof AppPProjectIdAiVisibilityIndexRoute
   '/_app/p/$projectId/audit/': typeof AppPProjectIdAuditIndexRoute
@@ -736,6 +811,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/settings/': typeof AppPProjectIdSettingsIndexRoute
   '/_app/p/$projectId/ai-visibility/prompts/$promptId': typeof AppPProjectIdAiVisibilityPromptsPromptIdRoute
   '/_app/p/$projectId/audit/issues/$resultId': typeof AppPProjectIdAuditIssuesResultIdRoute
+  '/_app/p/$projectId/audit/report/$auditId': typeof AppPProjectIdAuditReportAuditIdRoute
   '/api/local-seo/maps/$projectId/$z/$x/$y': typeof ApiLocalSeoMapsProjectIdZXYRoute
 }
 export interface FileRouteTypes {
@@ -767,7 +843,6 @@ export interface FileRouteTypes {
     | '/api/sign-up-status'
     | '/r/$reportId'
     | '/skills/$name'
-    | '/stripe-projects/login'
     | '/p/$projectId'
     | '/billing/fix-payment'
     | '/help/dataforseo-api-key'
@@ -775,6 +850,10 @@ export interface FileRouteTypes {
     | '/settings/organization'
     | '/api/auth/$'
     | '/api/autumn/$'
+    | '/api/sam/mcp'
+    | '/api/sam/usage'
+    | '/api/v1/$tool'
+    | '/api/v1/openapi.json'
     | '/e/$token/$widget'
     | '/e/$token/data'
     | '/report-map/$grant/copyright'
@@ -787,8 +866,10 @@ export interface FileRouteTypes {
     | '/p/$projectId/ai-visibility'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
+    | '/p/$projectId/competitors'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/get-started'
     | '/p/$projectId/keywords'
     | '/p/$projectId/local-seo'
     | '/p/$projectId/prompt-explorer'
@@ -804,9 +885,11 @@ export interface FileRouteTypes {
     | '/p/$projectId/local-seo/$trackerId'
     | '/p/$projectId/rank-tracking/$configId'
     | '/p/$projectId/reports/$reportId'
+    | '/p/$projectId/reports/action-plan'
     | '/p/$projectId/reports/templates'
     | '/p/$projectId/settings/context'
     | '/p/$projectId/settings/integrations'
+    | '/api/sam/chat/$sessionId/$action'
     | '/report-map/$grant/$z/$x/$y'
     | '/p/$projectId/ai-visibility/'
     | '/p/$projectId/audit/'
@@ -816,6 +899,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/settings/'
     | '/p/$projectId/ai-visibility/prompts/$promptId'
     | '/p/$projectId/audit/issues/$resultId'
+    | '/p/$projectId/audit/report/$auditId'
     | '/api/local-seo/maps/$projectId/$z/$x/$y'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -844,13 +928,16 @@ export interface FileRouteTypes {
     | '/api/sign-up-status'
     | '/r/$reportId'
     | '/skills/$name'
-    | '/stripe-projects/login'
     | '/billing/fix-payment'
     | '/help/dataforseo-api-key'
     | '/help/openrouter-api-key'
     | '/settings/organization'
     | '/api/auth/$'
     | '/api/autumn/$'
+    | '/api/sam/mcp'
+    | '/api/sam/usage'
+    | '/api/v1/$tool'
+    | '/api/v1/openapi.json'
     | '/e/$token/$widget'
     | '/e/$token/data'
     | '/report-map/$grant/copyright'
@@ -862,8 +949,10 @@ export interface FileRouteTypes {
     | '/s/$token'
     | '/p/$projectId/backlinks'
     | '/p/$projectId/brand-lookup'
+    | '/p/$projectId/competitors'
     | '/p/$projectId/context'
     | '/p/$projectId/domain'
+    | '/p/$projectId/get-started'
     | '/p/$projectId/keywords'
     | '/p/$projectId/prompt-explorer'
     | '/p/$projectId/sam'
@@ -876,9 +965,11 @@ export interface FileRouteTypes {
     | '/p/$projectId/local-seo/$trackerId'
     | '/p/$projectId/rank-tracking/$configId'
     | '/p/$projectId/reports/$reportId'
+    | '/p/$projectId/reports/action-plan'
     | '/p/$projectId/reports/templates'
     | '/p/$projectId/settings/context'
     | '/p/$projectId/settings/integrations'
+    | '/api/sam/chat/$sessionId/$action'
     | '/report-map/$grant/$z/$x/$y'
     | '/p/$projectId/ai-visibility'
     | '/p/$projectId/audit'
@@ -888,6 +979,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/settings'
     | '/p/$projectId/ai-visibility/prompts/$promptId'
     | '/p/$projectId/audit/issues/$resultId'
+    | '/p/$projectId/audit/report/$auditId'
     | '/api/local-seo/maps/$projectId/$z/$x/$y'
   id:
     | '__root__'
@@ -919,7 +1011,6 @@ export interface FileRouteTypes {
     | '/api/sign-up-status'
     | '/r/$reportId'
     | '/skills/$name'
-    | '/stripe-projects/login'
     | '/_app/'
     | '/_app/p/$projectId'
     | '/_app/billing_/fix-payment'
@@ -928,6 +1019,10 @@ export interface FileRouteTypes {
     | '/_app/settings/organization'
     | '/api/auth/$'
     | '/api/autumn/$'
+    | '/api/sam/mcp'
+    | '/api/sam/usage'
+    | '/api/v1/$tool'
+    | '/api/v1/openapi.json'
     | '/e/$token/$widget'
     | '/e/$token/data'
     | '/report-map/$grant/copyright'
@@ -940,8 +1035,10 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/ai-visibility'
     | '/_app/p/$projectId/backlinks'
     | '/_app/p/$projectId/brand-lookup'
+    | '/_app/p/$projectId/competitors'
     | '/_app/p/$projectId/context'
     | '/_app/p/$projectId/domain'
+    | '/_app/p/$projectId/get-started'
     | '/_app/p/$projectId/keywords'
     | '/_app/p/$projectId/local-seo'
     | '/_app/p/$projectId/prompt-explorer'
@@ -957,9 +1054,11 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/local-seo/$trackerId'
     | '/_app/p/$projectId/rank-tracking/$configId'
     | '/_app/p/$projectId/reports/$reportId'
+    | '/_app/p/$projectId/reports/action-plan'
     | '/_app/p/$projectId/reports/templates'
     | '/_app/p/$projectId/settings/context'
     | '/_app/p/$projectId/settings/integrations'
+    | '/api/sam/chat/$sessionId/$action'
     | '/report-map/$grant/$z/$x/$y'
     | '/_app/p/$projectId/ai-visibility/'
     | '/_app/p/$projectId/audit/'
@@ -969,6 +1068,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/settings/'
     | '/_app/p/$projectId/ai-visibility/prompts/$promptId'
     | '/_app/p/$projectId/audit/issues/$resultId'
+    | '/_app/p/$projectId/audit/report/$auditId'
     | '/api/local-seo/maps/$projectId/$z/$x/$y'
   fileRoutesById: FileRoutesById
 }
@@ -992,9 +1092,12 @@ export interface RootRouteChildren {
   ApiSignUpStatusRoute: typeof ApiSignUpStatusRoute
   RReportIdRoute: typeof RReportIdRoute
   SkillsNameRoute: typeof SkillsNameRoute
-  StripeProjectsLoginRoute: typeof StripeProjectsLoginRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiAutumnSplatRoute: typeof ApiAutumnSplatRoute
+  ApiSamMcpRoute: typeof ApiSamMcpRoute
+  ApiSamUsageRoute: typeof ApiSamUsageRoute
+  ApiV1ToolRoute: typeof ApiV1ToolRoute
+  ApiV1OpenapiDotjsonRoute: typeof ApiV1OpenapiDotjsonRoute
   ETokenWidgetRoute: typeof ETokenWidgetRoute
   ETokenDataRoute: typeof ETokenDataRoute
   ReportMapGrantCopyrightRoute: typeof ReportMapGrantCopyrightRoute
@@ -1004,6 +1107,7 @@ export interface RootRouteChildren {
   STokenIndexRoute: typeof STokenIndexRoute
   ApiGa4OauthCallbackRoute: typeof ApiGa4OauthCallbackRoute
   ApiGscOauthCallbackRoute: typeof ApiGscOauthCallbackRoute
+  ApiSamChatSessionIdActionRoute: typeof ApiSamChatSessionIdActionRoute
   ReportMapGrantZXYRoute: typeof ReportMapGrantZXYRoute
   ApiLocalSeoMapsProjectIdZXYRoute: typeof ApiLocalSeoMapsProjectIdZXYRoute
 }
@@ -1213,13 +1317,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SkillsNameRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/stripe-projects/login': {
-      id: '/stripe-projects/login'
-      path: '/stripe-projects/login'
-      fullPath: '/stripe-projects/login'
-      preLoaderRoute: typeof StripeProjectsLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_app/billing_/fix-payment': {
       id: '/_app/billing_/fix-payment'
       path: '/billing/fix-payment'
@@ -1281,6 +1378,34 @@ declare module '@tanstack/react-router' {
       path: '/api/autumn/$'
       fullPath: '/api/autumn/$'
       preLoaderRoute: typeof ApiAutumnSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sam/mcp': {
+      id: '/api/sam/mcp'
+      path: '/api/sam/mcp'
+      fullPath: '/api/sam/mcp'
+      preLoaderRoute: typeof ApiSamMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sam/usage': {
+      id: '/api/sam/usage'
+      path: '/api/sam/usage'
+      fullPath: '/api/sam/usage'
+      preLoaderRoute: typeof ApiSamUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/$tool': {
+      id: '/api/v1/$tool'
+      path: '/api/v1/$tool'
+      fullPath: '/api/v1/$tool'
+      preLoaderRoute: typeof ApiV1ToolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/openapi.json': {
+      id: '/api/v1/openapi.json'
+      path: '/api/v1/openapi.json'
+      fullPath: '/api/v1/openapi.json'
+      preLoaderRoute: typeof ApiV1OpenapiDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/e/$token/': {
@@ -1360,6 +1485,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdBrandLookupRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/competitors': {
+      id: '/_app/p/$projectId/competitors'
+      path: '/competitors'
+      fullPath: '/p/$projectId/competitors'
+      preLoaderRoute: typeof AppPProjectIdCompetitorsRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/context': {
       id: '/_app/p/$projectId/context'
       path: '/context'
@@ -1372,6 +1504,13 @@ declare module '@tanstack/react-router' {
       path: '/domain'
       fullPath: '/p/$projectId/domain'
       preLoaderRoute: typeof AppPProjectIdDomainRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
+    '/_app/p/$projectId/get-started': {
+      id: '/_app/p/$projectId/get-started'
+      path: '/get-started'
+      fullPath: '/p/$projectId/get-started'
+      preLoaderRoute: typeof AppPProjectIdGetStartedRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
     '/_app/p/$projectId/keywords': {
@@ -1507,6 +1646,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdReportsReportIdRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/reports/action-plan': {
+      id: '/_app/p/$projectId/reports/action-plan'
+      path: '/reports/action-plan'
+      fullPath: '/p/$projectId/reports/action-plan'
+      preLoaderRoute: typeof AppPProjectIdReportsActionPlanRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/reports/templates': {
       id: '/_app/p/$projectId/reports/templates'
       path: '/reports/templates'
@@ -1535,6 +1681,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdSettingsIntegrationsRouteImport
       parentRoute: typeof AppPProjectIdSettingsRoute
     }
+    '/api/sam/chat/$sessionId/$action': {
+      id: '/api/sam/chat/$sessionId/$action'
+      path: '/api/sam/chat/$sessionId/$action'
+      fullPath: '/api/sam/chat/$sessionId/$action'
+      preLoaderRoute: typeof ApiSamChatSessionIdActionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/report-map/$grant/$z/$x/$y': {
       id: '/report-map/$grant/$z/$x/$y'
       path: '/report-map/$grant/$z/$x/$y'
@@ -1554,6 +1707,13 @@ declare module '@tanstack/react-router' {
       path: '/audit/issues/$resultId'
       fullPath: '/p/$projectId/audit/issues/$resultId'
       preLoaderRoute: typeof AppPProjectIdAuditIssuesResultIdRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
+    '/_app/p/$projectId/audit/report/$auditId': {
+      id: '/_app/p/$projectId/audit/report/$auditId'
+      path: '/audit/report/$auditId'
+      fullPath: '/p/$projectId/audit/report/$auditId'
+      preLoaderRoute: typeof AppPProjectIdAuditReportAuditIdRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
     '/api/local-seo/maps/$projectId/$z/$x/$y': {
@@ -1654,8 +1814,10 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdAiVisibilityRoute: typeof AppPProjectIdAiVisibilityRouteWithChildren
   AppPProjectIdBacklinksRoute: typeof AppPProjectIdBacklinksRoute
   AppPProjectIdBrandLookupRoute: typeof AppPProjectIdBrandLookupRoute
+  AppPProjectIdCompetitorsRoute: typeof AppPProjectIdCompetitorsRoute
   AppPProjectIdContextRoute: typeof AppPProjectIdContextRoute
   AppPProjectIdDomainRoute: typeof AppPProjectIdDomainRoute
+  AppPProjectIdGetStartedRoute: typeof AppPProjectIdGetStartedRoute
   AppPProjectIdKeywordsRoute: typeof AppPProjectIdKeywordsRoute
   AppPProjectIdLocalSeoRoute: typeof AppPProjectIdLocalSeoRouteWithChildren
   AppPProjectIdPromptExplorerRoute: typeof AppPProjectIdPromptExplorerRoute
@@ -1666,18 +1828,22 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdSettingsRoute: typeof AppPProjectIdSettingsRouteWithChildren
   AppPProjectIdIndexRoute: typeof AppPProjectIdIndexRoute
   AppPProjectIdReportsReportIdRoute: typeof AppPProjectIdReportsReportIdRoute
+  AppPProjectIdReportsActionPlanRoute: typeof AppPProjectIdReportsActionPlanRoute
   AppPProjectIdReportsTemplatesRoute: typeof AppPProjectIdReportsTemplatesRoute
   AppPProjectIdAuditIndexRoute: typeof AppPProjectIdAuditIndexRoute
   AppPProjectIdReportsIndexRoute: typeof AppPProjectIdReportsIndexRoute
   AppPProjectIdAuditIssuesResultIdRoute: typeof AppPProjectIdAuditIssuesResultIdRoute
+  AppPProjectIdAuditReportAuditIdRoute: typeof AppPProjectIdAuditReportAuditIdRoute
 }
 
 const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdAiVisibilityRoute: AppPProjectIdAiVisibilityRouteWithChildren,
   AppPProjectIdBacklinksRoute: AppPProjectIdBacklinksRoute,
   AppPProjectIdBrandLookupRoute: AppPProjectIdBrandLookupRoute,
+  AppPProjectIdCompetitorsRoute: AppPProjectIdCompetitorsRoute,
   AppPProjectIdContextRoute: AppPProjectIdContextRoute,
   AppPProjectIdDomainRoute: AppPProjectIdDomainRoute,
+  AppPProjectIdGetStartedRoute: AppPProjectIdGetStartedRoute,
   AppPProjectIdKeywordsRoute: AppPProjectIdKeywordsRoute,
   AppPProjectIdLocalSeoRoute: AppPProjectIdLocalSeoRouteWithChildren,
   AppPProjectIdPromptExplorerRoute: AppPProjectIdPromptExplorerRoute,
@@ -1688,10 +1854,12 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdSettingsRoute: AppPProjectIdSettingsRouteWithChildren,
   AppPProjectIdIndexRoute: AppPProjectIdIndexRoute,
   AppPProjectIdReportsReportIdRoute: AppPProjectIdReportsReportIdRoute,
+  AppPProjectIdReportsActionPlanRoute: AppPProjectIdReportsActionPlanRoute,
   AppPProjectIdReportsTemplatesRoute: AppPProjectIdReportsTemplatesRoute,
   AppPProjectIdAuditIndexRoute: AppPProjectIdAuditIndexRoute,
   AppPProjectIdReportsIndexRoute: AppPProjectIdReportsIndexRoute,
   AppPProjectIdAuditIssuesResultIdRoute: AppPProjectIdAuditIssuesResultIdRoute,
+  AppPProjectIdAuditReportAuditIdRoute: AppPProjectIdAuditReportAuditIdRoute,
 }
 
 const AppPProjectIdRouteRouteWithChildren =
@@ -1777,9 +1945,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSignUpStatusRoute: ApiSignUpStatusRoute,
   RReportIdRoute: RReportIdRoute,
   SkillsNameRoute: SkillsNameRoute,
-  StripeProjectsLoginRoute: StripeProjectsLoginRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiAutumnSplatRoute: ApiAutumnSplatRoute,
+  ApiSamMcpRoute: ApiSamMcpRoute,
+  ApiSamUsageRoute: ApiSamUsageRoute,
+  ApiV1ToolRoute: ApiV1ToolRoute,
+  ApiV1OpenapiDotjsonRoute: ApiV1OpenapiDotjsonRoute,
   ETokenWidgetRoute: ETokenWidgetRoute,
   ETokenDataRoute: ETokenDataRoute,
   ReportMapGrantCopyrightRoute: ReportMapGrantCopyrightRoute,
@@ -1789,6 +1960,7 @@ const rootRouteChildren: RootRouteChildren = {
   STokenIndexRoute: STokenIndexRoute,
   ApiGa4OauthCallbackRoute: ApiGa4OauthCallbackRoute,
   ApiGscOauthCallbackRoute: ApiGscOauthCallbackRoute,
+  ApiSamChatSessionIdActionRoute: ApiSamChatSessionIdActionRoute,
   ReportMapGrantZXYRoute: ReportMapGrantZXYRoute,
   ApiLocalSeoMapsProjectIdZXYRoute: ApiLocalSeoMapsProjectIdZXYRoute,
 }

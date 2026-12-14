@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { getBacklinksRows } from "@/serverFunctions/backlinks";
 import type { BacklinksRow, BacklinksSearchState } from "./backlinksPageTypes";
+import { hidesSpam } from "@/client/features/backlinks/backlinksPageUtils";
 
 const DOMAIN_LINKS_PAGE_SIZE = 100;
 const DOMAIN_LINKS_STALE_TIME_MS = 5 * 60 * 1000;
@@ -52,9 +53,13 @@ export function useBacklinksDomainExpansion({
         scope,
         target,
         domain,
-        includeSpam ?? false,
+        hidesSpam(includeSpam),
       ] as const,
       staleTime: DOMAIN_LINKS_STALE_TIME_MS,
+      // Billed: a failed fetch is never re-bought without the user asking.
+      retry: false,
+      refetchOnReconnect: false,
+      refetchOnWindowFocus: false,
       queryFn: () =>
         getBacklinksRows({
           data: {
@@ -67,7 +72,7 @@ export function useBacklinksDomainExpansion({
             sortOrder: "desc",
             filters: { domainFrom: domain },
             mode: "as_is",
-            hideSpam: !includeSpam,
+            hideSpam: hidesSpam(includeSpam),
           },
         }),
     })),

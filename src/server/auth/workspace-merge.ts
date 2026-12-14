@@ -1,20 +1,5 @@
 import { env } from "cloudflare:workers";
-import {
-  insufficientCredits,
-  serviceUnavailable,
-  serviceTaskMissing,
-  urlInvalid,
-  domainInvalid,
-  crawlTargetBlocked,
-  forbidden,
-  notImplemented,
-  jsonRequired,
-  domainRequired,
-  unauthenticated,
-  notFound,
-  rateLimited,
-  authConfigMissing,
-} from "@/shared/errors";
+import { forbidden } from "@/shared/errors";
 import { and, eq, inArray, isNull, like } from "drizzle-orm";
 import { firstBy, identity } from "remeda";
 import { db } from "@/db";

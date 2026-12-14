@@ -1,10 +1,13 @@
+import {
+  refreshHeaders,
+  SavedRefresh,
+  savedLabel,
+} from "@/client/components/SavedResult";
+import { ArrowUpRight } from "lucide-react";
 import { CardShell } from "@/client/components/CardShell";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import {
-  cardMetaClass,
-  moreDetailsClass,
-} from "@/client/features/dashboard/cardParts";
+import { openToolClass } from "@/client/features/dashboard/cardParts";
 import {
   MetricRow,
   MetricsSkeleton,
@@ -34,13 +37,20 @@ function statValue(
 export function Ga4Card({
   projectId,
   connected,
+  propertyName,
 }: {
   projectId: string;
   connected: boolean;
+  /** The connected GA4 property, shown in the meta line. */
+  propertyName: string | null;
 }) {
   const reportQuery = useQuery({
     queryKey: ["dashboardGa4Report", projectId],
-    queryFn: () => getGa4DashboardReport({ data: { projectId } }),
+    queryFn: (ctx) =>
+      getGa4DashboardReport({
+        headers: refreshHeaders(ctx),
+        data: { projectId },
+      }),
     enabled: connected,
   });
   const report = reportQuery.data;
@@ -56,19 +66,35 @@ export function Ga4Card({
   return (
     <CardShell
       title="Google Analytics"
+      sam="Google Analytics"
       icon={<GoogleAnalyticsLogo className="size-5" />}
-      titleInfo={
-        <span className={cardMetaClass}>Organic search · Last 28 days</span>
-      }
+      meta={[
+        "Organic search",
+        "Last 28 days",
+        propertyName,
+        report?.connected ? savedLabel(report.savedAt) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       action={
-        <Link
-          to="/p/$projectId/settings"
-          params={{ projectId }}
-          hash="google-analytics"
-          className={moreDetailsClass}
-        >
-          Manage
-        </Link>
+        <>
+          {report?.connected ? (
+            <SavedRefresh
+              queryKeys={[["dashboardGa4Report", projectId]]}
+              compact
+            />
+          ) : null}
+          <Link
+            to="/p/$projectId/settings"
+            params={{ projectId }}
+            hash="google-analytics"
+            className={openToolClass}
+            aria-label="Manage Google Analytics"
+            title="Manage Google Analytics"
+          >
+            <ArrowUpRight />
+          </Link>
+        </>
       }
     >
       {reportQuery.isError ? (

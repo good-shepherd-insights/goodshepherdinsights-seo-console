@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { savedHandler } from "@/server/features/saved-results/savedResult";
 import { getRequest } from "@tanstack/react-start/server";
 import { waitUntil } from "cloudflare:workers";
 import { z } from "zod";
@@ -96,50 +97,60 @@ function fillDailySessions(
 export const getGa4DashboardReport = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(projectScopedSchema)
-  .handler(async ({ context }) => {
-    try {
-      const overview = await Ga4OrganicOverviewService.getOrganicOverview({
-        projectId: context.projectId,
-      });
-      const totals = (row: Record<string, string | number | null> | null) => ({
-        sessions: overviewMetric(row, "sessions"),
-        activeUsers: overviewMetric(row, "activeUsers"),
-        engagementRate: overviewMetric(row, "engagementRate"),
-        keyEvents: overviewMetric(row, "keyEvents"),
-      });
-      return {
-        connected: true as const,
-        totals: totals(overview.current),
-        prevTotals: totals(overview.previous),
-        trend: fillDailySessions(
-          overview.trend,
-          overview.request.resolvedDateRange,
-        ),
-      };
-    } catch (error) {
-      // Not connected, a dead grant, or a lost/deleted property: the dashboard
-      // card falls back to the connect card instead of retrying a report that
-      // can never succeed. Other report errors are real faults.
-      if (
-        error instanceof Ga4ReportError &&
-        (error.code === "ga4_not_connected" ||
-          error.code === "ga4_reconnect_required" ||
-          error.code === "ga4_property_inaccessible")
-      ) {
-        return { connected: false as const };
-      }
-      // Google's per-property reporting quota is exhausted: an external,
-      // transient condition, not an app fault. Surface it as RATE_LIMITED so
-      // error tracking skips it — the card keeps its own "try again" copy.
-      if (
-        error instanceof Ga4ReportError &&
-        error.code === "ga4_quota_exhausted"
-      ) {
-        throw new AppError(rateLimited.code, rateLimited.message);
-      }
-      throw error;
-    }
-  });
+  .handler(
+    savedHandler(
+      "ga4_report",
+      async ({ context }) => {
+        try {
+          const overview = await Ga4OrganicOverviewService.getOrganicOverview({
+            projectId: context.projectId,
+          });
+          const totals = (
+            row: Record<string, string | number | null> | null,
+          ) => ({
+            sessions: overviewMetric(row, "sessions"),
+            activeUsers: overviewMetric(row, "activeUsers"),
+            engagementRate: overviewMetric(row, "engagementRate"),
+            keyEvents: overviewMetric(row, "keyEvents"),
+          });
+          return {
+            connected: true as const,
+            totals: totals(overview.current),
+            prevTotals: totals(overview.previous),
+            trend: fillDailySessions(
+              overview.trend,
+              overview.request.resolvedDateRange,
+            ),
+          };
+        } catch (error) {
+          // Not connected, a dead grant, or a lost/deleted property: the dashboard
+          // card falls back to the connect card instead of retrying a report that
+          // can never succeed. Other report errors are real faults.
+          if (
+            error instanceof Ga4ReportError &&
+            (error.code === "ga4_not_connected" ||
+              error.code === "ga4_reconnect_required" ||
+              error.code === "ga4_property_inaccessible")
+          ) {
+            return { connected: false as const };
+          }
+          // Google's per-property reporting quota is exhausted: an external,
+          // transient condition, not an app fault. Surface it as RATE_LIMITED so
+          // error tracking skips it — the card keeps its own "try again" copy.
+          if (
+            error instanceof Ga4ReportError &&
+            error.code === "ga4_quota_exhausted"
+          ) {
+            throw new AppError(rateLimited.code, rateLimited.message);
+          }
+          throw error;
+        }
+      },
+      (result) => result.connected,
+      async (projectId) =>
+        (await Ga4Service.getConnection(projectId))?.propertyId,
+    ),
+  );
 
 export const listGa4Properties = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)

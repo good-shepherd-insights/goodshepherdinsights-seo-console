@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/shared/branding";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, User } from "lucide-react";
@@ -135,7 +136,7 @@ function ConsentRequest({
         setError("Authorization response did not include a redirect URL.");
       }
     } catch {
-      setError("We couldn't reach Maryland Insights SEO. Please try again.");
+      setError(`We couldn't reach ${PRODUCT_NAME}. Please try again.`);
     }
     setPendingAction(null);
   }
@@ -145,7 +146,7 @@ function ConsentRequest({
       <CardContent>
         <AuthPageCard
           className="max-w-none"
-          title={`Allow ${request.clientName ?? "this app"} to access your Maryland Insights SEO account?`}
+          title={`Allow ${request.clientName ?? "this app"} to access your ${PRODUCT_NAME} account?`}
         >
           <div className="flex items-center gap-3 text-sm">
             <div className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted/50">

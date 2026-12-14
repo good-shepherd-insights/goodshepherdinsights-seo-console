@@ -45,7 +45,8 @@ const mocks = vi.hoisted(() => ({
         trigger: string;
       }) => Promise<BeginResult>
     >(),
-  customerHasPaidPlan: vi.fn<(organizationId: string) => Promise<boolean>>(),
+  customerHasFeatureAccess:
+    vi.fn<(organizationId: string) => Promise<boolean>>(),
   isHostedServerAuthMode: vi.fn<() => Promise<boolean>>(),
   getFlag: vi.fn<(flag: string) => Promise<boolean>>(),
 }));
@@ -68,7 +69,7 @@ vi.mock("@/server/features/rank-tracking/services/rankCheckRunGuards", () => ({
   beginRankCheckRun: mocks.beginRankCheckRun,
 }));
 vi.mock("@/server/billing/subscription", () => ({
-  customerHasPaidPlan: mocks.customerHasPaidPlan,
+  customerHasFeatureAccess: mocks.customerHasFeatureAccess,
 }));
 vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: mocks.isHostedServerAuthMode,
@@ -98,7 +99,7 @@ describe("runScheduledRankChecks", () => {
   beforeEach(() => {
     mocks.isHostedServerAuthMode.mockResolvedValue(true);
     mocks.getFlag.mockResolvedValue(false);
-    mocks.customerHasPaidPlan.mockResolvedValue(true);
+    mocks.customerHasFeatureAccess.mockResolvedValue(true);
     mocks.claimDueConfig.mockResolvedValue(true);
     mocks.beginRankCheckRun.mockResolvedValue({ ok: true, runId: "run_1" });
     mocks.getKeywordCountsForConfigs.mockResolvedValue(
@@ -119,7 +120,7 @@ describe("runScheduledRankChecks", () => {
   });
 
   it("advances a free config with plan_required instead of starting a workflow", async () => {
-    mocks.customerHasPaidPlan.mockResolvedValue(false);
+    mocks.customerHasFeatureAccess.mockResolvedValue(false);
 
     await runScheduledRankChecks(testEnv);
 
@@ -209,7 +210,7 @@ describe("runScheduledRankChecks", () => {
 
     expect(mocks.beginRankCheckRun).toHaveBeenCalledTimes(1);
     expect(mocks.claimDueConfig).toHaveBeenCalledTimes(1);
-    expect(mocks.customerHasPaidPlan).toHaveBeenCalledTimes(1);
+    expect(mocks.customerHasFeatureAccess).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         stoppedByBudget: true,
@@ -392,7 +393,7 @@ describe("runScheduledRankChecks", () => {
         ["config_b", 5],
       ]),
     );
-    mocks.customerHasPaidPlan.mockImplementation(async (orgId: string) => {
+    mocks.customerHasFeatureAccess.mockImplementation(async (orgId: string) => {
       if (orgId === "org_a") throw new Error("autumn down");
       return true;
     });
@@ -401,7 +402,7 @@ describe("runScheduledRankChecks", () => {
     await runScheduledRankChecks(testEnv);
 
     // One Autumn call per org per tick — org_a's rejection is memoized.
-    expect(mocks.customerHasPaidPlan).toHaveBeenCalledTimes(2);
+    expect(mocks.customerHasFeatureAccess).toHaveBeenCalledTimes(2);
     expect(mocks.claimDueConfig).toHaveBeenCalledTimes(1);
     expect(mocks.claimDueConfig).toHaveBeenCalledWith(
       expect.objectContaining({ configId: "config_b" }),
@@ -414,7 +415,7 @@ describe("runScheduledRankChecks", () => {
 
     await runScheduledRankChecks(testEnv);
 
-    expect(mocks.customerHasPaidPlan).not.toHaveBeenCalled();
+    expect(mocks.customerHasFeatureAccess).not.toHaveBeenCalled();
     expect(mocks.beginRankCheckRun).toHaveBeenCalledTimes(1);
   });
 });

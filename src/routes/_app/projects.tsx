@@ -16,6 +16,7 @@ import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { getLastProjectId } from "@/client/lib/active-project";
 import { CreateProjectModal } from "@/client/features/projects/CreateProjectModal";
+import { useOrgPermission } from "@/client/features/team/organizationQueries";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/projects")({
@@ -33,6 +34,7 @@ function ProjectsPage() {
     setCurrentProjectId(getLastProjectId());
   }, []);
   const projectsQuery = useQuery(projectsQueryOptions());
+  const canCreateProject = useOrgPermission({ project: ["create"] });
 
   return (
     <div className="h-full overflow-auto px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
@@ -41,10 +43,12 @@ function ProjectsPage() {
           title="Projects"
           description="Each project has its own Search Console, rank tracking, and audits."
           actions={
-            <Button onClick={() => setCreating(true)}>
-              <Plus data-icon="inline-start" />
-              New project
-            </Button>
+            canCreateProject ? (
+              <Button onClick={() => setCreating(true)}>
+                <Plus data-icon="inline-start" />
+                New project
+              </Button>
+            ) : null
           }
         />
 
@@ -172,16 +176,16 @@ function ArchivedProjects() {
       </ul>
       {deleting ? (
         <ConfirmDialog
-          title={`Permanently delete \u201c${deleting.name}\u201d?`}
-          confirmLabel="Delete permanently"
+          title={`Delete \u201c${deleting.name}\u201d?`}
+          confirmLabel="Delete project"
           destructive
           pending={deleteMutation.isPending}
           onClose={() => setDeleting(null)}
           onConfirm={() => deleteMutation.mutate(deleting.id)}
         >
-          This deletes the project and all of its data: audits, rank tracking,
-          saved keywords, reports, AI visibility, and chats. It can&apos;t be
-          undone.
+          The project leaves your workspace and its chats are deleted. This
+          can&apos;t be undone. Its audits, rankings, keywords, reports and
+          other history are kept on file.
         </ConfirmDialog>
       ) : null}
     </section>

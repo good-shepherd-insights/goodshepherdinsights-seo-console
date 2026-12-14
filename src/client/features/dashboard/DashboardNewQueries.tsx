@@ -1,6 +1,11 @@
+import {
+  refreshHeaders,
+  SavedRefresh,
+  savedLabel,
+} from "@/client/components/SavedResult";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Tag } from "lucide-react";
+import { ArrowUpRight, Search, Tag } from "lucide-react";
 import { CardShell } from "@/client/components/CardShell";
 import { EmptyState } from "@/client/components/EmptyState";
 import { Button } from "@/client/components/ui/button";
@@ -15,8 +20,8 @@ import {
   TableCell,
 } from "@/client/components/ui/table";
 import { getDashboardEmergingQueries } from "@/serverFunctions/dashboard";
-import { Freshness, DashboardInfo } from "./siteTabParts";
-import { cardTableClass, moreDetailsClass } from "./cardParts";
+import { Freshness } from "./siteTabParts";
+import { cardTableClass, gscPropertyLabel, openToolClass } from "./cardParts";
 
 export function DashboardNewQueries({
   projectId,
@@ -29,7 +34,11 @@ export function DashboardNewQueries({
 }) {
   const query = useQuery({
     queryKey: ["dashboardEmergingQueries", projectId, siteUrl],
-    queryFn: () => getDashboardEmergingQueries({ data: { projectId } }),
+    queryFn: (ctx) =>
+      getDashboardEmergingQueries({
+        headers: refreshHeaders(ctx),
+        data: { projectId },
+      }),
     enabled: connected,
     staleTime: 10 * 60_000,
     retry: false,
@@ -47,29 +56,41 @@ export function DashboardNewQueries({
         ) : (
           <CardShell
             title="New keywords"
+            sam="New keywords"
             icon={<Tag className="size-5" />}
-            titleInfo={
-              <DashboardInfo label="About new keywords">
-                <p>Searches where your website recently appeared on Google.</p>
-                <p className="mt-2">
-                  We saw these in the latest week of Search Console data, but
-                  not in the previous four weeks.
-                </p>
-              </DashboardInfo>
-            }
+            meta={[
+              siteUrl ? gscPropertyLabel(siteUrl) : null,
+              "Last week vs the 4 before",
+              savedLabel(data.savedAt),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             action={
-              <Link
-                to="/p/$projectId"
-                params={{ projectId }}
-                search={{ tab: "keywords" }}
-                className={moreDetailsClass}
-                aria-label="View all new keywords"
-              >
-                View all
-              </Link>
+              <>
+                <SavedRefresh
+                  queryKeys={[["dashboardEmergingQueries", projectId]]}
+                  compact
+                />
+                <Link
+                  to="/p/$projectId/search-performance"
+                  params={{ projectId }}
+                  className={openToolClass}
+                  aria-label="Open GSC Insights"
+                  title="Open GSC Insights"
+                >
+                  <ArrowUpRight />
+                </Link>
+              </>
             }
           >
-            <Freshness {...data} />
+            <div className="-mt-2 mb-3 flex flex-wrap items-center justify-between gap-x-4">
+              <p className="text-sm text-muted-foreground">
+                Searches where your website recently appeared on Google. We saw
+                these in the latest week of Search Console data, but not in the
+                previous four weeks.
+              </p>
+              <Freshness {...data} />
+            </div>
             {data.value.rows.length ? (
               <Table className={cardTableClass}>
                 <TableHeader>

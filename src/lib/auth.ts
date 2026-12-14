@@ -6,7 +6,7 @@ import {
   createAuthMiddleware,
   getSessionFromCtx,
 } from "better-auth/api";
-import { captcha } from "better-auth/plugins";
+import { bearer, captcha } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { assertSignUpEmailAccepted } from "@/server/auth/disposable-email";
@@ -19,6 +19,8 @@ import { z } from "zod";
 import { CURRENT_TERMS_VERSION } from "@/shared/terms";
 import { getAuthMode, isHostedAuthMode, usesBetterAuth } from "@/lib/auth-mode";
 import { AppError } from "@/server/lib/errors";
+import { assertCanAddMember } from "@/server/billing/plan-limits";
+import { FREE_PLAN_LIMITS } from "@/shared/billing";
 import { authConfigMissing } from "@/shared/errors";
 import { createApiKeyPlugin } from "@/lib/auth-api-key";
 import { getActiveOrganizationId } from "@/lib/auth-session";
@@ -37,7 +39,6 @@ import {
   assertChatGptSignUpEmailVerified,
   chatGptSignInPlugins,
 } from "@/server/auth/chatgpt-sign-in";
-import { stripeProjectsLoginPlugin } from "@/server/stripe-projects/login-plugin";
 import { captureDubReferralSignup } from "@/server/referrals/dub";
 import {
   captureMetaSetupStep,
@@ -57,6 +58,8 @@ import { assertNotScheduledForDeletion } from "@/server/account-deletion/signInB
 import { claimGuestFromCookie } from "@/server/auth/guest-accounts";
 import { RETURNING_BROWSER_COOKIE } from "@/server/auth/guest-cookies";
 import { isGuestEmail } from "@/shared/guest-account";
+import { withTenant } from "@/db";
+import { ProjectService } from "@/server/features/projects/services/ProjectService";
 import { runAfterResponse } from "@/server/lib/background";
 import {
   sendHostedPasswordResetEmail,
@@ -64,6 +67,13 @@ import {
   upsertHostedSignupContact,
 } from "@/server/email/loops";
 
+// Better Auth deep-merges the hook's body over the client's, so a client's
+// metadata.projectId survives the merge and is checked here first.
+const apiKeyScopeSchema = z.looseObject({
+  metadata: z
+    .looseObject({ projectId: z.string().min(1).optional() })
+    .optional(),
+});
 const hostedBaseUrlSchema = z
   .string()
   .url()
@@ -87,6 +97,18 @@ const leftMemberSchema = z.object({
   userId: z.string().min(1),
   organizationId: z.string().min(1),
 });
+
+// Better-auth shows a hook's message only when the hook throws its APIError.
+async function assertFreePlanMember(organizationId: string, members: number) {
+  try {
+    await assertCanAddMember(organizationId, members);
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw new APIError("FORBIDDEN", { message: error.message });
+    }
+    throw error;
+  }
+}
 
 function createAuth() {
   // Modes with their own accounts need the real configured URL (cookies,
@@ -115,17 +137,26 @@ function createAuth() {
             // /api/auth/organization/invite-member endpoint creates a pending
             // invitation but emails nobody.
             organizationHooks: {
-              // The invite UI only offers "admin", but the endpoint accepts
-              // any role string; enforce server-side. This also keeps an
-              // owner from minting a second owner and leaving — the path
-              // that would re-mint a fresh org + free-plan grant at next
-              // sign-in.
+              // The invite UI offers "admin" (every project) or "member"
+              // (picked projects), but the endpoint accepts any role string;
+              // enforce server-side. This also keeps an owner from minting a
+              // second owner and leaving — the path that would re-mint a
+              // fresh org + free-plan grant at next sign-in.
               beforeCreateInvitation: async ({ invitation }) => {
-                if (invitation.role !== "admin") {
+                if (
+                  invitation.role !== "admin" &&
+                  invitation.role !== "member"
+                ) {
                   throw new APIError("BAD_REQUEST", {
-                    message: "Teammates can only be invited as admins.",
+                    message:
+                      "Teammates can only be invited as admins or members.",
                   });
                 }
+                // Any invite would add a second user to a Free organization.
+                await assertFreePlanMember(
+                  invitation.organizationId,
+                  FREE_PLAN_LIMITS.users,
+                );
               },
               beforeAcceptInvitation: async ({ invitation, user }) => {
                 const existing = await AuthRepository.getMembership(
@@ -137,27 +168,23 @@ function createAuth() {
                     message: "You are already a member of this organization.",
                   });
                 }
+                // An invite sent while the organization paid for the Plan.
+                await assertFreePlanMember(
+                  invitation.organizationId,
+                  await AuthRepository.countMembers(invitation.organizationId),
+                );
               },
-              // The invite flow only ever mints "admin", but the raw
-              // update-member-role endpoint accepts any role string and the
-              // plugin lets an owner grant owner to another member. Owners
-              // control billing, so a second owner is a billing-escalation
-              // path (and, if the first owner then leaves, a fresh-org /
-              // free-grant loop at next sign-in). Ownership moves only through
-              // the transferOwnership server function, which swaps the two
-              // roles atomically — reject owner here.
-              beforeUpdateMemberRole: async ({ newRole }) => {
-                if (
-                  newRole
-                    .split(",")
-                    .map((r) => r.trim())
-                    .includes("owner")
-                ) {
-                  throw new APIError("BAD_REQUEST", {
-                    message:
-                      "The owner role can't be granted from here. Use Transfer ownership in organization settings.",
-                  });
-                }
+              // Roles change only through the setMemberAccess and
+              // transferOwnership server functions, never this raw endpoint:
+              // an admin/member switch must also replace the member's picked
+              // projects, and a second owner is a billing-escalation path
+              // (and, if the first owner then leaves, a fresh-org /
+              // free-grant loop at next sign-in).
+              beforeUpdateMemberRole: async () => {
+                throw new APIError("BAD_REQUEST", {
+                  message:
+                    "Change a teammate's access or transfer ownership in organization settings.",
+                });
               },
               // Before, not after: a failed disconnect then fails the removal,
               // which the admin can retry, instead of leaving a removed
@@ -169,8 +196,13 @@ function createAuth() {
                   removedMember.organizationId,
                 );
               },
-              afterAcceptInvitation: async ({ member: acceptedMember }) => {
+              afterAcceptInvitation: async ({
+                invitation: acceptedInvitation,
+                member: acceptedMember,
+              }) => {
                 await onInvitationAccepted({
+                  invitationId: acceptedInvitation.id,
+                  memberId: acceptedMember.id,
                   userId: acceptedMember.userId,
                   organizationId: acceptedMember.organizationId,
                 });
@@ -291,7 +323,11 @@ function createAuth() {
       ...baseAuthConfig.plugins,
       ...(usesBetterAuth(env.AUTH_MODE) ? [createApiKeyPlugin()] : []),
       ...(isHostedAuthMode(env.AUTH_MODE) ? chatGptSignInPlugins(env) : []),
-      ...(isHostedAuthMode(env.AUTH_MODE) ? [stripeProjectsLoginPlugin()] : []),
+      // Openfort's embedded wallet checks the person's session by calling
+      // /api/auth/get-session with the session token as a Bearer token.
+      ...(isHostedAuthMode(env.AUTH_MODE) && env.OPENFORT_PUBLISHABLE_KEY
+        ? [bearer()]
+        : []),
       ...(turnstileSecretKey
         ? [
             captcha({
@@ -322,17 +358,13 @@ function createAuth() {
         // gains nothing: a key pointed at an org they are not in fails the
         // membership check on its next /mcp call, and one pointed at an org
         // they are in is no different from a key created there.
+        // The same goes for metadata.projectId: the scope is a limit the
+        // owner sets on their own key, and every tool still checks access.
         // Marked when the user creates an MCP API key, the API-key counterpart
         // of OAuth's authorize step. Not on each /mcp request: isolates share
         // no memory, so every one would re-send it and hit Loops' team-wide
         // rate limit.
         if (ctx.path !== "/api-key/create") return;
-        // A server-side auth.api.createApiKey call (no request, no headers) is
-        // trusted code that names the user and stamps metadata itself: the
-        // Stripe Projects provider (server/stripe-projects/service.ts). The
-        // plugin uses the same test to tell server calls apart, and refuses a
-        // client-supplied userId on any call that has a request.
-        if (!ctx.request && !ctx.headers) return;
         // Minting a credential must see the stored session, not the cookie
         // cache: a cookie from a session revoked minutes ago must not mint a
         // key that outlives the revocation. The plugin reuses this lookup.
@@ -348,6 +380,26 @@ function createAuth() {
           throw new APIError("FORBIDDEN", {
             message: "Select an organization before creating an API key.",
           });
+        }
+        // An optional single project the key is limited to (enforced per call
+        // in instrumentMcpToolHandler). It must be one the user can open.
+        const scope = apiKeyScopeSchema.safeParse(ctx.body);
+        if (!scope.success) throw new APIError("BAD_REQUEST");
+        const projectId = scope.data.metadata?.projectId;
+        if (projectId) {
+          const access = {
+            organizationId,
+            userId: session.user.id,
+            role: membership.role,
+          };
+          const project = await withTenant(access, () =>
+            ProjectService.getAccessibleProject(access, projectId),
+          );
+          if (!project) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Pick a project you can open.",
+            });
+          }
         }
         return { context: { body: { metadata: { organizationId } } } };
       }),

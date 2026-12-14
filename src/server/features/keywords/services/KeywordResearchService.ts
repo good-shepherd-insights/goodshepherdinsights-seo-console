@@ -4,6 +4,7 @@ import {
   getSerpAnalysis,
   removeSavedKeywords,
   research,
+  planResearch,
   saveKeywords,
   exportSavedKeywords,
   updateSavedKeywordTag,
@@ -13,6 +14,7 @@ import {
 
 export const KeywordResearchService = {
   research,
+  planResearch,
   getSerpAnalysis,
   saveKeywords,
   getSavedKeywords,

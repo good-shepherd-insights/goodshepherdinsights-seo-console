@@ -20,11 +20,11 @@ describe("normalizeDomainInput", () => {
 
   it("rejects a fake TLD before it can reach DataForSEO", () => {
     expect(() => normalizeDomainInput("victorgomez.por", false)).toThrowError(
-      /valid domain/i,
+      /doesn't look right/i,
     );
     // Validation must also run on the includeSubdomains=true path.
     expect(() => normalizeDomainInput("victorgomez.por", true)).toThrowError(
-      /valid domain/i,
+      /doesn't look right/i,
     );
   });
 });

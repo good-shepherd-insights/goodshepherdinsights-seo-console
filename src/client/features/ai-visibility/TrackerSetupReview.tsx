@@ -4,7 +4,8 @@ import { DialogFooter } from "@/client/components/ui/dialog";
 import { aiMarketLabel, type AiCostEstimate } from "@/shared/ai-visibility";
 import { EngineLabel } from "./EngineLabel";
 import type { AiTrackerPatch } from "@/types/schemas/ai-visibility";
-import { AiQueryError, aiMoney } from "./shared";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
+import { AiQueryError } from "./shared";
 
 export type TrackerSetupReviewData = {
   patch: AiTrackerPatch;
@@ -100,13 +101,24 @@ export function TrackerSetupReview({
       <div className="space-y-1 rounded-lg bg-muted/60 p-4 text-sm">
         <p>
           Each run collects <strong>{review.estimate.observations}</strong>{" "}
-          {review.estimate.observations === 1 ? "answer" : "answers"} for{" "}
-          <strong>{aiMoney(review.estimate.costUsd)}</strong>
+          {review.estimate.observations === 1 ? "answer" : "answers"}
+          {/* Self-hosted has no credits, so it shows no estimate. */}
+          {isHostedClientAuthMode() && (
+            <>
+              {" "}
+              for <strong>{review.estimate.costCredits} credits</strong>
+            </>
+          )}
         </p>
-        <p>
-          <strong>{aiMoney(review.estimate.monthlyCostUsd)}</strong> estimated
-          per month if it runs {review.estimate.scheduleInterval}.
-        </p>
+        {isHostedClientAuthMode() && (
+          <p>
+            <strong>
+              {review.estimate.costCredits * review.estimate.checksPerMonth}{" "}
+              credits
+            </strong>{" "}
+            estimated per month if it runs {review.estimate.scheduleInterval}.
+          </p>
+        )}
       </div>
       {!!error && <AiQueryError error={error} />}
       <DialogFooter>

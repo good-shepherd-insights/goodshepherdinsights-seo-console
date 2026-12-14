@@ -77,6 +77,13 @@ vi.mock("@/server/lib/posthog", () => ({
   captureServerEvent: vi.fn(),
 }));
 
+vi.mock("@/server/mcp/agent-sign-ins", () => ({
+  AgentSignIns: {
+    recordAgentSignIn: () => Promise.resolve(),
+    recordAgentTokens: () => Promise.resolve(),
+  },
+}));
+
 vi.mock("@/server/mcp/transport", () => ({
   handleAuthenticatedOpenSeoMcpRequest: vi.fn(),
 }));
@@ -185,10 +192,10 @@ describe("OpenSEO OAuth provider configuration", () => {
 
     const callback = mocks.options[0]?.tokenExchangeCallback;
     if (!callback) throw new Error("Missing token exchange callback");
-    expect(() =>
+    await expect(
       callback(tokenExchangeOptions(["offline_access"])),
-    ).toThrowError(ProviderOAuthError);
-    expect(callback(tokenExchangeOptions(["mcp"]))).toEqual({
+    ).rejects.toThrowError(ProviderOAuthError);
+    await expect(callback(tokenExchangeOptions(["mcp"]))).resolves.toEqual({
       accessTokenProps: {
         openSeoAuth: {
           userId: "user-1",

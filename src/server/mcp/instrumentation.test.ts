@@ -28,6 +28,10 @@ vi.mock("@/server/features/activation/mcpActivation", () => ({
   recordExternalMcpToolCall: mocks.recordExternalMcpToolCall,
 }));
 
+vi.mock("@/server/mcp/agent-sign-ins", () => ({
+  AgentSignIns: { recordAgentUse: () => Promise.resolve() },
+}));
+
 vi.mock("@/server/lib/self-host-telemetry", () => ({
   incrementSelfHostMcpToolCallCount: mocks.incrementSelfHostMcpToolCallCount,
 }));
@@ -190,5 +194,34 @@ describe("instrumentMcpToolHandler", () => {
     await wrapped({}, { auth: { ...authContext, clientId: null } });
 
     expect(mocks.recordExternalMcpToolCall).not.toHaveBeenCalled();
+  });
+
+  it("holds a key limited to one project to that project, public lookups aside", async () => {
+    const handler = vi.fn(async () => okResult({ items: [] }));
+    const scoped = { auth: { ...authContext, projectId: "p1" } };
+
+    await expect(
+      instrumentMcpToolHandler(
+        "get_thing",
+        undefined,
+        handler,
+      )({ projectId: "p2" }, scoped),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      instrumentMcpToolHandler("list_projects", undefined, handler)({}, scoped),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(handler).not.toHaveBeenCalled();
+
+    await instrumentMcpToolHandler(
+      "get_thing",
+      undefined,
+      handler,
+    )({ projectId: "p1" }, scoped);
+    await instrumentMcpToolHandler(
+      "search_serp_locations",
+      undefined,
+      handler,
+    )({}, scoped);
+    expect(handler).toHaveBeenCalledTimes(2);
   });
 });

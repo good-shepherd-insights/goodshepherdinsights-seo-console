@@ -85,6 +85,15 @@ async function recordFirstMcpToolCall(
   return row?.firstMcpToolCallAt === now;
 }
 
+async function isOnboardingCompleted(userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ completedAt: userOnboardingAnswers.completedAt })
+    .from(userOnboardingAnswers)
+    .where(eq(userOnboardingAnswers.userId, userId))
+    .limit(1);
+  return Boolean(row?.completedAt);
+}
+
 // An agent that creates a project through MCP has done the wizard's main job,
 // so the app stops sending the user to onboarding. COALESCE keeps an earlier
 // completion. The Search Console nudge stays pending: the user never saw that
@@ -305,6 +314,7 @@ export const ActivationRepository = {
   getWorkspaceResearch,
   recordFirstMcpAuthorized,
   recordFirstMcpToolCall,
+  isOnboardingCompleted,
   markOnboardingCompleted,
   recordResearch,
   markGa4CardDismissed,

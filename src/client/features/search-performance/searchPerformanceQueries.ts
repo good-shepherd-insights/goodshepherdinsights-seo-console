@@ -1,3 +1,4 @@
+import { refreshHeaders } from "@/client/components/SavedResult";
 import { queryOptions } from "@tanstack/react-query";
 import type { z } from "zod";
 import {
@@ -32,8 +33,9 @@ export function tableQueryOptions(
       pageSize,
       filterInput,
     ],
-    queryFn: () =>
+    queryFn: (ctx) =>
       getSearchPerformanceTable({
+        headers: refreshHeaders(ctx),
         data: { projectId, dimension, page, pageSize, ...filterInput },
       }),
   });
@@ -46,8 +48,9 @@ export function changesQueryOptions(
 ) {
   return queryOptions({
     queryKey: ["searchPerformanceChanges", projectId, dimension, filterInput],
-    queryFn: () =>
+    queryFn: (ctx) =>
       getSearchPerformanceChanges({
+        headers: refreshHeaders(ctx),
         data: { projectId, dimension, ...filterInput },
       }),
   });
@@ -66,8 +69,9 @@ export function detailQueryOptions(
 ) {
   return queryOptions({
     queryKey: ["searchPerformanceDetail", projectId, selection, filterInput],
-    queryFn: () =>
+    queryFn: (ctx) =>
       getSearchPerformanceDetail({
+        headers: refreshHeaders(ctx),
         data: { projectId, ...selection, ...filterInput },
       }),
   });

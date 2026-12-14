@@ -12,10 +12,8 @@ import {
 import { withMcpProjectAuth } from "@/server/mcp/project-auth";
 import { projectIdSchema } from "@/server/mcp/schemas";
 import { buildDashboardUrl } from "@/server/mcp/urls";
-import { formatCount } from "@/shared/format";
 import {
   REPORT_TEMPLATE_MAX_DESCRIPTION_CHARS,
-  REPORT_TEMPLATE_MAX_INSTRUCTIONS_CHARS,
   REPORT_TEMPLATE_MAX_NAME_CHARS,
 } from "@/types/schemas/report-templates";
 
@@ -41,7 +39,7 @@ export const listReportTemplatesTool = {
   config: {
     title: "List report templates",
     description:
-      "List a project's report templates. A template is a reusable brief (audience, sections in order, tone, sign-off) that replaces a skill's default report format. Read one only when the user names it or asks for the kind of report it describes; a plain skill run uses the skill's own format. Uses no credits. Pass the id of a template you followed to save_report as templateId; to add or edit one, use save_report_template.",
+      "List a project's report templates. A template is an ordered list of report blocks (data blocks, charts, text slots, layout). Make a report from one with get_block_report_data then make_block_report; edit one with save_report_template. Uses no credits.",
     inputSchema: listInputSchema,
     outputSchema: listOutputSchema,
     annotations: {
@@ -60,7 +58,11 @@ export const listReportTemplatesTool = {
           `${template.id}  ${template.name}`,
           `  ${template.description}`,
           "",
-          template.instructions,
+          "Blocks, in page order (id, type, title):",
+          ...template.blocks.map(
+            (block) =>
+              `  ${block.id}  ${block.type}${block.title ? `  "${block.title}"` : ""}`,
+          ),
         ].join("\n"),
       );
 
@@ -79,6 +81,11 @@ export const listReportTemplatesTool = {
             id: template.id,
             name: template.name,
             description: template.description,
+            blocks: template.blocks.map((block) => ({
+              id: block.id,
+              type: block.type,
+              title: block.title ?? null,
+            })),
             instructionsPreview: truncatePreview(template.instructions),
             updatedAt: template.updatedAt,
           })),
@@ -112,11 +119,19 @@ const saveInputSchema = {
     .describe(
       `One line saying when to use this template. Agents read this to decide whether it applies, so name the occasion, not the format. Max ${REPORT_TEMPLATE_MAX_DESCRIPTION_CHARS} characters.`,
     ),
+  blocks: z
+    .array(z.record(z.string(), z.unknown()))
+    .min(1)
+    .max(40)
+    .describe(
+      "The template's blocks in page order. Each is { id, type, title?, subtitle?, text?, items?, terms?, prompt?, options?, children? }: id is short and unique (letters, digits, - or _), type is one of list_report_blocks' types, prompt tells SAM what to write in a text block, and options holds that block's settings from list_report_blocks (run, compare, device, tiles, competitors, limit, keyword, chart, metric, columns). columns and grid blocks hold their blocks in children. Header, title and footer are added for you.",
+    ),
   instructions: z
     .string()
     .min(1)
+    .optional()
     .describe(
-      `Markdown, max ${formatCount(REPORT_TEMPLATE_MAX_INSTRUCTIONS_CHARS)} characters: the audience, the sections in order, the tone, the sign-off, and optionally an accent color as "accent: #1C4ED8". This replaces the skill's default section list and tone — never the seo-report HTML constraints, which always apply.`,
+      "Optional extra words for the writer: audience and tone. The block order is the outline.",
     ),
 } as const;
 
@@ -133,7 +148,7 @@ export const saveReportTemplateTool = {
   config: {
     title: "Save report template",
     description:
-      "Save a reusable report brief to a project as a template. Do this only when the user asks for a template or agrees to one; a one-off report needs no template. Call list_report_templates first and pass the matching templateId to edit an existing template rather than creating a near-duplicate; a name already used in the project is refused. Uses no credits.",
+      "Save a report template: an ordered list of report blocks. Call list_report_blocks for the block types and their settings, and list_report_templates first to pass the matching templateId when editing rather than creating a near-duplicate; a name already used in the project is refused. Save only when the user asks for a template or agrees to one. Uses no credits.",
     inputSchema: saveInputSchema,
     outputSchema: saveOutputSchema,
     annotations: {
@@ -152,6 +167,7 @@ export const saveReportTemplateTool = {
           name: args.name,
           description: args.description,
           instructions: args.instructions,
+          blocks: args.blocks,
           createdBy: context.auth.clientLabel ?? DEFAULT_CLIENT_LABEL,
           createdByUserId: context.auth.userId,
         });
@@ -173,7 +189,7 @@ export const saveReportTemplateTool = {
       );
 
       return mcpResponse({
-        text: `${created ? "Saved" : "Updated"} report template "${name}" (id ${templateId}) in this project. Pass templateId: "${templateId}" to save_report when you write a report from it. Manage templates at ${url}.`,
+        text: `${created ? "Saved" : "Updated"} report template "${name}" (id ${templateId}) in this project. Make a report from it with get_block_report_data and make_block_report (templateId "${templateId}"). Manage templates at ${url}.`,
         meta: buildProjectMeta(context, args.projectId, path),
         structuredContent: { templateId, name, created, url },
       });

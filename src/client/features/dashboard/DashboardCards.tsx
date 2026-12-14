@@ -1,18 +1,14 @@
+import {
+  refreshHeaders,
+  SavedRefresh,
+  savedLabel,
+} from "@/client/components/SavedResult";
 import { GoogleSearchConsoleLogo } from "@/client/features/integrations/GoogleProductLogos";
-import { startAudit } from "@/serverFunctions/audit";
-import { EmptyState } from "@/client/components/EmptyState";
-import { QueryError } from "@/client/components/QueryState";
-import { Globe, LoaderCircle, ScanSearch } from "lucide-react";
+import { ArrowUpRight, Globe, LoaderCircle, ScanSearch } from "lucide-react";
 import { CardShell } from "@/client/components/CardShell";
 import { Progress } from "@/client/components/ui/progress";
-import { Button } from "@/client/components/ui/button";
 import { Link } from "@tanstack/react-router";
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
@@ -27,10 +23,13 @@ import {
 import { getSearchPerformanceReport } from "@/serverFunctions/searchPerformance";
 import { DateRangeSelect } from "@/client/features/search-performance/SearchPerformanceSelects";
 import {
-  cardMetaClass,
   cardTableClass,
-  formatDay,
+  formatRunDay,
+  gscPropertyLabel,
+  LastRunLine,
   moreDetailsClass,
+  openToolClass,
+  ToolNotRun,
 } from "@/client/features/dashboard/cardParts";
 import {
   MetricRow,
@@ -75,8 +74,11 @@ export function GscCard({
     useState<SearchPerformanceDateRange>("last_28_days");
   const reportQuery = useQuery({
     queryKey: ["dashboardGscReport", projectId, siteUrl, dateRange],
-    queryFn: () =>
-      getSearchPerformanceReport({ data: { projectId, dateRange } }),
+    queryFn: (ctx) =>
+      getSearchPerformanceReport({
+        headers: refreshHeaders(ctx),
+        data: { projectId, dateRange },
+      }),
     enabled: connected,
     staleTime: 10 * 60_000,
     placeholderData: keepPreviousData,
@@ -96,6 +98,7 @@ export function GscCard({
   return (
     <CardShell
       title="GSC"
+      sam="GSC"
       icon={<GoogleSearchConsoleLogo className="size-5" />}
       titleInfo={
         <DateRangeSelect
@@ -104,15 +107,31 @@ export function GscCard({
           triggerClassName="border-transparent bg-transparent pl-2 pr-1.5 font-normal text-muted-foreground hover:bg-foreground/5"
         />
       }
+      meta={[
+        siteUrl ? gscPropertyLabel(siteUrl) : null,
+        report?.connected ? savedLabel(report.savedAt) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       action={
-        <Link
-          to="/p/$projectId/search-performance"
-          params={{ projectId }}
-          search={{ range: dateRange }}
-          className={moreDetailsClass}
-        >
-          View GSC insights
-        </Link>
+        <>
+          {report?.connected ? (
+            <SavedRefresh
+              queryKeys={[["dashboardGscReport", projectId]]}
+              compact
+            />
+          ) : null}
+          <Link
+            to="/p/$projectId/search-performance"
+            params={{ projectId }}
+            search={{ range: dateRange }}
+            className={openToolClass}
+            aria-label="Open GSC Insights"
+            title="Open GSC Insights"
+          >
+            <ArrowUpRight />
+          </Link>
+        </>
       }
     >
       {reportQuery.isError ? (
@@ -175,61 +194,35 @@ const siteHealthIcon = <Globe className="size-5" />;
 export function AuditHealthCard({
   projectId,
   audit,
-  domain,
 }: {
   projectId: string;
   audit: DashboardAuditSummary | null;
-  domain: string | null;
 }) {
-  const queryClient = useQueryClient();
-  const scan = useMutation({
-    mutationFn: () =>
-      startAudit({
-        data: {
-          projectId,
-          startUrl: `https://${domain}`,
-          maxPages: 50,
-          renderJavaScript: true,
-        },
-      }),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({
-        queryKey: ["dashboardOverview", projectId],
-      }),
-    meta: { errorToast: false },
-  });
+  const openAudit = (
+    <Link
+      to="/p/$projectId/audit"
+      params={{ projectId }}
+      search={audit ? { auditId: audit.id, tab: "overview" } : {}}
+      className={openToolClass}
+      aria-label="Open Site audit"
+      title="Open Site audit"
+    >
+      <ArrowUpRight />
+    </Link>
+  );
   if (!audit)
     return (
-      <CardShell title="Site health" icon={siteHealthIcon}>
-        <EmptyState
-          variant="plain"
+      <CardShell
+        title="Site health"
+        sam="Site health"
+        icon={siteHealthIcon}
+        action={openAudit}
+      >
+        <ToolNotRun
           icon={ScanSearch}
-          title="Find what's holding your website back"
-          description="Scan up to 50 pages for broken links, missing titles and pages Google can't index."
-          action={
-            <>
-              {domain ? (
-                <Button disabled={scan.isPending} onClick={() => scan.mutate()}>
-                  {scan.isPending ? "Starting scan…" : "Scan my website"}
-                </Button>
-              ) : (
-                <Button
-                  nativeButton={false}
-                  render={
-                    <Link to="/p/$projectId/settings" params={{ projectId }} />
-                  }
-                >
-                  Add your website
-                </Button>
-              )}
-              {scan.isError && (
-                <QueryError
-                  error={scan.error}
-                  fallback="Could not start your scan"
-                />
-              )}
-            </>
-          }
+          tool="Site audit"
+          description="Scan your website for broken links, missing titles and pages Google can't index, and the top issues show here."
+          link={<Link to="/p/$projectId/audit" params={{ projectId }} />}
         />
       </CardShell>
     );
@@ -246,6 +239,7 @@ export function AuditHealthCard({
     return (
       <CardShell
         title="Site health"
+        sam="Site health"
         icon={siteHealthIcon}
         action={
           <Link
@@ -292,25 +286,19 @@ export function AuditHealthCard({
   return (
     <CardShell
       title="Site health"
+      sam="Site health"
       icon={siteHealthIcon}
-      titleInfo={
-        audit.status === AuditStatus.Completed ? (
-          <span className={cardMetaClass}>
-            {audit.pagesCrawled} pages checked · {formatDay(audit.startedAt)}
-          </span>
-        ) : null
-      }
-      action={
-        <Link
-          to="/p/$projectId/audit"
-          params={{ projectId }}
-          search={{ auditId: audit.id, tab: "issues" }}
-          className={moreDetailsClass}
-        >
-          Review issues
-        </Link>
-      }
+      action={openAudit}
     >
+      <LastRunLine
+        parts={[
+          `Last scan ${formatRunDay(audit.startedAt)}`,
+          audit.startUrl,
+          audit.status === AuditStatus.Completed
+            ? `${audit.pagesCrawled} pages checked`
+            : null,
+        ]}
+      />
       {audit.status === AuditStatus.Failed && (
         <p className="mb-4 text-sm text-destructive">
           The latest scan didn’t finish. Review the results or try again.

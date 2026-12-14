@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 import { cn } from "cn";
 import {
   DropdownMenu,
@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { GetStartedNavItem } from "@/client/design/get-started/GetStartedNavItem";
 import { type NavGroup, useNavGroups } from "./useNavGroups";
 
 const tabClass =
@@ -29,6 +30,13 @@ export const TopNav = memo(function TopNav({
       aria-busy={placeholder || undefined}
       className="-mb-px flex justify-center gap-7"
     >
+      {projectId && !placeholder ? (
+        <GetStartedNavItem
+          projectId={projectId}
+          className={tabClass}
+          activeClassName="border-primary text-foreground"
+        />
+      ) : null}
       {groups.map((group) => (
         <TopNavGroup
           key={group.label}
@@ -46,7 +54,7 @@ export const TopNav = memo(function TopNav({
 
 /** Memoized so moving to another page redraws only the groups it touches. */
 const TopNavGroup = memo(function TopNavGroup({
-  group: { label, items },
+  group: { label, items, featured },
   activePage,
   placeholder,
 }: {
@@ -57,6 +65,7 @@ const TopNavGroup = memo(function TopNavGroup({
   const className = cn(
     tabClass,
     activePage && "border-primary text-foreground",
+    featured && "font-semibold text-primary hover:text-primary",
   );
   const [only] = items;
   if (placeholder) {
@@ -69,6 +78,7 @@ const TopNavGroup = memo(function TopNavGroup({
   if (items.length === 1) {
     return (
       <Link {...only.link} className={className}>
+        {featured ? <Sparkles className="size-4" aria-hidden /> : null}
         {only.name}
       </Link>
     );

@@ -69,7 +69,7 @@ function AuditHistoryTable({
 
   return (
     <TableCard>
-      <DataTableToolbar>
+      <DataTableToolbar sam="Audit history">
         <h2 className="text-sm font-semibold">Previous Audits</h2>
       </DataTableToolbar>
       <Table>
@@ -138,7 +138,7 @@ function HistoryActions({
           <Link
             to="/p/$projectId/audit"
             params={{ projectId }}
-            search={{ auditId, tab: "pages" }}
+            search={{ auditId, tab: "overview" }}
           />
         }
       >

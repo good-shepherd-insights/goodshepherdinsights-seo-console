@@ -177,6 +177,7 @@ export function PagesTab({
           <QueryError
             error={query.error}
             fallback="Failed to load pages."
+            runKeys={[["domain-pages", projectId]]}
             onRetry={() => void query.refetch()}
             isRetrying={isFetching}
           />

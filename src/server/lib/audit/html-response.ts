@@ -1,17 +1,11 @@
 import type { Response as BrowserResponse } from "@cloudflare/workers-types";
 import { AppError } from "@/server/lib/errors";
-import {
-  unauthenticated,
-  notFound,
-  rateLimited,
-  forbidden,
-  projectDefault,
-  serviceUnavailable,
-  crawlTargetBlocked,
-  authConfigMissing,
-} from "@/shared/errors";
 
-export const MAX_HTML_BYTES = 1024 * 1024;
+/**
+ * The most HTML the audit reads from one page. Some themes inline over 1 MB
+ * of CSS in the head, so a 1 MiB cap cut off the whole body.
+ */
+export const MAX_HTML_BYTES = 2 * 1024 * 1024;
 
 export async function readTextUpTo(
   response: Response | BrowserResponse,

@@ -19,9 +19,11 @@ import {
   GscNotConnectedError,
   GscTokenError,
 } from "@/server/lib/gscErrors";
+import { keepUrlInspections } from "@/server/features/history/serpHistory";
 export { GscNotConnectedError } from "@/server/lib/gscErrors";
 import {
   buildSearchAnalyticsRequest,
+  GSC_API_MAX_ROW_LIMIT,
   type GscPerformanceInput,
 } from "@/server/features/gsc/searchAnalytics";
 import {
@@ -57,6 +59,11 @@ type GscSiteListResult = {
 /** Thrown when a project has no connected GSC property. */
 async function getConnection(projectId: string): Promise<GscConnection | null> {
   return GscConnectionRepository.getByProjectId(projectId);
+}
+
+/** The connected property: saved Search Console results are kept per site. */
+async function getSiteUrl(projectId: string) {
+  return (await getConnection(projectId))?.siteUrl;
 }
 
 /** Whether this user has linked a google-search-console grant (regardless of
@@ -214,6 +221,8 @@ async function setSite(input: {
     projectId: input.projectId,
     organizationId: input.organizationId,
     siteUrl: input.siteUrl,
+    platform: match.platformProperty?.platform ?? null,
+    platformHandle: match.platformProperty?.handle ?? null,
     connectedByUserId: input.userId,
     gscAccountId: input.accountId,
     connectedAccountEmail,
@@ -239,7 +248,10 @@ async function getPerformance(
   // The MCP input schema caps tool responses at 1,000; app consumers may
   // request Google's full page to compare low-click keywords accurately.
   if (input.rowLimit !== undefined)
-    request.rowLimit = Math.max(1, Math.min(25000, input.rowLimit));
+    request.rowLimit = Math.max(
+      1,
+      Math.min(GSC_API_MAX_ROW_LIMIT, input.rowLimit),
+    );
 
   const client = createGscClient({
     userId: connection.connectedByUserId,
@@ -316,6 +328,10 @@ async function inspectUrls(input: {
     }
   };
   await Promise.all(Array.from({ length: INSPECT_CONCURRENCY }, worker));
+  // History only: a failed write must not fail the inspections.
+  await keepUrlInspections(input.projectId, results).catch((error: unknown) => {
+    console.error("history.write failed:", error);
+  });
   return {
     siteUrl: connection.siteUrl,
     connectedBy: connection.connectedAccountEmail,
@@ -325,6 +341,7 @@ async function inspectUrls(input: {
 
 export const GscService = {
   getConnection,
+  getSiteUrl,
   userHasGrant,
   listSitesForUserWithGrantStatus,
   setSite,

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { areaLabel } from "@/client/features/keywords/page/KeywordAreaField";
 import { Link } from "@tanstack/react-router";
 import { LineChart } from "lucide-react";
 import { toast } from "sonner";
@@ -71,9 +72,6 @@ export function TrackRankingsMenu({
       toast.success(
         `Tracking ${result.added} new keyword${result.added === 1 ? "" : "s"}${skipped > 0 ? ` (${skipped} already tracked, too long, or over the limit)` : ""}`,
       );
-      if (result.checkScheduledSoon) {
-        toast.info("The scheduled check within the hour covers these keywords");
-      }
       onAdded?.();
     },
   });
@@ -109,9 +107,9 @@ export function TrackRankingsMenu({
               >
                 <span className="truncate">
                   {config.domain} ·{" "}
-                  {config.locationName ??
-                    LOCATIONS[config.locationCode] ??
-                    config.locationCode}
+                  {config.locationName
+                    ? areaLabel(config.locationName)
+                    : (LOCATIONS[config.locationCode] ?? config.locationCode)}
                 </span>
               </DropdownMenuItem>
             ))}

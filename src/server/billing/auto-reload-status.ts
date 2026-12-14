@@ -3,11 +3,12 @@ import { z } from "zod";
 import {
   AUTO_RELOAD_DEFAULTS,
   AUTO_RELOAD_THRESHOLD_USD,
+  AUTUMN_PAID_PLAN_FEATURE_ID,
   AUTUMN_SEO_DATA_CREDITS_PER_USD,
-  AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
   autumnSeoDataCreditsToUsd,
   type AutoReloadSettings,
+  topUpPlanId,
 } from "@/shared/billing";
 
 // Leaf module (no runtime imports beyond zod) so the billing account read,
@@ -82,8 +83,13 @@ export function readAutoReload(
  * after a charge that landed cannot charge again.
  */
 export function primesAutoReloadOnEnable(customer: AutumnCustomer) {
+  // Autumn prices reloads from a purchase, so it must be one at this
+  // customer's price: the Plan's packs or Free's.
+  const planId = topUpPlanId(
+    Boolean(customer.flags[AUTUMN_PAID_PLAN_FEATURE_ID]),
+  );
   const hasTopUpPurchase = customer.purchases.some(
-    (purchase) => purchase.planId === AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
+    (purchase) => purchase.planId === planId,
   );
   if (!hasTopUpPurchase) return true;
   const current = readAutoReload(customer);

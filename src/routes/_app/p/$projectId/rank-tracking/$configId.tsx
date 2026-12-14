@@ -22,7 +22,10 @@ function RankTrackingConfigRoute() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const queryClient = useQueryClient();
-  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [settingsKeywords, setSettingsKeywords] = useState<number | null>(null);
+  const [addLocationKeywords, setAddLocationKeywords] = useState<number | null>(
+    null,
+  );
 
   const configsQuery = useQuery({
     queryKey: ["rankTrackingConfigs", projectId],
@@ -92,20 +95,53 @@ function RankTrackingConfigRoute() {
             replace: true,
           });
         }}
-        onEdit={() => setShowConfigModal(true)}
+        activeConfigs={configsQuery.data.filter((other) => other.isActive)}
+        onEdit={(keywordCount) => setSettingsKeywords(keywordCount)}
+        onAddLocation={(keywordCount) => setAddLocationKeywords(keywordCount)}
       />
-
-      {showConfigModal && (
+      {settingsKeywords !== null ? (
         <RankTrackingConfigModal
           projectId={projectId}
           existingConfig={config}
-          onClose={() => setShowConfigModal(false)}
+          onClose={() => setSettingsKeywords(null)}
+          onAddLocation={() => {
+            const count = settingsKeywords;
+            setSettingsKeywords(null);
+            setAddLocationKeywords(count);
+          }}
           onSaved={() => {
-            setShowConfigModal(false);
+            setSettingsKeywords(null);
             invalidateConfigs();
           }}
         />
-      )}
+      ) : null}
+      {addLocationKeywords !== null ? (
+        <RankTrackingConfigModal
+          projectId={projectId}
+          addLocationFrom={{ config, keywordCount: addLocationKeywords }}
+          onClose={() => setAddLocationKeywords(null)}
+          onConfigCreated={invalidateConfigs}
+          onSaved={(createdConfigId) => {
+            setAddLocationKeywords(null);
+            invalidateConfigs();
+            if (createdConfigId) {
+              for (const key of [
+                "rankTrackingResults",
+                "rankTrackingCostEstimate",
+                "rankTrackingLatestRun",
+              ]) {
+                void queryClient.invalidateQueries({
+                  queryKey: [key, projectId, createdConfigId],
+                });
+              }
+              void navigate({
+                to: "/p/$projectId/rank-tracking/$configId",
+                params: { projectId, configId: createdConfigId },
+              });
+            }
+          }}
+        />
+      ) : null}
     </>
   );
 }

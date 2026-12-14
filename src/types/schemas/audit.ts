@@ -6,6 +6,7 @@ import {
   PAID_MAX_AUDIT_PAGES,
 } from "@/shared/audit-limits";
 import { excludePathsSchema } from "@/shared/audit-exclude-paths";
+import { auditCrawlScopeSchema } from "@/shared/audit-scope";
 
 // ─── Server function input schemas ──────────────────────────────────────────
 
@@ -13,6 +14,7 @@ export const startAuditSchema = z.object({
   projectId: z.string().min(1),
   renderJavaScript: z.boolean().optional().default(false),
   startUrl: z.string().min(1, "URL is required").max(2048),
+  scope: auditCrawlScopeSchema.optional(),
   maxPages: z
     .number()
     .int()
@@ -94,11 +96,13 @@ export const getCrawlProgressSchema = z.object({
 
 // ─── URL search params schema for /p/$projectId/audit ────────────────────────
 
-const auditTabs = ["issues", "pages", "performance"] as const;
+const auditTabs = ["overview", "issues", "pages", "performance"] as const;
 
 export const auditSearchSchema = z.object({
   auditId: z.string().optional().catch(undefined),
   // Pre-fills the launch form (the dashboard's "Audit your site" step).
   url: z.string().optional().catch(undefined),
-  tab: z.enum(auditTabs).catch("issues").default("issues"),
+  tab: z.enum(auditTabs).catch("overview").default("overview"),
+  // The crawled page open in the report.
+  pageUrl: z.string().optional().catch(undefined),
 });

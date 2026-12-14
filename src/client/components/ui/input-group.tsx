@@ -142,7 +142,8 @@ function InputGroupTextarea({
     <Textarea
       data-slot="input-group-control"
       className={cn(
-        "flex-1 resize-none rounded-none border-0 bg-transparent py-2 shadow-none ring-0 focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent",
+        // An empty field is one line: a long placeholder ends in "…" instead of wrapping into a clipped second line.
+        "flex-1 resize-none rounded-none border-0 bg-transparent py-2 shadow-none ring-0 placeholder-shown:truncate focus-visible:ring-0 disabled:bg-transparent aria-invalid:ring-0 dark:bg-transparent dark:disabled:bg-transparent",
         className,
       )}
       {...props}

@@ -92,6 +92,9 @@ export default defineConfig(
         "POSTHOG_PUBLIC_KEY",
         "POSTHOG_HOST",
         "TURNSTILE_SITE_KEY",
+        // Public keys for the embedded wallet; SHIELD_SECRET_KEY is not one.
+        "OPENFORT_PUBLISHABLE_KEY",
+        "SHIELD_PUBLISHABLE_KEY",
         // Public. OPENAI_SIWC_CLIENT_SECRET does not share this prefix.
         "OPENAI_SIWC_CLIENT_ID",
       ],

@@ -10,26 +10,41 @@ import { deleteR2Prefix } from "@/server/lib/r2";
 import { DataRefreshClaimRepository } from "@/server/features/dashboard/repositories/DataRefreshClaimRepository";
 import { AppError, asAppError } from "@/server/lib/errors";
 
-// Cached provider responses are disposable; keep them longer than their refresh
-// cadence so credit/provider failures can display the last successful result.
-async function readThrough<T>(input: {
+/** Where one dashboard result is cached: readThrough and readCached share it. */
+type CacheEntry<T> = {
   namespace: string;
   organizationId: string;
   params: Record<string, unknown>;
   schema: z.ZodType<T>;
-  maxAgeMs: number;
-  load: () => Promise<T>;
-  // Results that should not outlive the request, such as a dead Google grant:
-  // a reconnect only rewrites the account row, so the cache key would not change.
-  shouldCache?: (value: T) => boolean;
-}) {
+};
+
+async function openEntry<T>(input: CacheEntry<T>) {
   const key = await buildCacheKey(input.namespace, {
     ...input.params,
     organizationId: input.organizationId,
   });
   const schema = z.object({ value: input.schema, fetchedAt: z.string() });
   const parsed = schema.safeParse(await getCached(key));
-  const cached = parsed.success ? parsed.data : null;
+  return { key, schema, cached: parsed.success ? parsed.data : null };
+}
+
+/** The last stored result, however old, or null. Never loads anything. */
+async function readCached<T>(input: CacheEntry<T>) {
+  return (await openEntry(input)).cached;
+}
+
+// Cached provider responses are disposable; keep them longer than their refresh
+// cadence so credit/provider failures can display the last successful result.
+async function readThrough<T>(
+  input: CacheEntry<T> & {
+    maxAgeMs: number;
+    load: () => Promise<T>;
+    // Results that should not outlive the request, such as a dead Google grant:
+    // a reconnect only rewrites the account row, so the cache key would not change.
+    shouldCache?: (value: T) => boolean;
+  },
+) {
+  const { key, schema, cached } = await openEntry(input);
   if (cached && Date.now() - Date.parse(cached.fetchedAt) < input.maxAgeMs) {
     return { ...cached, stale: false, refreshError: null };
   }
@@ -95,6 +110,7 @@ async function deleteGscCache(projectId: string) {
 
 export const DashboardCacheService = {
   readThrough,
+  readCached,
   gscNamespace,
   deleteGscCache,
 };

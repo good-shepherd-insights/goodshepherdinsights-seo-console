@@ -1,27 +1,12 @@
 import { z } from "zod";
-import {
-  insufficientCredits,
-  serviceUnavailable,
-  serviceTaskMissing,
-  urlInvalid,
-  domainInvalid,
-  crawlTargetBlocked,
-  forbidden,
-  notImplemented,
-  jsonRequired,
-  domainRequired,
-  unauthenticated,
-  notFound,
-  rateLimited,
-  authConfigMissing,
-} from "@/shared/errors";
+import { serviceUnavailable } from "@/shared/errors";
 import { AppError } from "@/server/lib/errors";
 import type { DataforseoErrorClassifier } from "@/server/lib/dataforseo/core";
 import type { ErrorCode } from "@/shared/error-codes";
 
 // ---------------------------------------------------------------------------
 // Billing envelope — the load-bearing seam that carries each call's USD cost
-// out to the single metering point in client.ts. Every section fetcher returns
+// out to the single charge seam (server/billing/charge). Every section fetcher returns
 // DataforseoApiResponse<T>; nothing else constructs a billing object.
 // ---------------------------------------------------------------------------
 
@@ -37,20 +22,42 @@ export type DataforseoApiResponse<T> = {
 
 /**
  * Thrown when a DataForSEO task fails *after* it was billed (cost + path are
- * present). meterDataforseoCall catches this to charge the customer for the
- * failed-but-charged call before rethrowing. Do not throw this for access /
+ * present). The charge seam (server/billing/charge) releases the hold and
+ * logs the cost as absorbed before rethrowing. Do not throw this for access /
  * balance failures; classify those first even when DataForSEO includes billing
  * metadata on the failed task.
  */
+/**
+ * The error for a task that failed with its billing attached. A malformed
+ * request ("Invalid Field: ...") DataForSEO did not bill gave the customer
+ * nothing, so it is a non-reportable VALIDATION_ERROR, logged here as its only
+ * record: the field name, not the message, which quotes the value sent.
+ */
+export function chargedTaskError(
+  message: string,
+  billing: DataforseoApiCallCost,
+  code?: ErrorCode,
+): AppError {
+  const isInvalidField = invalidFieldName(message) !== null;
+  if (isInvalidField && billing.costUsd <= 0) {
+    console.warn("dataforseo.invalid-field", {
+      event: "dataforseo.invalid-field",
+      path: `/${billing.path.join("/")}`,
+      field: invalidFieldName(message),
+    });
+    return new AppError("VALIDATION_ERROR", message);
+  }
+  return new DataforseoChargedTaskError(message, billing, isInvalidField, code);
+}
+
 export class DataforseoChargedTaskError extends AppError {
   constructor(
     message: string,
     public readonly billing: DataforseoApiCallCost,
     /**
      * True when the task failed because OUR request was malformed (DataForSEO
-     * "Invalid Field: ..."). The customer got no value, so — when the task
-     * wasn't billed — meterDataforseoCall skips the charge and rethrows this as
-     * a non-reportable VALIDATION_ERROR.
+     * "Invalid Field: ..."). An unbilled one is a VALIDATION_ERROR instead
+     * (chargedTaskError).
      */
     public readonly isInvalidField = false,
     /**
@@ -319,13 +326,7 @@ export function assertOk<T extends DataforseoTaskLike>(
       : "INTERNAL_ERROR";
 
     const billing = tryBuildTaskBilling(task);
-    if (billing)
-      throw new DataforseoChargedTaskError(
-        detailedMessage,
-        billing,
-        INVALID_FIELD_MESSAGE_RE.test(message),
-        code,
-      );
+    if (billing) throw chargedTaskError(detailedMessage, billing, code);
 
     throw new AppError(code, detailedMessage);
   }

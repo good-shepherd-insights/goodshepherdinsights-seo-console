@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/client/components/ConfirmDialog";
 import { EmptyState } from "@/client/components/EmptyState";
 import { QueryState } from "@/client/components/QueryState";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
 type Tracker = Awaited<ReturnType<typeof listLocalTrackers>>[number];
 
@@ -60,19 +61,24 @@ export function LocalTrackerList({
       toast.success("Business deleted");
     },
   });
+  const analyze = useAnalyzeWithSam("Tracked Businesses");
   return (
     <Card className="gap-0 py-0">
       <CardHeader className="px-5 pt-4 pb-3">
         <CardTitle>
           <h2 className="text-sm font-semibold">Tracked Businesses</h2>
         </CardTitle>
-        <CardAction className="self-center">
+        <CardAction className="flex items-center gap-3 self-center">
+          {analyze.button}
           <Button size="sm" onClick={onAdd}>
             <Plus data-icon="inline-start" />
             Add Business
           </Button>
         </CardAction>
       </CardHeader>
+      {analyze.insight ? (
+        <div className="px-5 pb-3">{analyze.insight}</div>
+      ) : null}
       <div className="divide-y divide-border border-t border-border">
         <QueryState
           query={query}

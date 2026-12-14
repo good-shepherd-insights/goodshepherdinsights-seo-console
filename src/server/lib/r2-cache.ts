@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { env } from "cloudflare:workers";
 import { sortBy } from "remeda";
 import { describeError } from "@/server/lib/errors";
@@ -42,7 +43,7 @@ export async function buildCacheKey(
  */
 export async function getCached(key: string): Promise<unknown> {
   try {
-    return await getCachedStrict(key);
+    return await read(key, refreshing.getStore());
   } catch (error) {
     console.error(`r2-cache.read failed (${key}): ${describeError(error)}`);
     return null;
@@ -54,12 +55,19 @@ export async function getCached(key: string): Promise<unknown> {
  * or tell the caller something false (a saved result "expired"): an R2
  * failure throws instead of reading as a miss.
  */
-export async function getCachedStrict(key: string): Promise<unknown> {
+export function getCachedStrict(key: string): Promise<unknown> {
+  return read(key);
+}
+
+// A Refresh skips results written before it; receipts (strict reads) still
+// count, so a retried Refresh collects the search it already paid for.
+async function read(key: string, refreshedAt?: string): Promise<unknown> {
   const obj = await env.R2.get(`${CACHE_PREFIX}${key}`);
   if (!obj) return null;
 
   const expiresAt = obj.customMetadata?.expiresAt;
   if (expiresAt && Date.parse(expiresAt) < Date.now()) return null;
+  if (refreshedAt && obj.uploaded.toISOString() < refreshedAt) return null;
 
   const body = await obj.text();
   try {
@@ -67,6 +75,18 @@ export async function getCachedStrict(key: string): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+const refreshing = new AsyncLocalStorage<string>();
+
+/** Runs a Refresh: entries written before `at` read as misses inside it. */
+export function skipCacheWrittenBefore<T>(at: string, run: () => Promise<T>) {
+  return refreshing.run(at, run);
+}
+
+/** Whether this request is a Refresh. */
+export function isRefreshing() {
+  return refreshing.getStore() !== undefined;
 }
 
 /**

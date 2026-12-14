@@ -1,15 +1,15 @@
+import { sort } from "remeda";
 import type { OverviewCardId } from "@/types/schemas/dashboard";
 
-/** Preserve the dashboard's existing data-first order until a preference exists. */
-export function orderOverviewCards<
-  T extends { key: OverviewCardId; hasData: boolean },
->(cards: readonly T[], savedOrder: readonly OverviewCardId[] | null): T[] {
-  const defaults = [...cards].sort(
-    (a, b) => Number(b.hasData) - Number(a.hasData),
-  );
-  if (!savedOrder) return defaults;
+/** The cards in the person's saved order; cards it lacks keep their place at the end. */
+export function orderOverviewCards<T extends { key: OverviewCardId }>(
+  cards: readonly T[],
+  savedOrder: readonly OverviewCardId[] | null,
+): T[] {
+  if (!savedOrder) return [...cards];
   const rank = new Map(savedOrder.map((key, index) => [key, index]));
-  return defaults.sort(
+  return sort(
+    cards,
     (a, b) =>
       (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) -
       (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER),

@@ -133,30 +133,25 @@ function mapPageItem(item: RelevantPagesItem) {
   };
 }
 
-export async function getPagesPage(
-  input: {
-    projectId: string;
-    domain: string;
-    scope?: ResearchScope;
-    locationCode: number;
-    languageCode: string;
-    page: number;
-    pageSize: number;
-    sortMode: DomainPagesSortMode;
-    sortOrder: DomainPagesSortOrder;
-    filters: DomainKeywordsFilters;
-    search?: string;
-  },
-  billingCustomer: BillingCustomerContext,
-): Promise<DomainPagesPageResult> {
-  const target = parseResearchTargetOrThrow(input.domain, input.scope);
-  const scopeFilter = buildRelevantPagesScopeFilter(target);
-  const offset = (input.page - 1) * input.pageSize;
-  const orderBy = [`${SORT_FIELD_BY_MODE[input.sortMode]},${input.sortOrder}`];
-  const filters = buildPageFilters(input.filters, input.search, scopeFilter);
+type PagesPageInput = {
+  projectId: string;
+  domain: string;
+  scope?: ResearchScope;
+  locationCode: number;
+  languageCode: string;
+  page: number;
+  pageSize: number;
+  sortMode: DomainPagesSortMode;
+  sortOrder: DomainPagesSortOrder;
+  filters: DomainKeywordsFilters;
+  search?: string;
+};
 
-  const cacheKey = await buildCacheKey("domain:pages-page", {
-    organizationId: billingCustomer.organizationId,
+/** The page's cache key, which its saved results are stored under too. */
+export function pagesPageKey(input: PagesPageInput, organizationId: string) {
+  const target = parseResearchTargetOrThrow(input.domain, input.scope);
+  return buildCacheKey("domain:pages-page", {
+    organizationId,
     projectId: input.projectId,
     domain: target.hostname,
     scope: target.scope,
@@ -170,7 +165,19 @@ export async function getPagesPage(
     filters: input.filters,
     search: input.search,
   });
+}
 
+export async function getPagesPage(
+  input: PagesPageInput,
+  billingCustomer: BillingCustomerContext,
+): Promise<DomainPagesPageResult> {
+  const target = parseResearchTargetOrThrow(input.domain, input.scope);
+  const scopeFilter = buildRelevantPagesScopeFilter(target);
+  const offset = (input.page - 1) * input.pageSize;
+  const orderBy = [`${SORT_FIELD_BY_MODE[input.sortMode]},${input.sortOrder}`];
+  const filters = buildPageFilters(input.filters, input.search, scopeFilter);
+
+  const cacheKey = await pagesPageKey(input, billingCustomer.organizationId);
   const cachedRaw = await getCached(cacheKey);
   const cached = domainPagesPageResultSchema.safeParse(cachedRaw);
   if (cached.success) {

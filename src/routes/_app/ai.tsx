@@ -24,7 +24,7 @@ import {
   getAgentSetupPrompt,
 } from "@/client/features/ai-mcp/agentSetupPrompt";
 import { CopyButton } from "@/client/components/CopyButton";
-import { AgentList } from "@/client/features/ai-mcp/AgentList";
+import { ConnectAgents } from "@/client/design/agents/ConnectAgents";
 import { pageHead } from "@/client/lib/pageHead";
 
 const LINK_CLASS =
@@ -107,48 +107,34 @@ function AiPage() {
             ) : (
               <>
                 <div className="mt-6 space-y-5">
-                  <Card size="lg">
-                    <CardHeader>
-                      <CardTitle>
-                        <h2>Set up your agent</h2>
-                      </CardTitle>
-                      <CardDescription>
-                        Paste the setup prompt into your agent to connect
-                        {PRODUCT_NAME} and install its SEO skills. It will guide
-                        you through any manual steps.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <AgentList />
-                      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-                        <CopyButton
-                          variant="default"
-                          size="lg"
-                          value={prompt}
-                          label="Copy setup prompt"
-                          successMessage="Setup prompt copied"
-                          onCopy={() =>
-                            captureClientEvent("mcp:setup_prompt_copy")
-                          }
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <ConnectAgents />
 
                   <Card size="lg">
                     <CardHeader>
                       <CardTitle>
-                        <h2>Update your skills</h2>
+                        <h2>Add the SEO skills</h2>
                       </CardTitle>
                       <CardDescription>
-                        Already connected? Paste the update prompt into your
-                        agent to get the latest {PRODUCT_NAME} skills while
-                        preserving your connection settings and personal edits.
+                        Connecting gives your agent the tools. The skills teach
+                        it how to run audits and research. Paste the setup
+                        prompt once you’re connected; it also sets up any agent
+                        not listed here. Already set up? The update prompt gets
+                        the latest skills and keeps your connection settings and
+                        personal edits.
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-3">
                       <CopyButton
                         variant="default"
+                        size="lg"
+                        value={prompt}
+                        label="Copy setup prompt"
+                        successMessage="Setup prompt copied"
+                        onCopy={() =>
+                          captureClientEvent("mcp:setup_prompt_copy")
+                        }
+                      />
+                      <CopyButton
                         size="lg"
                         value={getAgentUpdatePrompt(origin)}
                         label="Copy update prompt"

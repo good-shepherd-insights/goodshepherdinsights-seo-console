@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Info, Search } from "lucide-react";
 import { cn } from "cn";
+import { useIsMobile } from "@/client/hooks/use-mobile";
 import { getFieldError } from "@/client/lib/forms";
 import { MAX_KEYWORDS_PER_SUBMIT } from "@/client/features/keywords/keywordResearchTypes";
 import { isLabsLocationCode } from "@/client/features/keywords/locations";
@@ -30,6 +31,7 @@ function getTextareaRows(value: string): number {
 }
 
 export function KeywordResearchSearchBar({ controller, children }: Props) {
+  const isMobile = useIsMobile();
   const { controlsForm, handleSearchSubmit, hasSearched } = controller;
   // Results need the room, so everything shares one row from xl.
   const compact = hasSearched;
@@ -40,7 +42,7 @@ export function KeywordResearchSearchBar({ controller, children }: Props) {
         <form
           noValidate
           className={cn(
-            "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3",
+            "grid grid-cols-1 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]",
             compact && "xl:grid-cols-[minmax(0,1fr)_auto_auto]",
           )}
           onSubmit={handleSearchSubmit}
@@ -60,11 +62,15 @@ export function KeywordResearchSearchBar({ controller, children }: Props) {
                   </InputGroupAddon>
                   <InputGroupTextarea
                     className={cn(
-                      "min-h-0 leading-6 field-sizing-fixed",
+                      "min-h-0 leading-6",
                       compact ? "py-[7px]" : "py-[11px] md:text-base",
                     )}
                     rows={rows}
-                    placeholder="Enter a keyword, or a pattern like best * for dogs"
+                    placeholder={
+                      isMobile
+                        ? "Enter a keyword"
+                        : "Enter a keyword, or a pattern like best * for dogs"
+                    }
                     aria-label="Keywords"
                     aria-invalid={keywordError ? true : undefined}
                     value={field.state.value}
@@ -96,7 +102,7 @@ export function KeywordResearchSearchBar({ controller, children }: Props) {
 
           <div
             className={cn(
-              "col-span-2 flex min-w-0 flex-wrap items-center gap-2",
+              "flex min-w-0 flex-wrap items-center gap-2 sm:col-span-2",
               compact && "xl:col-span-1 xl:flex-nowrap",
             )}
           >
@@ -120,6 +126,7 @@ export function KeywordResearchSearchBar({ controller, children }: Props) {
                 <controlsForm.Field name="locationName">
                   {(field) => (
                     <KeywordAreaField
+                      projectId={controller.projectId}
                       locationCode={locationCode}
                       value={field.state.value}
                       onChange={(name) => field.handleChange(name)}

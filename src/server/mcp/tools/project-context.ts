@@ -79,9 +79,8 @@ const updateInputSchema = {
 } as const;
 
 /**
- * SAM writes through this exact tool (adapted in samChatTools), so the author
- * recorded on every row is the one difference between the two callers — a
- * parameter here instead of a second write path that could drift.
+ * The author recorded on every row is a parameter so a second caller can reuse
+ * this write path instead of adding one that could drift.
  */
 export function buildUpdateProjectContextTool(author: ContextAuthor) {
   return {

@@ -62,7 +62,7 @@ Use this if you want OpenSEO's tools without the skills. Run this in your termin
 codex mcp add openseo --url https://app.openseo.so/mcp
 ```
 
-Approve the login when prompted. To use an API key instead of signing in, see [Connect with an API key](/docs/mcp#connect-with-an-api-key).
+Approve the login when prompted.
 
 ## Run a skill
 
@@ -97,8 +97,8 @@ codex mcp login openseo
 
 If a `codex plugin` command reports "unrecognized subcommand," run `codex plugin --help` to see the subcommands your installed version actually supports — they've changed across versions (for example, `add`/`remove`, not `install`/`uninstall`).
 
-If Codex reports `Authorization server response missing required issuer: expected https://app.openseo.so`, upgrade Codex CLI or the Codex desktop app to 0.147.0 or later. Codex 0.143 through 0.146 drop the issuer from the OAuth callback. You can also [connect with an API key](/docs/mcp#connect-with-an-api-key) instead of OAuth.
+If Codex reports `Authorization server response missing required issuer: expected https://app.openseo.so`, upgrade Codex CLI or the Codex desktop app to 0.147.0 or later. Codex 0.143 through 0.146 drop the issuer from the OAuth callback.
 
 ## Other clients
 
-For ChatGPT web, use the [ChatGPT setup guide](/docs/chatgpt). For Claude, see [Use OpenSEO with Claude](/docs/claude-code-plugin). For Cursor or an API key setup, see [Set up OpenSEO MCP](/docs/mcp) and [Set up OpenSEO Agent Skills](/docs/skills/setup).
+For ChatGPT web, use the [ChatGPT setup guide](/docs/chatgpt). For Claude, see [Use OpenSEO with Claude](/docs/claude-code-plugin). For Cursor, see [Set up OpenSEO MCP](/docs/mcp) and [Set up OpenSEO Agent Skills](/docs/skills/setup).

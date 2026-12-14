@@ -1,3 +1,4 @@
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 import type { ReactNode } from "react";
 import type { KeywordResearchRow } from "@/types/keywords";
 import { Card, CardContent } from "@/client/components/ui/card";
@@ -36,13 +37,18 @@ export function KeywordOverviewCard({
 }: {
   keyword: KeywordResearchRow;
 }) {
+  const analyze = useAnalyzeWithSam(`Keyword: ${keyword.keyword}`);
   return (
     <Card size="sm" className="shrink-0">
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 truncate font-semibold">{keyword.keyword}</h2>
           <IntentBadge intent={keyword.intent} />
+          {analyze.button ? (
+            <span className="ml-auto shrink-0">{analyze.button}</span>
+          ) : null}
         </div>
+        {analyze.insight}
         <dl className="flex flex-wrap justify-between gap-x-4 gap-y-2">
           <Stat label="Volume">{formatNumber(keyword.searchVolume)}</Stat>
           <Stat label="Difficulty">

@@ -17,14 +17,15 @@ import {
 } from "@/server/mcp/table";
 import { assertLanguageForLocation } from "@/server/lib/market";
 import { toolErrorMessage } from "@/server/mcp/tool-error-message";
-import { LOCAL_VOLUME_COST_USD, creditsForProviderUsd } from "@/shared/billing";
+import { prices } from "@/shared/prices";
+import { DATAFORSEO_QUOTES as quote } from "@/server/mcp/tools/dataforseo-cost-quotes";
 import {
   languageCodeSchema,
   locationCodeSchema,
   projectIdSchema,
 } from "@/server/mcp/schemas";
 
-const LOCAL_VOLUME_CREDITS = creditsForProviderUsd(LOCAL_VOLUME_COST_USD);
+const LOCAL_VOLUME_CREDITS = prices.adsSearchVolume.credits({});
 
 const seedSchema = z.object({
   seed: z
@@ -114,8 +115,7 @@ export const researchKeywordsTool = {
   name: "research_keywords",
   config: {
     title: "Research keywords (bulk)",
-    description:
-      "Find keyword ideas for 1-5 seed keywords in one call, each with search volume, keyword difficulty, and CPC. Use it to learn what people search for around a topic. One bad seed won't fail the batch. Costs ~54 credits per seed at the default result limit and ~110 at 500; an obscure seed's fallback lookup adds ~40-95, and countries served from Google Ads data cost a flat ~96, without difficulty or intent. For metrics on keywords you already have, use get_keyword_metrics; for seeds to start from, use get_suggested_keywords.",
+    description: `Find keyword ideas for 1-5 seed keywords in one call, each with search volume, keyword difficulty, and CPC. Use it to learn what people search for around a topic. One bad seed won't fail the batch. Costs ~${quote.researchSeedDefault} credits per seed at the default result limit and ~${quote.researchSeed500} at 500; an obscure seed's fallback lookup adds ~${quote.researchFallbackMin}-${quote.researchFallbackMax}, and countries served from Google Ads data cost a flat ~${quote.researchGoogleAds}, without difficulty or intent. For metrics on keywords you already have, use get_keyword_metrics; for seeds to start from, use get_suggested_keywords.`,
     inputSchema,
     outputSchema: z.looseObject({
       results: z.array(

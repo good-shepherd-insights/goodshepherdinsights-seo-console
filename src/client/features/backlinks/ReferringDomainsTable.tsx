@@ -4,7 +4,9 @@ import { useMemo } from "react";
 import { SafeExternalLink } from "@/client/components/SafeExternalLink";
 import {
   DataTable,
+  makeSelectionColumn,
   useDataTable,
+  useSelectionAnchor,
   type DataTableFrameProps,
 } from "@/client/components/table/DataTable";
 import { SortableHeader } from "@/client/components/table/SortableHeader";
@@ -17,6 +19,11 @@ import {
   formatNumber,
 } from "./backlinksPageUtils";
 import type { DomainRatings } from "./useAhrefsDomainRatings";
+import {
+  DisavowSelection,
+  spamRowSelection,
+  useDisavowSelection,
+} from "./DisavowSelection";
 
 const columnHelper = createColumnHelper<ReferringDomainRow>();
 
@@ -172,30 +179,68 @@ export function ReferringDomainsTable({
   domainRatings,
   sorting,
   onSortingChange,
+  target,
+  footer,
   ...frame
 }: DataTableFrameProps & {
   rows: ReferringDomainRow[];
   domainRatings: DomainRatings | null;
   sorting: SortingState;
   onSortingChange: OnChangeFn<SortingState>;
+  /** The searched site, for the disavow file. */
+  target: string;
 }) {
+  const selectAnchorRef = useSelectionAnchor();
   const columns = useMemo(
-    () => buildReferringDomainColumns(domainRatings),
-    [domainRatings],
+    () => [
+      makeSelectionColumn<ReferringDomainRow>(
+        selectAnchorRef,
+        (row) => `Select ${row.original.domain ?? "domain"}`,
+      ),
+      ...buildReferringDomainColumns(domainRatings),
+    ],
+    [domainRatings, selectAnchorRef],
+  );
+  const disavow = useDisavowSelection(rows, () =>
+    // TanStack's default row ids are the row indexes.
+    spamRowSelection(
+      rows,
+      (_, index) => String(index),
+      (row) => row.spamScore,
+    ),
   );
 
   const table = useDataTable({
     data: rows,
     columns,
-    state: { sorting },
+    state: { sorting, rowSelection: disavow.rowSelection },
     onSortingChange,
+    onRowSelectionChange: disavow.onRowSelectionChange,
+    enableRowSelection: true,
     manualSorting: true,
   });
+  const selected = table.getSelectedRowModel().rows.map(({ original }) => ({
+    domain: original.domain,
+    spamScore: original.spamScore,
+    rank: original.rank,
+  }));
 
   return (
     <DataTable
       table={table}
       empty={{ title: "No referring domains found for this target." }}
+      footer={
+        <>
+          {footer}
+          <DisavowSelection
+            selected={selected}
+            open={disavow.open}
+            onOpenChange={disavow.setOpen}
+            onClear={disavow.clear}
+            target={target}
+          />
+        </>
+      }
       {...frame}
     />
   );

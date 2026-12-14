@@ -14,7 +14,11 @@ import {
   type DomainKeywordsSortMode,
   type DomainKeywordsSortOrder,
 } from "@/server/features/domain/services/domainKeywordFilters";
-import type { DomainKeywordsFilters } from "@/types/schemas/domain";
+import {
+  DOMAIN_KEYWORDS_PAGE_SIZES,
+  type DomainKeywordsFilters,
+} from "@/types/schemas/domain";
+import { SavedResultRepository } from "@/server/features/saved-results/SavedResultRepository";
 
 const DOMAIN_KEYWORDS_PAGE_TTL_SECONDS = 12 * 60 * 60;
 
@@ -39,32 +43,66 @@ const domainKeywordsPageResultSchema = z.object({
   fetchedAt: z.string(),
 });
 
+/**
+ * The newest stored default keyword list (page 1, by traffic, no filters) of
+ * a site in this market, of any age, at any page size. Reads the database only.
+ */
+export async function getSavedKeywordList(params: {
+  organizationId: string;
+  projectId: string;
+  domain: string;
+  locationCode: number;
+  languageCode: string;
+}) {
+  const { organizationId, ...request } = params;
+  const keys = await Promise.all(
+    (["domain", "subdomains"] as const).flatMap((scope) =>
+      DOMAIN_KEYWORDS_PAGE_SIZES.map((pageSize) =>
+        keywordsPageKey(
+          {
+            ...request,
+            scope,
+            page: 1,
+            pageSize,
+            sortMode: "traffic",
+            sortOrder: "desc",
+            filters: {},
+          },
+          organizationId,
+        ),
+      ),
+    ),
+  );
+  const parsed = domainKeywordsPageResultSchema.safeParse(
+    (await SavedResultRepository.getNewest(params.projectId, keys))?.payload,
+  );
+  return parsed.success ? parsed.data : null;
+}
+
 type DomainKeywordsPageResult = z.infer<typeof domainKeywordsPageResultSchema>;
 
-export async function getKeywordsPage(
-  input: {
-    projectId: string;
-    domain: string;
-    scope?: ResearchScope;
-    locationCode: number;
-    languageCode: string;
-    page: number;
-    pageSize: number;
-    sortMode: DomainKeywordsSortMode;
-    sortOrder: DomainKeywordsSortOrder;
-    filters: DomainKeywordsFilters;
-    search?: string;
-  },
-  billingCustomer: BillingCustomerContext,
-): Promise<DomainKeywordsPageResult> {
-  const target = parseResearchTargetOrThrow(input.domain, input.scope);
-  const scopeFilter = buildRankedKeywordsScopeFilter(target);
-  const offset = (input.page - 1) * input.pageSize;
-  const orderBy = buildOrderBy(input.sortMode, input.sortOrder);
-  const filters = buildKeywordFilters(input.filters, input.search, scopeFilter);
+type KeywordsPageInput = {
+  projectId: string;
+  domain: string;
+  scope?: ResearchScope;
+  locationCode: number;
+  languageCode: string;
+  page: number;
+  pageSize: number;
+  sortMode: DomainKeywordsSortMode;
+  sortOrder: DomainKeywordsSortOrder;
+  filters: DomainKeywordsFilters;
+  search?: string;
+};
 
-  const cacheKey = await buildCacheKey("domain:keywords-page", {
-    organizationId: billingCustomer.organizationId,
+/** The page's cache key, which its saved results are stored under too. */
+export function keywordsPageKey(
+  input: KeywordsPageInput,
+  organizationId: string,
+) {
+  const target = parseResearchTargetOrThrow(input.domain, input.scope);
+  return buildCacheKey("domain:keywords-page", {
+    organizationId,
     projectId: input.projectId,
     domain: target.hostname,
     scope: target.scope,
@@ -78,7 +116,19 @@ export async function getKeywordsPage(
     filters: input.filters,
     search: input.search,
   });
+}
 
+export async function getKeywordsPage(
+  input: KeywordsPageInput,
+  billingCustomer: BillingCustomerContext,
+): Promise<DomainKeywordsPageResult> {
+  const target = parseResearchTargetOrThrow(input.domain, input.scope);
+  const scopeFilter = buildRankedKeywordsScopeFilter(target);
+  const offset = (input.page - 1) * input.pageSize;
+  const orderBy = buildOrderBy(input.sortMode, input.sortOrder);
+  const filters = buildKeywordFilters(input.filters, input.search, scopeFilter);
+
+  const cacheKey = await keywordsPageKey(input, billingCustomer.organizationId);
   const cachedRaw = await getCached(cacheKey);
   const cached = domainKeywordsPageResultSchema.safeParse(cachedRaw);
   if (cached.success) {
@@ -91,6 +141,7 @@ export async function getKeywordsPage(
     locationCode: input.locationCode,
     languageCode: input.languageCode,
     limit: input.pageSize,
+    itemTypes: ["organic"],
     offset,
     orderBy,
     filters: filters.length > 0 ? filters : undefined,

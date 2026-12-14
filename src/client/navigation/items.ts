@@ -13,6 +13,7 @@ import {
   Search,
   Sparkles,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { linkOptions } from "@tanstack/react-router";
 import { GoogleGlyphMuted } from "@/client/features/gsc/GoogleGlyph";
@@ -60,6 +61,11 @@ const projectNavItems = [
     to: "/p/$projectId/backlinks" as const,
     label: "Backlinks",
     icon: Link2,
+  },
+  {
+    to: "/p/$projectId/competitors" as const,
+    label: "Competitors",
+    icon: Users,
   },
   {
     to: "/p/$projectId/audit" as const,
@@ -124,7 +130,7 @@ function getProjectNavItems(projectId: string) {
   );
 }
 
-// Grouped by scope: "My Site" is the project's own domain (tracked data),
+// Grouped by scope: "Site Tools" is the project's own domain (tracked data),
 // "Research" is point-at-anything lookup tools.
 export function getProjectNavGroups(projectId: string) {
   const all = getProjectNavItems(projectId);
@@ -142,6 +148,7 @@ export function getProjectNavGroups(projectId: string) {
         byPath("/p/$projectId/keywords"),
         byPath("/p/$projectId/domain"),
         byPath("/p/$projectId/backlinks"),
+        byPath("/p/$projectId/competitors"),
       ],
     },
     {
@@ -153,7 +160,7 @@ export function getProjectNavGroups(projectId: string) {
       ],
     },
     {
-      label: "My Site",
+      label: "Site Tools",
       items: [
         byPath("/p/$projectId/search-performance"),
         byPath("/p/$projectId/rank-tracking"),
@@ -165,11 +172,16 @@ export function getProjectNavGroups(projectId: string) {
     {
       label: "AI Tools",
       items: [
-        byPath("/p/$projectId/sam"),
         byPath("/p/$projectId/reports"),
         byPath("/p/$projectId/context"),
         aiNavItem,
       ],
+    },
+    // SAM is the product's headline feature, so it gets its own highlighted tab, last in the menu.
+    {
+      label: "SAM",
+      featured: true,
+      items: [byPath("/p/$projectId/sam")],
     },
   ];
 }

@@ -533,6 +533,125 @@
       "when": 1795474585865,
       "tag": "0075_nosy_orphan",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1797002107612,
+      "tag": "0076_member_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1797002519814,
+      "tag": "0077_gsc_platform",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797007736363,
+      "tag": "0078_remove_stripe_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 1797018559657,
+      "tag": "0079_agent_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "6",
+      "when": 1797018594248,
+      "tag": "0080_dashboard_tool_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1797019187681,
+      "tag": "0081_dashboard_setup_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "6",
+      "when": 1797025052446,
+      "tag": "0082_domain_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "6",
+      "when": 1797030754197,
+      "tag": "0083_keyword_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "6",
+      "when": 1797033220388,
+      "tag": "0084_saved_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "6",
+      "when": 1797036404221,
+      "tag": "0085_saved_result_markets",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "6",
+      "when": 1797036834164,
+      "tag": "0086_drop_tool_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "6",
+      "when": 1797039409664,
+      "tag": "0087_action_plan_steps",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "6",
+      "when": 1797043294819,
+      "tag": "0088_agent_connections_revoked_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1797046662294,
+      "tag": "0089_report_template_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "6",
+      "when": 1797048555936,
+      "tag": "0090_report_template_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "6",
+      "when": 1797087323325,
+      "tag": "0091_storage_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "6",
+      "when": 1797096139028,
+      "tag": "0092_agent_wallets",
+      "breakpoints": true
     }
   ]
 }

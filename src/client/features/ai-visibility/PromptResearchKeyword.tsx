@@ -1,3 +1,9 @@
+import {
+  isNotSaved,
+  paidHeaders,
+  RunButton,
+  SavedStamp,
+} from "@/client/components/SavedResult";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
@@ -18,10 +24,13 @@ export function PromptResearchKeyword({
   projectId,
   state,
   keyword,
+  runCredits,
 }: {
   projectId: string;
   state: AiTrackerState;
   keyword: string;
+  /** What Run costs, when the page can estimate it. */
+  runCredits?: number;
 }) {
   const queryClient = useQueryClient();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -31,7 +40,7 @@ export function PromptResearchKeyword({
     topic: string;
   } | null>(null);
   // The tracked prompts refresh tracked flags after any tracker edit. The
-  // server reuses its cached provider response, so this costs no extra credits.
+  // server opens its saved result, so this costs no extra credits.
   const research = useQuery({
     queryKey: [
       ...aiVisibilityKey(projectId),
@@ -39,8 +48,11 @@ export function PromptResearchKeyword({
       keyword,
       state.prompts.filter((prompt) => !prompt.archived).map(({ id }) => id),
     ],
-    queryFn: () =>
-      researchAiVisibilityPrompts({ data: { projectId, keyword } }),
+    queryFn: (ctx) =>
+      researchAiVisibilityPrompts({
+        headers: paidHeaders(ctx),
+        data: { projectId, keyword },
+      }),
     retry: false,
     staleTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
@@ -82,7 +94,12 @@ export function PromptResearchKeyword({
         onRowSelectionChange={setRowSelection}
         isLoading={research.isPending}
         error={
-          research.isError ? (
+          isNotSaved(research.error) ? (
+            <RunButton
+              queryKeys={[[...aiVisibilityKey(projectId), "research", keyword]]}
+              credits={runCredits}
+            />
+          ) : research.isError ? (
             <AiQueryError
               error={research.error}
               retry={() => {
@@ -96,8 +113,16 @@ export function PromptResearchKeyword({
           description: "Try a shorter, broader term.",
         }}
         toolbar={
-          <div className="border-b px-4 py-3 border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-1.5 border-border">
             <h2 className="font-medium">Prompts about “{keyword}”</h2>
+            {research.data ? (
+              <SavedStamp
+                savedAt={research.data.savedAt}
+                queryKeys={[
+                  [...aiVisibilityKey(projectId), "research", keyword],
+                ]}
+              />
+            ) : null}
           </div>
         }
       />

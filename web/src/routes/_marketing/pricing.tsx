@@ -22,12 +22,15 @@ export const Route = createFileRoute("/_marketing/pricing")({
 /* ------------------------------------------------------------------ *
  * COST MODEL — edit everything pricing-related here.
  * Verified against the app call paths and live DataForSEO prices (Jul 2026).
- * Keep the math consistent with src/shared/billing.ts:
+ * Keep the math consistent with src/shared/billing.ts. Every price the page
+ * quotes is computed from MARKUP and RAW_COST_USD below, so a markup change
+ * only needs MARKUP. (web/ installs its own dependencies, so it can't import
+ * billing.ts, which needs zod.)
  *   billedUsd = roundTo5Decimals(rawDataForSeoCostUsd * MARKUP)
  *   creditsCharged = ceil(billedUsd * 1000)
  *   1 credit = $0.001  (1,000 credits = $1.00)
  * ------------------------------------------------------------------ */
-const MARKUP = 1.28; // OpenSEO's flat 28% premium over raw DataForSEO cost
+const MARKUP = 3.5; // Matches SEO_DATA_COST_MARKUP in src/shared/billing.ts
 const CREDIT_USD = 0.001; // $ value of a single credit
 const BASE_PRICE_USD = 10; // Base Plan / month
 const BASE_INCLUDED_CREDIT_USD = 10; // $10 of usage credits included, reset monthly
@@ -75,19 +78,35 @@ const COMPETITORS = {
   ahrefsLite: 129,
 } as const;
 
+/** billedUsd for a raw cost, per the billing formula. */
+function billedUsdForRaw(rawUsd: number): number {
+  return Math.round(rawUsd * MARKUP * 100_000) / 100_000;
+}
+
 /** creditsCharged for a single action, per the billing formula. */
 function creditsForRaw(rawUsd: number): number {
-  const billedUsd = Math.round(rawUsd * MARKUP * 100_000) / 100_000;
-  return Math.ceil(billedUsd * 1000);
+  return Math.ceil(billedUsdForRaw(rawUsd) * 1000);
 }
 
 // Credits charged per unit of each action (computed once from the model above).
 const CREDITS_PER_UNIT = {
-  keywordLabs: creditsForRaw(RAW_COST_USD.keywordLabs), // 54
-  localSerp: creditsForRaw(RAW_COST_USD.localSerp), // 5
-  backlinkProfile: creditsForRaw(RAW_COST_USD.backlinkProfile), // 79
-  aiPromptCheck: creditsForRaw(RAW_COST_USD.aiPromptCheck), // 2
+  keywordLabs: creditsForRaw(RAW_COST_USD.keywordLabs),
+  localSerp: creditsForRaw(RAW_COST_USD.localSerp),
+  backlinkProfile: creditsForRaw(RAW_COST_USD.backlinkProfile),
+  aiPromptCheck: creditsForRaw(RAW_COST_USD.aiPromptCheck),
 } as const;
+
+/** "$0.15": what one unit of an action costs, for the copy below. */
+function unitPrice(credits: number, decimals = 2) {
+  return `$${(credits * CREDIT_USD).toFixed(decimals)}`;
+}
+
+// The most a rank check costs per keyword, in cents: every read of it.
+const RANK_CHECK_CENTS_PER_KEYWORD = (
+  RANK_MAX_READS_PER_CHECK *
+  billedUsdForRaw(RAW_COST_USD.rankCheck) *
+  100
+).toFixed(1);
 
 /* ------------------------------------------------------------------ *
  * Plans — the cards at the top of the page. Pro and Agency include 20%
@@ -194,17 +213,18 @@ type Inputs = {
 };
 
 const PRESETS: Record<"business" | "freelancer", Inputs> = {
-  // About $10/mo of usage: one site with weekly rank tracking and regular research.
+  // About $9.40/mo of usage, inside the $10 included: one site with weekly
+  // rank tracking and regular research.
   business: {
     sites: 1,
     keywordsPerSite: 50,
     checksPerWeek: 1,
-    keywordRuns: 100,
+    keywordRuns: 25,
     localSerps: 0,
-    backlinks: 20,
+    backlinks: 10,
     aiPromptChecks: 0,
   },
-  // About $41/mo of usage: an agency checking 15 client sites weekly.
+  // About $85/mo of usage: an agency checking 15 client sites weekly.
   freelancer: {
     sites: 15,
     keywordsPerSite: 20,
@@ -357,10 +377,10 @@ function Pricing() {
           <p>
             Every plan includes a monthly amount of usage. Usage pays for new
             SEO data you look up: keyword research, backlinks, rank checks, site
-            audits, and AI visibility checks. Each action costs what the data
-            costs us plus a flat {Math.round((MARKUP - 1) * 100)}%, rounded up
-            to the nearest tenth of a cent, so a keyword search is about $0.05
-            and a rank check is up to 1.5 cents per keyword.
+            audits, and AI visibility checks. Each action shows its price up front, so a keyword search is
+            about{" "}
+            {unitPrice(CREDITS_PER_UNIT.keywordLabs)} and a rank check is up to{" "}
+            {RANK_CHECK_CENTS_PER_KEYWORD} cents per keyword.
           </p>
           <p>
             Your projects, saved results, exports, and Google Search Console
@@ -411,7 +431,7 @@ function Pricing() {
             <div className="mt-5 space-y-4">
               <Slider
                 label="Keyword searches / month"
-                hint="About $0.05 per search at typical result limits."
+                hint={`About ${unitPrice(CREDITS_PER_UNIT.keywordLabs)} per search at typical result limits.`}
                 value={inputs.keywordRuns}
                 min={0}
                 max={1000}
@@ -420,7 +440,7 @@ function Pricing() {
               />
               <Slider
                 label="Backlink checks / month"
-                hint="About $0.08 for a domain overview with one year of history."
+                hint={`About ${unitPrice(CREDITS_PER_UNIT.backlinkProfile)} for a domain overview with one year of history.`}
                 value={inputs.backlinks}
                 min={0}
                 max={100}
@@ -428,7 +448,7 @@ function Pricing() {
               />
               <Slider
                 label="AI prompt checks / month"
-                hint="One prompt on one AI platform. About $0.002 per check."
+                hint={`One prompt on one AI platform. About ${unitPrice(CREDITS_PER_UNIT.aiPromptCheck, 3)} per check.`}
                 value={inputs.aiPromptChecks}
                 min={0}
                 max={persona === "business" ? 2000 : 10000}
@@ -439,7 +459,7 @@ function Pricing() {
                 <>
                   <Slider
                     label="Local SERP checks / month"
-                    hint="Google Maps or Local Finder via MCP, about $0.005 per check."
+                    hint={`Google Maps or Local Finder via MCP, about ${unitPrice(CREDITS_PER_UNIT.localSerp, 3)} per check.`}
                     value={inputs.localSerps}
                     min={0}
                     max={1000}

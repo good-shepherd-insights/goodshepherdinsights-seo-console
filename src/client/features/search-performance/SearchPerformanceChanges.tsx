@@ -147,20 +147,22 @@ function ChangeTable({
 export function BiggestChangesCard({
   projectId,
   filterInput,
-  isWeb,
+  hasQueries,
+  showPosition,
   comparedWith,
   onSelect,
 }: {
   projectId: string;
   filterInput: FilterInput;
-  isWeb: boolean;
+  hasQueries: boolean;
+  showPosition: boolean;
   /** The previous period's dates, for the hover title. */
   comparedWith: string;
   onSelect: (selection: DetailSelection) => void;
 }) {
   const [picked, setPicked] =
     useState<SearchPerformanceTableDimension>("query");
-  const dimension = isWeb ? picked : "page";
+  const dimension = hasQueries ? picked : "page";
   const changesQuery = useQuery(
     changesQueryOptions(projectId, dimension, filterInput),
   );
@@ -170,6 +172,7 @@ export function BiggestChangesCard({
   return (
     <CardShell
       title="Biggest changes"
+      sam="Biggest changes"
       icon={<TrendingUpDown className="size-5" />}
       titleInfo={
         <span className={cardMetaClass} title={comparedWith}>
@@ -177,7 +180,7 @@ export function BiggestChangesCard({
         </span>
       }
       action={
-        isWeb ? (
+        hasQueries ? (
           <SegmentedToggle
             showLabels
             value={picked}
@@ -220,7 +223,7 @@ export function BiggestChangesCard({
                 rows={changes.gained}
                 keyLabel={keyLabel}
                 emptyText={`No ${noun} gained clicks.`}
-                showPosition={isWeb}
+                showPosition={showPosition}
                 onSelect={(key) => onSelect({ dimension, key })}
               />
               <ChangeTable
@@ -231,7 +234,7 @@ export function BiggestChangesCard({
                 rows={changes.lost}
                 keyLabel={keyLabel}
                 emptyText={`No ${noun} lost clicks.`}
-                showPosition={isWeb}
+                showPosition={showPosition}
                 onSelect={(key) => onSelect({ dimension, key })}
               />
             </div>

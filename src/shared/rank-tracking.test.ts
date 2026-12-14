@@ -7,19 +7,14 @@ import {
 } from "./rank-tracking";
 
 describe("rank tracking keyword limits", () => {
-  it.each([
-    [
-      "base-plan",
-      "This tracker is at its limit of 1,000 keywords. The Pro plan allows 2,500 per tracker and the Agency plan 5,000.",
-    ],
-    [
-      "pro-plan",
-      "This tracker is at its limit of 2,500 keywords. The Agency plan allows 5,000 per tracker.",
-    ],
-    ["agency-plan", "This tracker is at its limit of 5,000 keywords."],
-  ])("tells a full tracker on %s which plans allow more", (planId, message) => {
-    expect(keywordLimitMessage(keywordsPerConfigForPlan(planId))).toBe(message);
-  });
+  it.each(["base-plan", null])(
+    "gives a tracker on %s the same 5,000-keyword limit",
+    (planId) => {
+      expect(keywordLimitMessage(keywordsPerConfigForPlan(planId))).toBe(
+        "This tracker is at its limit of 5,000 keywords.",
+      );
+    },
+  );
 });
 
 describe("rank tracking cost estimates", () => {
@@ -28,15 +23,15 @@ describe("rank tracking cost estimates", () => {
       keywordCount: 104,
       devices: "desktop" as const,
       depth: 10,
-      costUsd: 0.31948,
-      costCredits: 322,
+      costUsd: 0.874,
+      costCredits: 874,
     },
     {
       keywordCount: 1000,
       devices: "both" as const,
       depth: 40,
-      costUsd: 13.056,
-      costCredits: 13_080,
+      costUsd: 35.72,
+      costCredits: 35_720,
     },
   ])(
     "matches per-call billing for two queued reads of $keywordCount keywords",

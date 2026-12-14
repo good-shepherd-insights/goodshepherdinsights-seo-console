@@ -10,6 +10,7 @@ import {
   reportCheckoutStart,
 } from "@/serverFunctions/billing";
 import type { CheckoutPlanId } from "@/shared/billing";
+import { markPurchaseStarted } from "./purchaseStarted";
 
 const CHECKOUT_URL_KEY = ["billing", "checkout-url"] as const;
 
@@ -92,7 +93,9 @@ async function openPlanCheckout(planId: CheckoutPlanId, redirectTo: string) {
     data: { planId },
     fetch: (input, init) => fetch(input, { ...init, keepalive: true }),
   }).catch(() => undefined);
-  window.location.assign(await queryClient.fetchQuery(options));
+  const url = await queryClient.fetchQuery(options);
+  markPurchaseStarted("plan");
+  window.location.assign(url);
 }
 
 export function openUpgradeCheckout(planId: CheckoutPlanId) {

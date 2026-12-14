@@ -3,14 +3,20 @@ import { researchKeywordsTool } from "./research-keywords";
 import { AppError } from "@/server/lib/errors";
 import { makeToolContext } from "./tool-test-support";
 
+// Outside Postgres, withTenant just runs the handler; the real module
+// imports cloudflare:workers, which Vitest cannot load.
+vi.mock("@/db", () => ({
+  withTenant: (_tenant: unknown, fn: () => unknown) => fn(),
+}));
+
 const mocks = vi.hoisted(() => ({
-  getProjectForOrganization: vi.fn(),
+  getAccessibleProject: vi.fn(),
   research: vi.fn(),
 }));
 
 vi.mock("@/server/features/projects/services/ProjectService", () => ({
   ProjectService: {
-    getProjectForOrganization: mocks.getProjectForOrganization,
+    getAccessibleProject: mocks.getAccessibleProject,
   },
 }));
 vi.mock("@/server/auth/repositories/AuthRepository", () => ({
@@ -25,7 +31,7 @@ vi.mock("@/server/features/activation/researchActivation", () => ({
 
 describe("research_keywords", () => {
   beforeEach(() => {
-    mocks.getProjectForOrganization.mockResolvedValue({
+    mocks.getAccessibleProject.mockResolvedValue({
       id: "project_1",
       locationCode: 2840,
       languageCode: "en",

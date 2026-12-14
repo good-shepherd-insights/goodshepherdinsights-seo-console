@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MCP_AUTH_CONTEXT_PROP } from "@/server/mcp/context";
+import { MCP_AUTH_CONTEXT_PROP, type McpProps } from "@/server/mcp/context";
 import { MCP_OAUTH_SCOPES } from "@/lib/oauth-resource";
 import type { handleAuthenticatedOpenSeoMcpRequest } from "@/server/mcp/transport";
 
@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   recordMcpAuthorized: vi.fn(),
   handleAuthenticatedOpenSeoMcpRequest:
     vi.fn<typeof handleAuthenticatedOpenSeoMcpRequest>(),
+  verifyPayment: vi.fn(),
+  settlePayment: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -36,6 +38,12 @@ vi.mock("@/server/features/activation/mcpActivation", () => ({
 vi.mock("@/server/mcp/transport", () => ({
   handleAuthenticatedOpenSeoMcpRequest:
     mocks.handleAuthenticatedOpenSeoMcpRequest,
+}));
+
+vi.mock("@/server/x402/payments", () => ({
+  isPayAsYouGoEnabled: () => true,
+  verifyPayment: mocks.verifyPayment,
+  settlePayment: mocks.settlePayment,
 }));
 
 import { handleMcpApiKeyRequest } from "@/server/mcp/api-key-auth";
@@ -68,6 +76,38 @@ describe("handleMcpApiKeyRequest", () => {
     mocks.recordMcpAuthorized.mockResolvedValue(undefined);
     mocks.handleAuthenticatedOpenSeoMcpRequest.mockResolvedValue(
       new Response("mcp response"),
+    );
+    mocks.verifyPayment.mockResolvedValue({ payload: {}, requirements: {} });
+    mocks.settlePayment.mockResolvedValue("settled");
+  });
+
+  it("settles an x402-paid call once, for what its lookups used", async () => {
+    mocks.verifyApiKey.mockResolvedValue(boundKey);
+    // The tool meters into the payer while the response is produced.
+    mocks.handleAuthenticatedOpenSeoMcpRequest.mockImplementationOnce(
+      async (_request, props) => {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the mock's props are untyped
+        const { payer } = (props as McpProps)[MCP_AUTH_CONTEXT_PROP];
+        payer!.usedUsd += 0.25;
+        return new Response("mcp response");
+      },
+    );
+
+    const response = await handleMcpApiKeyRequest(
+      request({
+        Authorization: "Bearer oseo_secret",
+        "PAYMENT-SIGNATURE": "signed",
+      }),
+      env,
+      ctx,
+    );
+
+    expect(await response?.text()).toBe("mcp response");
+    expect(response?.headers.get("PAYMENT-RESPONSE")).toBe("settled");
+    expect(mocks.settlePayment).toHaveBeenCalledTimes(1);
+    expect(mocks.settlePayment).toHaveBeenCalledWith(
+      { payload: {}, requirements: {} },
+      0.25,
     );
   });
 
@@ -112,6 +152,28 @@ describe("handleMcpApiKeyRequest", () => {
       });
     },
   );
+
+  it("carries a key's project limit into the tool context", async () => {
+    mocks.verifyApiKey.mockResolvedValue({
+      ...boundKey,
+      key: {
+        referenceId: "user-1",
+        metadata: { organizationId: "org-1", projectId: "project-1" },
+      },
+    });
+
+    await handleMcpApiKeyRequest(
+      request({ Authorization: "Bearer oseo_secret" }),
+      env,
+      ctx,
+    );
+
+    const [, props] =
+      mocks.handleAuthenticatedOpenSeoMcpRequest.mock.calls[0] ?? [];
+    expect(props).toMatchObject({
+      [MCP_AUTH_CONTEXT_PROP]: { projectId: "project-1" },
+    });
+  });
 
   // A key that predates the org binding and was not backfilled is dead, not
   // rebound to whatever org the user is in now.

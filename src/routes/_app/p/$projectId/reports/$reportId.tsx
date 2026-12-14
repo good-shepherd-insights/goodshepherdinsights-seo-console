@@ -170,6 +170,7 @@ function ReportDetailPage() {
           </BackLink>
         }
         title={report.title}
+        sam={`Report: ${report.title}`}
         description={
           <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-foreground">
             <div className="flex items-baseline gap-1.5">

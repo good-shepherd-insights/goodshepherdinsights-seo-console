@@ -44,6 +44,7 @@ export type DashboardAuditSummary = {
   lighthouseFailed: number;
   lighthouseTotal: number;
   startedAt: string;
+  startUrl: string;
   // Top issue types by severity then affected-page count, for the card's list.
   topIssues: {
     issueType: string;
@@ -150,6 +151,7 @@ async function getAuditSummary(
     lighthouseFailed: audit.lighthouseFailed,
     lighthouseTotal: audit.lighthouseTotal,
     startedAt: audit.startedAt,
+    startUrl: audit.startUrl,
     topIssues: sorted.slice(0, 3),
   };
 }

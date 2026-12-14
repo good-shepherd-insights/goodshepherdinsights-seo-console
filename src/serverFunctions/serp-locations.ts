@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { sort } from "remeda";
 import { z } from "zod";
 import { requireAuthenticatedContext } from "@/serverFunctions/middleware";
 import { fetchSerpLocationsForCountry } from "@/server/lib/dataforseo/serp-locations";
@@ -31,4 +32,37 @@ export const prewarmSerpLocations = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await fetchSerpLocationsForCountry(data.countryCode);
     return { warmed: true };
+  });
+
+const byName = (a: { locationName: string }, b: { locationName: string }) =>
+  a.locationName.localeCompare(b.locationName);
+
+/**
+ * The Area picker's lists: a country's states, or the counties and cities
+ * inside one state ("Maryland,United States"). Same registry as the search.
+ */
+export const listSerpAreas = createServerFn({ method: "POST" })
+  .middleware(requireAuthenticatedContext)
+  .validator(
+    z.object({
+      countryCode: countryCodeField,
+      within: z.string().min(1).max(200).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const all = await fetchSerpLocationsForCountry(data.countryCode);
+    const within = data.within;
+    if (!within)
+      return sort(
+        all.filter((location) => location.locationType === "State"),
+        byName,
+      );
+    return sort(
+      all.filter(
+        (location) =>
+          location.locationName.endsWith(`,${within}`) &&
+          ["County", "City", "Municipality"].includes(location.locationType),
+      ),
+      byName,
+    );
   });

@@ -36,8 +36,10 @@ export function buildPromptExplorerQueryKey(
 export function promptExplorerQueryFn(
   projectId: string,
   search: PromptExplorerSearch,
+  headers?: HeadersInit,
 ) {
   return explorePrompt({
+    headers,
     data: {
       projectId,
       prompt: search.prompt.trim(),

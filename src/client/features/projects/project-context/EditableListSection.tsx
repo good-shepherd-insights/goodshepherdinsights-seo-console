@@ -42,6 +42,7 @@ export function EditableListSection<T>({
       <SectionHeader
         title={title}
         hint={hint}
+        sam={title}
         action={
           <Button
             variant="ghost"

@@ -17,6 +17,10 @@ vi.mock("@/server/features/gsc/services/GscService", () => ({
   GscNotConnectedError: class extends Error {},
   isExpectedGrantFailure: () => false,
 }));
+// Saving the result is savedResult's job; these tests check what is fetched.
+vi.mock("@/server/features/saved-results/savedResult", () => ({
+  savedHandler: (_kind: string, handler: unknown) => handler,
+}));
 vi.mock("@/serverFunctions/middleware", () => ({ requireProjectContext: [] }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({
@@ -95,6 +99,64 @@ describe("Search Performance combined filters", () => {
       dimensions: ["country"],
       filters: discoverFilters.slice(0, 1),
     });
+  });
+
+  it("queries generativeAi on web with device kept, query/brand dropped, and no striking-distance scan", async () => {
+    await getSearchPerformanceReport({
+      data: { ...data, searchScope: "generativeAi", brand: "BRANDED" },
+    });
+
+    // Current daily, previous daily, countries — skips queryPages and brands.
+    expect(getPerformance).toHaveBeenCalledTimes(3);
+    const aiFilters = [filters[0], filters[1], filters[3]];
+    for (const index of [0, 1]) {
+      expect(getPerformance.mock.calls[index][0]).toMatchObject({
+        type: "web",
+        scope: "generativeAi",
+        dimensions: ["date"],
+        filters: aiFilters,
+      });
+    }
+    expect(getPerformance.mock.calls[2][0]).toMatchObject({
+      type: "web",
+      scope: "generativeAi",
+      dimensions: ["country"],
+      filters: [filters[0], filters[1]],
+    });
+  });
+
+  it("drops generativeAi scope on Google News and rejects query tables on query-less views", async () => {
+    await getSearchPerformanceReport({
+      data: { ...data, searchType: "googleNews", searchScope: "generativeAi" },
+    });
+    expect(getPerformance.mock.calls[0][0]).toMatchObject({
+      type: "googleNews",
+      scope: "overall",
+    });
+
+    await expect(
+      getSearchPerformanceTable({
+        data: {
+          ...data,
+          searchScope: "generativeAi",
+          dimension: "query",
+          page: 1,
+          pageSize: 25,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+    await expect(
+      getSearchPerformanceTable({
+        data: {
+          ...data,
+          searchType: "webMultimodal",
+          dimension: "query",
+          page: 1,
+          pageSize: 25,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it.each(["query", "page"] as const)(

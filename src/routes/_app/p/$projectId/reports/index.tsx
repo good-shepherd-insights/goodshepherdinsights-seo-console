@@ -4,6 +4,7 @@ import { Button } from "@/client/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ReportsList } from "@/client/features/reports/ReportsList";
+import { SamCreatePanels } from "@/client/features/reports/SamCreatePanels";
 import {
   DeleteReportModal,
   reportsQueryKey,
@@ -43,7 +44,8 @@ function ReportsPage() {
       <div className="mx-auto max-w-7xl space-y-4">
         <PageHeader
           title="Reports"
-          description="HTML reports your agents saved to this project."
+          sam="Reports"
+          description="Reports SAM and your agents saved to this project."
           actions={
             <Button
               variant="ghost"
@@ -59,6 +61,8 @@ function ReportsPage() {
             </Button>
           }
         />
+
+        <SamCreatePanels projectId={projectId} kind="report" />
 
         <QueryState query={reportsQuery} errorFallback="Failed to load reports">
           {(data) => (

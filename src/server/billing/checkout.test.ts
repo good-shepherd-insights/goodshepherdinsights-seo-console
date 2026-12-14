@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  AUTUMN_AGENCY_PLAN_ID,
   AUTUMN_CHECKOUT_SESSION_PARAMS,
   AUTUMN_PAID_PLAN_ID,
+  AUTUMN_PLAN_TOP_UP_PLAN_ID,
   AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
 } from "@/shared/billing";
@@ -63,12 +63,21 @@ describe("billing checkout links", () => {
 
     await expect(
       createPlanCheckoutUrl(owner, {
-        planId: AUTUMN_AGENCY_PLAN_ID,
+        planId: AUTUMN_PAID_PLAN_ID,
         redirectTo: "/billing",
         origin,
       }),
     ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(attachMock).not.toHaveBeenCalled();
+  });
+
+  it("sells Plan holders credits at the Plan's pack discounts", async () => {
+    hasPaidPlanMock.mockResolvedValue(true);
+    await createTopUpCheckoutUrl(owner, { amountUsd: 25, origin });
+
+    expect(attachMock).toHaveBeenCalledWith(
+      expect.objectContaining({ planId: AUTUMN_PLAN_TOP_UP_PLAN_ID }),
+    );
   });
 
   it("buys the chosen dollars of top-up credits", async () => {

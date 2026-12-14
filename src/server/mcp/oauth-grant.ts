@@ -18,6 +18,7 @@ import { getWebChat } from "@/server/mcp/web-chat";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { captureMetaSetupStep, MetaSetupEvent } from "@/server/referrals/meta";
 import { createWorkersOAuthMcpProps } from "@/server/mcp/context";
+import { AgentSignIns } from "@/server/mcp/agent-sign-ins";
 
 /**
  * Issues the MCP grant for an approved authorize request and returns the
@@ -64,6 +65,16 @@ export async function completeMcpGrant(input: {
     revokeExistingGrants: false,
   });
 
+  await AgentSignIns.recordAgentSignIn({
+    userId: context.userId,
+    organizationId: context.organizationId,
+    clientId: authRequest.clientId,
+    clientName: (
+      await oauth.lookupClient(authRequest.clientId).catch(() => null)
+    )?.clientName,
+    redirectUri: authRequest.redirectUri,
+    grantId: grantIdFromRedirect(redirectTo, context.userId),
+  });
   await recordMcpAuthorized(context.organizationId);
   await captureMetaSetupStep(
     MetaSetupEvent.AgentConnected,
@@ -93,6 +104,14 @@ export async function completeMcpGrant(input: {
   );
 
   return redirectTo;
+}
+
+// completeAuthorization does not return the grant it made, but the provider
+// builds the authorization code as `{userId}:{grantId}:{secret}`. Undefined if
+// that ever changes, which records the sign-in without its grant.
+function grantIdFromRedirect(redirectTo: string, userId: string) {
+  const code = new URL(redirectTo).searchParams.get("code")?.split(":");
+  return code?.length === 3 && code[0] === userId ? code[1] : undefined;
 }
 
 // Request helpers shared by the consent and guest handlers.

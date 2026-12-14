@@ -2,6 +2,7 @@ import {
   aliasedTable,
   and,
   asc,
+  count,
   desc,
   eq,
   exists,
@@ -136,6 +137,14 @@ async function getMembership(userId: string, organizationId: string) {
     .limit(1);
 
   return membership ?? null;
+}
+
+async function countMembers(organizationId: string) {
+  const [row] = await db
+    .select({ value: count() })
+    .from(member)
+    .where(eq(member.organizationId, organizationId));
+  return row?.value ?? 0;
 }
 
 async function getMemberInOrganization(
@@ -363,6 +372,7 @@ async function setDistanceUnit(userId: string, unit: DistanceUnit) {
 }
 
 export const AuthRepository = {
+  countMembers,
   upsertDelegatedOrganization,
   findFirstOrganizationIdForUser,
   findFirstFoundedOrganizationIdForUser,

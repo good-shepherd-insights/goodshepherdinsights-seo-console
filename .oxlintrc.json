@@ -55,6 +55,18 @@
           {
             "group": ["@/db/d1", "@/db/d1/*", "@/db/pg", "@/db/pg/*"],
             "message": "Import the provider-aware `db` from \"@/db\", tables from \"@/db/schema\", and batched writes via \"@/db/runBatch\". Dialect-specific clients/schemas may only be imported by the seam files in src/db and src/lib/auth.ts, otherwise the code silently bypasses DATABASE_PROVIDER."
+          },
+          {
+            "group": [
+              "autumn-js",
+              "autumn-js/*",
+              "@/server/billing/autumn",
+              "**/billing/autumn",
+              "@/server/billing/charge/*",
+              "**/billing/charge/*",
+              "!@/server/billing/charge/sam"
+            ],
+            "message": "Charge only through \"@/server/billing/charge\" (charge/reserve/settle/release) or \"@/server/billing/charge/sam\". The Autumn client and charge internals belong to src/server/billing/charge; the non-charging Autumn readers are listed in the override below."
           }
         ]
       }
@@ -78,6 +90,45 @@
                   "@tanstack/react-router"
                 ],
                 "message": "A view only draws its props. Fetch and navigate in the screen or its hook (docs/maintainers/ui-design.md)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Autumn without charging: the client itself, plan/balance gates and
+      // customer reads (subscription, billing-account, customer-status-sync,
+      // dub referrals), checkout and the portal, auto-reload top-up settings,
+      // invoices, the Billing > Usage event reads, the legacy autumn-js
+      // getOrCreateCustomer route, the guest-claim email update and account
+      // deletion. None of them hold or track credits.
+      "files": [
+        "src/server/billing/charge/**",
+        "src/server/billing/autumn.ts",
+        "src/server/billing/subscription.ts",
+        "src/server/billing/billing-account.ts",
+        "src/server/billing/customer-status-sync.ts",
+        "src/server/billing/checkout.ts",
+        "src/server/billing/auto-reload.ts",
+        "src/server/billing/auto-reload-status.ts",
+        "src/server/billing/auto-reload.test.ts",
+        "src/server/billing/invoices.ts",
+        "src/server/billing/usage.ts",
+        "src/routes/api/autumn/$.ts",
+        "src/server/referrals/dub.ts",
+        "src/server/auth/guest-accounts.ts",
+        "src/server/account-deletion/vendors.ts",
+        "src/server/account-deletion/AccountDeletionService.ts"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/db/d1", "@/db/d1/*", "@/db/pg", "@/db/pg/*"],
+                "message": "Import the provider-aware `db` from \"@/db\", tables from \"@/db/schema\", and batched writes via \"@/db/runBatch\". Dialect-specific clients/schemas may only be imported by the seam files in src/db and src/lib/auth.ts, otherwise the code silently bypasses DATABASE_PROVIDER."
               }
             ]
           }

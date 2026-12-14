@@ -24,7 +24,6 @@ export default {
     d1: ["DB"],
     kv: ["KV"],
     durableObjects: [
-      { name: "SAM_CHAT", className: "SamChatAgent" },
       // Each audit's crawl state, private to the audit Worker.
       {
         name: "AUDIT_SCRATCHPAD",
@@ -84,10 +83,11 @@ export default {
       why: "The same SEO data from DataForSEO, bought per call from a treg balance, for a gateway without a DataForSEO key.",
     },
     // Audits run without it: the "Render JavaScript" option says an admin
-    // sets it (src/server/lib/audit/rendering-policy.ts).
+    // sets it (src/server/lib/audit/rendering-policy.ts). The web research
+    // MCP tools answer with a setup note without it (lib/context).
     context: {
       access: "read",
-      why: "Renders JavaScript-heavy pages when a site audit asks for it.",
+      why: "Renders JavaScript-heavy pages in site audits and powers the web research MCP tools (search, scraping, crawling, news, brands, styleguides, companies, and people).",
     },
     // The gateway holds the Google client and each member's connection to
     // OpenSEO, made from OpenSEO's Connect button; Search Console and GA4
@@ -137,7 +137,7 @@ export default {
     // sets it (src/server/lib/audit/rendering-policy.ts).
     rendering: {
       name: "JavaScript rendering",
-      why: "Renders JavaScript-heavy pages when a site audit asks for it.",
+      why: "Renders JavaScript-heavy pages in site audits and powers the web research MCP tools (search, scraping, crawling, news, brands, styleguides, companies, and people).",
       steps: [
         "Create a Context account and copy its API key: https://www.context.dev",
       ],

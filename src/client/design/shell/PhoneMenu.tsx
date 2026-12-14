@@ -4,6 +4,7 @@ import {
   SamChatListSkeleton,
   SamSidebarPanel,
 } from "@/client/features/sam/SamSidebarPanel";
+import { GetStartedNavItem } from "@/client/design/get-started/GetStartedNavItem";
 import { AccountFields, AccountLinks } from "./AccountMenu";
 import { ProjectMenu } from "./ProjectMenu";
 import type { AccountMenuData } from "./useAccountMenu";
@@ -62,33 +63,43 @@ export function PhoneMenu({
             )}
           </div>
         ) : (
-          groups.map((group) => (
-            <div key={group.label}>
-              <div className={headingClass}>{group.label}</div>
-              {group.items.map((item) =>
-                placeholder ? (
-                  <span key={item.name} aria-disabled className={rowClass}>
-                    {item.name}
-                  </span>
-                ) : (
-                  <Link
-                    key={item.name}
-                    {...item.link}
-                    aria-current={
-                      activePages.includes(item.link.to) ? "page" : undefined
-                    }
-                    className={cn(
-                      rowClass,
-                      activePages.includes(item.link.to) && "text-primary",
-                    )}
-                    onClick={onClose}
-                  >
-                    {item.name}
-                  </Link>
-                ),
-              )}
-            </div>
-          ))
+          <>
+            {projectId && !placeholder ? (
+              <GetStartedNavItem
+                projectId={projectId}
+                className={cn(rowClass, "mt-4 gap-2")}
+                activeClassName="text-primary"
+                onClick={onClose}
+              />
+            ) : null}
+            {groups.map((group) => (
+              <div key={group.label}>
+                <div className={headingClass}>{group.label}</div>
+                {group.items.map((item) =>
+                  placeholder ? (
+                    <span key={item.name} aria-disabled className={rowClass}>
+                      {item.name}
+                    </span>
+                  ) : (
+                    <Link
+                      key={item.name}
+                      {...item.link}
+                      aria-current={
+                        activePages.includes(item.link.to) ? "page" : undefined
+                      }
+                      className={cn(
+                        rowClass,
+                        activePages.includes(item.link.to) && "text-primary",
+                      )}
+                      onClick={onClose}
+                    >
+                      {item.name}
+                    </Link>
+                  ),
+                )}
+              </div>
+            ))}
+          </>
         )}
         <div className={cn(headingClass, "truncate")} data-ph-mask>
           {account.email ?? "Account"}

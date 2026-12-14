@@ -13,41 +13,7 @@ import {
   failedResponseError,
 } from "@/server/lib/dataforseo/envelope";
 import { AppError } from "@/server/lib/errors";
-import {
-  auditConfigInvalid,
-  auditContextMismatch,
-  auditNotFound,
-  auditProjectMismatch,
-  authConfigMissing,
-  authMissingEnv,
-  balanceIssue,
-  billingCustomerMissing,
-  chatSessionNotFound,
-  crawlFailed,
-  crawlTargetBlocked,
-  crawlTimeout,
-  domainInvalid,
-  domainRequired,
-  forbidden,
-  insufficientCredits,
-  jsonRequired,
-  notFound,
-  notImplemented,
-  paymentRequired,
-  projectArchiveOnly,
-  projectDefault,
-  projectStopAudit,
-  rankConfigNotFound,
-  rankNoKeywords,
-  rateLimited,
-  renderEmptyResponse,
-  renderFailed,
-  renderInvalidTarget,
-  serviceTaskMissing,
-  serviceUnavailable,
-  unauthenticated,
-  urlInvalid,
-} from "@/shared/errors";
+import { serviceUnavailable } from "@/shared/errors";
 
 // Consumers pick fields generically (pickRowFields), so listing rows stay an
 // untyped record.

@@ -7,7 +7,7 @@
  */
 
 // Relative: tests/badseo type-checks this file without the @ alias.
-import { CRAWLER_USER_AGENT_TOKEN, PRODUCT_NAME } from "@/shared/branding";
+import { CRAWLER_USER_AGENT_TOKEN, PRODUCT_NAME } from "./branding";
 import { RENDERED_CRAWL_TIME_LIMIT_HOURS } from "./audit-limits";
 
 export type IssueSeverity = "critical" | "warning" | "info";

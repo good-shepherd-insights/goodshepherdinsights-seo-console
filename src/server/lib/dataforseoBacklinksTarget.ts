@@ -1,20 +1,5 @@
 import { AppError } from "@/server/lib/errors";
-import {
-  insufficientCredits,
-  serviceUnavailable,
-  serviceTaskMissing,
-  urlInvalid,
-  domainInvalid,
-  crawlTargetBlocked,
-  forbidden,
-  notImplemented,
-  jsonRequired,
-  domainRequired,
-  unauthenticated,
-  notFound,
-  rateLimited,
-  authConfigMissing,
-} from "@/shared/errors";
+import { urlInvalid } from "@/shared/errors";
 import {
   resolveBacklinksScope,
   type BacklinksScopeWithLegacy,

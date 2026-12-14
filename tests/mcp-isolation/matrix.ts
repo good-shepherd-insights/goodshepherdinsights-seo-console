@@ -66,8 +66,16 @@ export function foreignProjectCalls(b: Tenant, seeded: SeededData): ToolCall[] {
         projectId,
         name: INTRUDER,
         description: INTRUDER,
-        instructions: INTRUDER,
+        blocks: [{ id: "n1", type: "note", text: INTRUDER }],
       },
+    },
+    {
+      name: "get_block_report_data",
+      arguments: { projectId, templateId: seeded.templateId },
+    },
+    {
+      name: "make_block_report",
+      arguments: { projectId, templateId: seeded.templateId, texts: [] },
     },
     {
       name: "delete_report_template",
@@ -114,8 +122,13 @@ export function foreignResourceCalls(
         templateId,
         name: INTRUDER,
         description: INTRUDER,
-        instructions: INTRUDER,
+        blocks: [{ id: "n1", type: "note", text: INTRUDER }],
       },
+    },
+    { name: "get_block_report_data", arguments: { projectId, templateId } },
+    {
+      name: "make_block_report",
+      arguments: { projectId, templateId, texts: [] },
     },
     { name: "get_audit_status", arguments: { projectId, auditId: reportId } },
   ];

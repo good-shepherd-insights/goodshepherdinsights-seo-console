@@ -40,12 +40,14 @@ function DetailBody({
   projectId,
   selection,
   filterInput,
-  isWeb,
+  hasQueries,
+  showPosition,
 }: {
   projectId: string;
   selection: DetailSelection;
   filterInput: FilterInput;
-  isWeb: boolean;
+  hasQueries: boolean;
+  showPosition: boolean;
 }) {
   const detailQuery = useQuery(
     detailQueryOptions(projectId, selection, filterInput),
@@ -71,13 +73,15 @@ function DetailBody({
               prevTotals={detail.prevTotals}
               trend={detail.trend}
               prevTrend={detail.prevTrend}
-              showPosition={isWeb}
+              showPosition={showPosition}
               initialMetrics={
-                isWeb ? ["clicks", "position"] : ["clicks", "impressions"]
+                showPosition
+                  ? ["clicks", "position"]
+                  : ["clicks", "impressions"]
               }
               chartClassName="h-48"
             />
-            {isWeb ? (
+            {hasQueries ? (
               <div>
                 <h3 className="mb-1 text-sm font-medium">
                   {isQuery
@@ -170,14 +174,16 @@ export function SearchPerformanceDetailSheet({
   projectId,
   selection,
   filterInput,
-  isWeb,
+  hasQueries,
+  showPosition,
   periodLabel,
   onClose,
 }: {
   projectId: string;
   selection: DetailSelection | null;
   filterInput: FilterInput;
-  isWeb: boolean;
+  hasQueries: boolean;
+  showPosition: boolean;
   /** The selected date range, for example "Last 28 days". */
   periodLabel: string;
   onClose: () => void;
@@ -225,7 +231,8 @@ export function SearchPerformanceDetailSheet({
                 projectId={projectId}
                 selection={selection}
                 filterInput={filterInput}
-                isWeb={isWeb}
+                hasQueries={hasQueries}
+                showPosition={showPosition}
               />
             </div>
             {selection.dimension === "query" ? (

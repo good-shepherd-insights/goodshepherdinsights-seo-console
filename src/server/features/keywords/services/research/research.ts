@@ -18,11 +18,8 @@ import {
   wildcardAnchor,
 } from "@/shared/keyword-wildcard";
 import { escapeLikeTerm, joinClauses } from "@/server/lib/dataforseo/filters";
-import {
-  interleaveRows,
-  normalizeKeyword,
-  type EnrichedKeyword,
-} from "./helpers";
+import { normalizeKeyword } from "@/shared/keyword-text";
+import { interleaveRows, type EnrichedKeyword } from "./helpers";
 import {
   assertLocalResearchLocation,
   localizeResearchRows,
@@ -302,11 +299,11 @@ function persistRows(
   );
 }
 
-export async function research(
+/** What a research request asks for, and the key it is cached and saved under. */
+export async function planResearch(
   input: ResolvedResearchKeywordsInput,
   billingCustomer: BillingCustomerContext,
-  creditFeature?: CreditFeature,
-): Promise<ResearchResult> {
+) {
   const uniqueKeywords = [
     ...new Set(input.keywords.map(normalizeKeyword)),
   ].filter((keyword) => keyword.length > 0);
@@ -341,6 +338,16 @@ export async function research(
     billingCustomer,
   );
 
+  return { seedKeyword, wildcard, provider, effectiveInput, mode, cacheKey };
+}
+
+export async function research(
+  input: ResolvedResearchKeywordsInput,
+  billingCustomer: BillingCustomerContext,
+  creditFeature?: CreditFeature,
+): Promise<ResearchResult> {
+  const { seedKeyword, wildcard, provider, effectiveInput, mode, cacheKey } =
+    await planResearch(input, billingCustomer);
   const cachedRaw = await getCached(cacheKey);
   const cachedResult = cachedResultSchema.safeParse(cachedRaw);
   const cached: CachedResult | null = cachedResult.success

@@ -224,7 +224,7 @@ export const serpAnalysisSchema = z.object({
   locationName: z.string().trim().min(1).max(200).optional(),
   // Only the two depths the app offers: the default page 1 snapshot, and the
   // full 100 the SERP panel buys when a user pages past the loaded results.
-  // Each 10 of depth is another crawled Google page (~3.5 credits).
+  // Each 10 of depth is another crawled Google page (~3.2 credits).
   depth: z.union([z.literal(10), z.literal(100)]).default(10),
 });
 

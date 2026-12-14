@@ -12,7 +12,7 @@ import type {
   BacklinksSearchState,
   BacklinksTabRows,
 } from "./backlinksPageTypes";
-import { buildSummaryStats } from "./backlinksPageUtils";
+import { buildSummaryStats, hidesSpam } from "./backlinksPageUtils";
 import type { BacklinksDomainExpansion } from "./useBacklinksDomainExpansion";
 import type { BacklinksFiltersState } from "./useBacklinksFilters";
 import type { BacklinksPageData } from "./useBacklinksPageData";
@@ -186,33 +186,24 @@ export function BacklinksBody({
             filters={filters}
             sorting={sorting}
             view={searchState.view}
-            hideSpam={!searchState.includeSpam}
+            hideSpam={hidesSpam(searchState.includeSpam)}
             onHideSpamChange={onHideSpamChange}
             domainExpansion={domainExpansion}
-            isTabLoading={
-              data.activeTabQuery.isPending && !data.activeTabFilterError
-            }
+            isTabLoading={data.activeTabQuery.isPending}
             isTabRefreshing={data.activeTabQuery.isPlaceholderData}
-            // A failed refetch keeps the loaded rows; a filter budget error hides
-            // them because the query never ran for the current filters.
-            showTable={
-              activeTabPage !== undefined && !data.activeTabFilterError
-            }
+            // A failed refetch keeps the loaded rows.
+            showTable={activeTabPage !== undefined}
             tabErrorMessage={data.activeTabErrorMessage}
-            tabError={
-              data.activeTabFilterError ? undefined : data.activeTabQuery.error
-            }
-            onRetryTab={
-              data.activeTabFilterError
-                ? undefined
-                : () => void data.activeTabQuery.refetch()
-            }
+            tabError={data.activeTabQuery.error}
+            onRetryTab={() => void data.activeTabQuery.refetch()}
             isTabRetrying={data.activeTabQuery.isFetching}
             exportTarget={overviewData.displayTarget || searchState.target}
             pagination={{
               page: searchState.page,
               pageSize: searchState.pageSize,
-              totalCount: activeTabPage?.totalCount ?? null,
+              totalCount: activeTabPage?.fetchedCount ?? null,
+              providerTotalCount: activeTabPage?.totalCount ?? null,
+              savedCount: activeTabPage?.savedCount ?? null,
               hasNextPage: activeTabPage?.hasMore ?? false,
               isFetching: data.activeTabQuery.isFetching,
             }}

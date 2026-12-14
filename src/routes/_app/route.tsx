@@ -8,6 +8,8 @@ import { PageLoading } from "@/client/components/Spinner";
 import { getLastProjectId } from "@/client/lib/active-project";
 import { AuthenticatedAppLayout } from "@/client/design/shell/AppShell";
 import { useOnboardingRedirect } from "@/client/features/onboarding/useOnboardingRedirect";
+import { isEmbeddedWalletEnabled } from "@/client/features/wallet/useEmbeddedWallet";
+import { EmbeddedWalletSetup } from "@/client/features/wallet/WalletSettings";
 
 export const Route = createFileRoute("/_app")({
   component: AppRouteLayout,
@@ -54,6 +56,9 @@ function AppRouteLayout() {
         ) : undefined
       }
     >
+      {authGate.isHostedMode && ready && isEmbeddedWalletEnabled ? (
+        <EmbeddedWalletSetup />
+      ) : null}
       <Outlet />
     </AuthenticatedAppLayout>
   );

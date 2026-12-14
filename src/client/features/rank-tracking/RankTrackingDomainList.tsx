@@ -55,6 +55,7 @@ import { useDebouncedDraft } from "@/client/hooks/useDebouncedDraft";
 import type { RankTrackingListSearch } from "@/types/schemas/rank-tracking-search";
 import { QueryError } from "@/client/components/QueryState";
 import { parseDbTimestamp } from "@/client/lib/db-timestamp";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
 type ConfigSummary = Awaited<
   ReturnType<typeof getRankTrackingConfigSummaries>
@@ -149,6 +150,7 @@ export function RankTrackingDomainList({
     },
   });
 
+  const analyze = useAnalyzeWithSam("Tracked Domains");
   return (
     <>
       <ScheduledChecksPausedAlert
@@ -161,13 +163,17 @@ export function RankTrackingDomainList({
           <CardTitle>
             <h2 className="text-sm font-semibold">Tracked Domains</h2>
           </CardTitle>
-          <CardAction className="self-center">
+          <CardAction className="flex items-center gap-3 self-center">
+            {analyze.button}
             <Button size="sm" onClick={onAddDomain}>
               <Plus data-icon="inline-start" />
               Add Domain
             </Button>
           </CardAction>
         </CardHeader>
+        {analyze.insight ? (
+          <div className="px-5 pb-3">{analyze.insight}</div>
+        ) : null}
         {(allSummaries.length >= FILTER_BAR_MIN_DOMAINS ||
           activeFilterCount > 0) && (
           <DomainListFilterBar

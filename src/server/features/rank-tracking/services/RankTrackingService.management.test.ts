@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   removeKeywordsFromConfig: vi.fn(),
   updateKeywordMetrics: vi.fn(),
   isHostedServerAuthMode: vi.fn(),
-  customerHasPaidPlan: vi.fn(),
+  customerHasFeatureAccess: vi.fn(),
   getPaidPlanId: vi.fn(),
   beginRankCheckRun: vi.fn(),
   createDataforseoClient: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock("@/server/lib/runtime-env", () => ({
   isHostedServerAuthMode: mocks.isHostedServerAuthMode,
 }));
 vi.mock("@/server/billing/subscription", () => ({
-  customerHasPaidPlan: mocks.customerHasPaidPlan,
+  customerHasFeatureAccess: mocks.customerHasFeatureAccess,
   getPaidPlanId: mocks.getPaidPlanId,
 }));
 vi.mock("@/server/features/rank-tracking/services/rankCheckRunGuards", () => ({
@@ -71,7 +71,7 @@ describe("RankTrackingService management invariants", () => {
     // Persistent implementations survive clearMocks, so the billing gates get
     // explicit defaults; the plan tests override them per case.
     mocks.isHostedServerAuthMode.mockResolvedValue(true);
-    mocks.customerHasPaidPlan.mockResolvedValue(true);
+    mocks.customerHasFeatureAccess.mockResolvedValue(true);
   });
 
   it("reports only keyword rows actually inserted", async () => {
@@ -176,13 +176,13 @@ describe("RankTrackingService management invariants", () => {
     await expect(
       RankTrackingService.addKeywords(tracker, ["seo", "technical seo"], {
         kind: "credit_ceiling",
-        maxEstimatedScheduledCheckCredits: 14,
+        maxEstimatedScheduledCheckCredits: 34,
       }),
     ).resolves.toMatchObject({
       added: 2,
       scheduledEstimate: {
         scheduleInterval: "weekly",
-        costCredits: 14,
+        costCredits: 34,
         checksPerMonth: 4,
       },
     });
@@ -209,12 +209,15 @@ describe("RankTrackingService management invariants", () => {
       ["seo", "technical seo"],
       {
         kind: "credit_ceiling",
-        maxEstimatedScheduledCheckCredits: 14,
+        maxEstimatedScheduledCheckCredits: 34,
       },
     ).catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(Error);
     if (!(error instanceof Error) || !("code" in error)) throw error;
     expect(error.code).toBe("VALIDATION_ERROR");
+    // Hosted users see credits only, never dollars.
+    expect(error.message).toContain("52 credits");
+    expect(error.message).not.toContain("$");
     expect(mocks.removeKeywordsFromConfig).toHaveBeenCalledWith(
       expect.arrayContaining([expect.any(String), expect.any(String)]),
       "config_1",
@@ -241,7 +244,7 @@ describe("RankTrackingService management invariants", () => {
 
   it("rejects a hosted unpaid run before keyword or workflow work", async () => {
     mocks.isHostedServerAuthMode.mockResolvedValue(true);
-    mocks.customerHasPaidPlan.mockResolvedValue(false);
+    mocks.customerHasFeatureAccess.mockResolvedValue(false);
 
     await expect(
       RankTrackingService.triggerCheck({
@@ -261,7 +264,7 @@ describe("RankTrackingService management invariants", () => {
     });
 
     mocks.isHostedServerAuthMode.mockResolvedValue(true);
-    mocks.customerHasPaidPlan.mockResolvedValue(true);
+    mocks.customerHasFeatureAccess.mockResolvedValue(true);
     await expect(
       RankTrackingService.triggerCheck({
         configId: "config_1",
@@ -273,7 +276,7 @@ describe("RankTrackingService management invariants", () => {
     mocks.isHostedServerAuthMode.mockResolvedValue(false);
     // Isolate the second half of this test so it proves self-hosted mode skips
     // the hosted billing lookup.
-    mocks.customerHasPaidPlan.mockClear();
+    mocks.customerHasFeatureAccess.mockClear();
     await expect(
       RankTrackingService.triggerCheck({
         configId: "config_1",
@@ -281,7 +284,7 @@ describe("RankTrackingService management invariants", () => {
         billingCustomer,
       }),
     ).resolves.toEqual({ ok: true, runId: "run_1" });
-    expect(mocks.customerHasPaidPlan).not.toHaveBeenCalled();
+    expect(mocks.customerHasFeatureAccess).not.toHaveBeenCalled();
   });
 
   it("starts a run only at or below its approved credit ceiling", async () => {
@@ -294,25 +297,25 @@ describe("RankTrackingService management invariants", () => {
 
     const error: unknown = await RankTrackingService.triggerCheck({
       ...run,
-      maxCostCredits: 13,
+      maxCostCredits: 33,
     }).catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(Error);
     if (!(error instanceof Error) || !("code" in error)) throw error;
     expect(error.code).toBe("VALIDATION_ERROR");
-    expect(error.message).toContain("costs 14 credits");
+    expect(error.message).toContain("costs 34 credits");
     expect(mocks.beginRankCheckRun).not.toHaveBeenCalled();
 
     await expect(
-      RankTrackingService.triggerCheck({ ...run, maxCostCredits: 14 }),
+      RankTrackingService.triggerCheck({ ...run, maxCostCredits: 34 }),
     ).resolves.toEqual({ ok: true, runId: "run_1" });
     expect(mocks.beginRankCheckRun).toHaveBeenCalledWith(
-      expect.objectContaining({ maxCostCredits: 14 }),
+      expect.objectContaining({ maxCostCredits: 34 }),
     );
   });
 
   it("rejects hosted unpaid metrics refresh before provider work", async () => {
     mocks.isHostedServerAuthMode.mockResolvedValue(true);
-    mocks.customerHasPaidPlan.mockResolvedValue(false);
+    mocks.customerHasFeatureAccess.mockResolvedValue(false);
 
     await expect(
       RankTrackingService.refreshKeywordMetrics(
@@ -404,11 +407,8 @@ describe("RankTrackingService keyword limit", () => {
   });
 
   it.each([
-    ["the base plan", true, "base-plan", 1000],
-    ["a plan granted by hand", true, null, 1000],
-    ["the annual Pro plan", true, "pro-plan-annual", 2500],
-    ["the Agency plan", true, "agency-plan", 5000],
-    ["the annual Agency plan", true, "agency-plan-annual", 5000],
+    ["the Plan", true, "base-plan", 5000],
+    ["a plan granted by hand", true, null, 5000],
     ["a deployment without billing", false, null, 5000],
   ])(
     "fills a tracker to its limit on %s and reports what did not fit",
@@ -432,10 +432,10 @@ describe("RankTrackingService keyword limit", () => {
     },
   );
 
-  it("keeps a tracker that is over its limit after a downgrade, and adds nothing", async () => {
+  it("keeps a tracker that is over its limit, and adds nothing", async () => {
     mocks.getPaidPlanId.mockResolvedValue("base-plan");
     mocks.getKeywordsForConfig.mockResolvedValue(
-      Array.from({ length: 1500 }, (_, i) => ({ keyword: `tracked ${i}` })),
+      Array.from({ length: 5500 }, (_, i) => ({ keyword: `tracked ${i}` })),
     );
 
     const result = await RankTrackingService.addKeywords(
@@ -446,7 +446,7 @@ describe("RankTrackingService keyword limit", () => {
 
     expect(result).toMatchObject({
       added: 0,
-      overLimit: { limit: 1000, notAdded: 1 },
+      overLimit: { limit: 5000, notAdded: 1 },
     });
     expect(mocks.addKeywordsToConfig).not.toHaveBeenCalled();
     expect(mocks.removeKeywordsFromConfig).not.toHaveBeenCalled();

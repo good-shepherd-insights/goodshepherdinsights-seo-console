@@ -29,6 +29,7 @@ import {
   pickRowFields,
   resolveBusinessIdentifier,
 } from "@/server/mcp/tools/local-seo-shared";
+import { normalizeKeyword } from "@/shared/keyword-text";
 import { resolveLabsMarket, resolveMarket } from "@/shared/keyword-locations";
 import {
   assertLabsLocationCode,
@@ -47,7 +48,7 @@ import {
 } from "@/server/lib/dataforseo/researchScopeFilters";
 import { parseResearchTargetOrThrow } from "@/server/lib/domainUtils";
 import { assertLocalResearchLocation } from "@/server/features/keywords/services/research/local-volume";
-import { LOCAL_VOLUME_COST_USD, creditsForProviderUsd } from "@/shared/billing";
+import { prices } from "@/shared/prices";
 import {
   RESEARCH_SCOPE_PARAM_DESCRIPTION,
   researchScopeSchema,
@@ -405,7 +406,7 @@ const getKeywordMetricsInputSchema = {
     .min(1)
     .optional()
     .describe(
-      `Optional city, county, or region inside the country, for local metrics. Call search_serp_locations first and pass its locationName verbatim. Volume, trend, CPC, and competition then come from Google Ads for that area; KD and intent stay national. Adds ~${creditsForProviderUsd(LOCAL_VOLUME_COST_USD)} credits per 700 keywords, except in countries served from Google Ads data.`,
+      `Optional city, county, or region inside the country, for local metrics. Call search_serp_locations first and pass its locationName verbatim. Volume, trend, CPC, and competition then come from Google Ads for that area; KD and intent stay national. Adds ~${prices.adsSearchVolume.credits({})} credits per 700 keywords, except in countries served from Google Ads data.`,
     ),
   includeMonthlyTrends: z
     .boolean()
@@ -712,9 +713,9 @@ const LOCAL_BUSINESS_ROW_FIELDS = [
 ] as const;
 
 // Maps SERP rows likewise ship image CDN URLs, feature ids, and contributor
-// links no consumer reads; keep identity, rank, rating, categories, and hours.
+// links no consumer reads; keep identity, position, rating, categories, and
+// hours. rank_group is left out: toLocalSerpResults derives the unpaid rank.
 const LOCAL_SERP_ROW_FIELDS = [
-  "rank_group",
   "rank_absolute",
   "title",
   "domain",
@@ -753,12 +754,31 @@ const LOCAL_BUSINESS_COLUMNS: McpTableColumn<unknown>[] = [
   { header: "place_id", value: (row) => readPath(row, "place_id") },
 ];
 
-const LOCAL_SERP_COLUMNS: McpTableColumn<unknown>[] = [
+/** Maps marks an ad with type maps_paid_item; Local Finder gives ads the same
+ *  type as unpaid listings and sets is_paid, so its rank_group counts the ads.
+ *  `rank` counts unpaid listings only, in the provider's order. */
+function toLocalSerpResults(rows: unknown[]) {
+  let unpaidRank = 0;
+  return rows.map((row) => {
+    const sponsored =
+      readPath(row, "type") === "maps_paid_item" ||
+      readPath(row, "is_paid") === true;
+    return {
+      rank: sponsored ? null : ++unpaidRank,
+      sponsored,
+      ...pickRowFields(row, LOCAL_SERP_ROW_FIELDS),
+    };
+  });
+}
+
+type LocalSerpResult = ReturnType<typeof toLocalSerpResults>[number];
+
+const LOCAL_SERP_COLUMNS: McpTableColumn<LocalSerpResult>[] = [
   {
     header: "rank",
-    value: (row) =>
-      readPath(row, "rank_absolute") ?? readPath(row, "rank_group"),
+    value: (row) => (row.sponsored ? "sponsored" : row.rank),
   },
+  { header: "position", value: (row) => readPath(row, "rank_absolute") },
   { header: "title", value: (row) => readPath(row, "title") },
   { header: "rating", value: (row) => readPath(row, "rating", "value") },
   { header: "reviews", value: (row) => readPath(row, "rating", "votes_count") },
@@ -1018,7 +1038,7 @@ export const getLocalSerpResultsTool = {
   config: {
     title: "Get local SERP results",
     description:
-      "Get the Google Maps or Local Finder results for one keyword searched from a coordinate. Returns each business's identity, rank, rating, categories, and hours; matching a target business in the rows is up to the caller. Uses credits. To map one business's rank across an area, use get_local_rank_grid.",
+      "Get the Google Maps or Local Finder results for one keyword searched from a coordinate. Returns each business's identity, rank, rating, categories, and hours; matching a target business in the rows is up to the caller. Sponsored listings have sponsored: true and rank null; rank counts unpaid listings only, and rank_absolute (position in the text table) counts every listing, sponsored ones included. Uses credits. To map one business's rank across an area, use get_local_rank_grid.",
     inputSchema: getLocalSerpResultsInputSchema,
     outputSchema: z.looseObject({
       results: z.array(looseObjectOutputSchema),
@@ -1045,9 +1065,7 @@ export const getLocalSerpResultsTool = {
         depth: args.depth ?? 20,
         searchPlaces: false,
       });
-      const results = rows.map((row) =>
-        pickRowFields(row, LOCAL_SERP_ROW_FIELDS),
-      );
+      const results = toLocalSerpResults(rows);
 
       const header = `Fetched ${results.length} local SERP rows for "${args.keyword}".`;
       return mcpResponse({
@@ -1191,9 +1209,10 @@ export const getKeywordMetricsTool = {
     if (args.locationName) {
       await assertLocalResearchLocation(locationCode, args.locationName);
     }
+    const keywords = [...new Set(args.keywords.map(normalizeKeyword))];
     const client = createDataforseoClient(context.billing);
     const metrics = await fetchKeywordMetricsForList(client, {
-      keywords: args.keywords,
+      keywords,
       locationCode,
       languageCode,
       locationName: args.locationName,
@@ -1214,8 +1233,8 @@ export const getKeywordMetricsTool = {
     // A local request returns a row for every keyword, with null volume where
     // Google Ads has none, so count keywords without volume, not missing rows.
     const missingCount =
-      new Set(args.keywords.map((keyword) => keyword.trim().toLowerCase()))
-        .size - metrics.filter((row) => row.searchVolume != null).length;
+      keywords.length -
+      metrics.filter((row) => row.searchVolume != null).length;
     const scope = args.locationName
       ? ` Volume, trend, CPC, and competition are for ${args.locationName}; KD and intent are national.`
       : "";

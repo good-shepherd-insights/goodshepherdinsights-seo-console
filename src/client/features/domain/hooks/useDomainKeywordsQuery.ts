@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { paidHeaders } from "@/client/components/SavedResult";
 import { getDomainKeywordsPage } from "@/serverFunctions/domain";
 import type { ResearchScope } from "@/shared/researchScope";
 import type {
@@ -62,8 +63,9 @@ export function useDomainKeywordsQuery(input: DomainKeywordsQueryInput) {
       input.sortOrder,
       filtersPayload,
     ],
-    queryFn: () =>
+    queryFn: (ctx) =>
       getDomainKeywordsPage({
+        headers: paidHeaders(ctx),
         data: {
           projectId: input.projectId,
           domain: input.domain,
@@ -77,5 +79,9 @@ export function useDomainKeywordsQuery(input: DomainKeywordsQueryInput) {
         },
       }),
     staleTime: 60_000,
+    // Billed: a failed fetch is never re-bought without the user asking.
+    retry: false,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
 }

@@ -18,10 +18,13 @@ import { AuditRepository } from "@/server/features/audit/repositories/AuditRepos
 import { getAuditScratchpad } from "@/server/features/audit/AuditScratchpad";
 import { AuditProgressKV } from "@/server/lib/audit/progress-kv";
 import { runMultipageChecks } from "@/server/lib/audit/issues/multipage";
-import type { DetectedIssue } from "@/server/lib/audit/issues/page-reporters";
+import {
+  DEEP_PAGE_DEPTH,
+  type DetectedIssue,
+} from "@/server/lib/audit/issues/page-reporters";
 import type { AuditConfig } from "@/server/lib/audit/types";
 import type { CrawlerAccess } from "@/shared/crawler-access";
-import type { RenderUsage } from "@/shared/audit-rendering";
+import type { RenderUsage } from "@/shared/prices";
 import { auditRefusalReason, AuditStatus } from "@/shared/audit-status";
 import { captureServerEvent } from "@/server/lib/posthog";
 import {
@@ -63,57 +66,30 @@ export async function runAuditPhases(
   step: WorkflowStep,
   params: AuditPhasesParams,
 ) {
-  const {
-    auditId,
-    workflowInstanceId,
-    billingCustomer,
-    projectId,
-    startUrl,
-    config,
-    access,
-  } = params;
-  const origin = getOrigin(startUrl);
-  const { maxPages, excludePaths } = config;
+  const origin = getOrigin(params.startUrl);
+  const { maxPages, excludePaths, pathPrefix } = params.config;
 
-  const discovery = await runDiscoveryPhase(step, {
-    auditId,
-    workflowInstanceId,
-    origin,
-    startUrl,
-    config,
-    access,
-  });
+  const discovery = await runDiscoveryPhase(step, { ...params, origin });
   // Parsed outside the step from checkpointed text, so replays see the exact
   // robots rules the original run used (a live re-fetch could differ and
   // desync the frontier from already-persisted crawl batches).
-  const robots = parseRobotsTxt(origin, discovery.robotsText, excludePaths);
+  const robots = parseRobotsTxt(
+    origin,
+    discovery.robotsText,
+    excludePaths,
+    pathPrefix,
+  );
   const crawl = await runCrawlPhase(step, {
     ...params,
     origin,
     maxPages,
     robots,
     seededCount: discovery.seededCount,
-    renderJavaScript: config.renderJavaScript,
-    sitePlatform: config.sitePlatform,
+    renderJavaScript: params.config.renderJavaScript,
+    sitePlatform: params.config.sitePlatform,
   });
-  await runLighthousePhase(step, {
-    auditId,
-    workflowInstanceId,
-    billingCustomer,
-    projectId,
-    startUrl,
-    config,
-  });
-  await finalizeAudit({
-    step,
-    auditId,
-    workflowInstanceId,
-    billingCustomer,
-    projectId,
-    startUrl,
-    config,
-    crawl,
-  });
+  await runLighthousePhase(step, params);
+  await finalizeAudit({ step, ...params, crawl });
 }
 
 async function runDiscoveryPhase(
@@ -128,14 +104,19 @@ async function runDiscoveryPhase(
   },
 ) {
   const { auditId, workflowInstanceId, origin, startUrl, access } = input;
-  const { maxPages, excludePaths } = input.config;
+  const { maxPages, excludePaths, pathPrefix } = input.config;
   // "-v2": the checkpoint shape changed (seeds now live in the scratchpad DO
   // instead of the step return). A pre-refactor instance replayed under this
   // code must re-run discovery — resuming from the old cached {sitemapUrls}
   // shape would leave the scratchpad empty and finalize a zero-page audit.
   return pgStep(step, "discover-urls-v2", DISCOVERY_STEP, async () => {
-    const result = await discoverUrls(origin, maxPages, access);
-    const robots = parseRobotsTxt(origin, result.robotsText, excludePaths);
+    const result = await discoverUrls(origin, maxPages, access, pathPrefix);
+    const robots = parseRobotsTxt(
+      origin,
+      result.robotsText,
+      excludePaths,
+      pathPrefix,
+    );
     const scratchpad = getAuditScratchpad(auditId);
 
     // Seeds go straight into the scratchpad frontier — nothing large is
@@ -373,10 +354,14 @@ async function finalizeAudit(args: {
     const linksStartedAt = Date.now();
     const linkIssues = await runScratchpadLinkChecks(auditId, startUrl, {
       ...crawl,
-      // Excluded pages are never read, so their links are unknown: a page
-      // linked only from them would be reported as an orphan.
+      // Excluded and subfolder-scoped audits leave pages outside the scope
+      // unread, so their inbound links are unknown and would produce false
+      // orphan reports.
       completed:
-        crawl.completed && !hasUnreadShells && !config.excludePaths?.length,
+        crawl.completed &&
+        !hasUnreadShells &&
+        !config.excludePaths?.length &&
+        !config.pathPrefix,
     });
     console.info("Audit link checks completed", {
       auditId,
@@ -440,15 +425,26 @@ async function runScratchpadLinkChecks(
   crawl: CrawlPhaseResult,
 ): Promise<DetectedIssue[]> {
   const scratchpad = getAuditScratchpad(auditId);
-  const { brokenLinks, orphanPages } = await scratchpad.runFinalizeChecks({
-    // Page rows store normalized URLs; normalize the start URL the same way
-    // so the orphan exclusion matches.
-    startUrl: normalizeUrl(startUrl) ?? startUrl,
-    // Orphan detection only makes sense when the crawl wasn't truncated.
-    crawlCompleted: crawl.completed,
-  });
+  const { brokenLinks, orphanPages, clickDepths } =
+    await scratchpad.runFinalizeChecks({
+      // Page rows store normalized URLs; normalize the start URL the same way
+      // so the orphan exclusion matches.
+      startUrl: normalizeUrl(startUrl) ?? startUrl,
+      // Orphan detection only makes sense when the crawl wasn't truncated.
+      crawlCompleted: crawl.completed,
+    });
+
+  await AuditRepository.setCrawlDepths(auditId, clickDepths);
 
   return [
+    ...clickDepths
+      .filter((row) => row.depth >= DEEP_PAGE_DEPTH)
+      .map((row) => ({
+        issueType: "deep-page" as const,
+        pageId: row.pageId,
+        pageUrl: row.url,
+        details: { crawlDepth: row.depth },
+      })),
     ...brokenLinks.map((row) => ({
       issueType: "broken-internal-link" as const,
       pageId: row.sourcePageId,

@@ -9,6 +9,7 @@ import {
   BacklinksTrendChart,
 } from "./BacklinksPageCharts";
 import type { BacklinksOverviewData } from "./backlinksPageTypes";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 import { formatRelativeTimestamp } from "./backlinksPageUtils";
 
 type SummaryStat = { label: string; value: string; description: string };
@@ -43,6 +44,9 @@ export function BacklinksOverviewPanels({
   data: BacklinksOverviewData;
   summaryStats: SummaryStat[];
 }) {
+  const analyze = useAnalyzeWithSam(
+    `Backlinks overview: ${data.displayTarget}`,
+  );
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-3">
@@ -52,10 +56,16 @@ export function BacklinksOverviewPanels({
           </h2>
           <Badge variant="outline">{RESEARCH_SCOPE_LABELS[data.scope]}</Badge>
         </div>
-        <p className="ml-auto text-xs text-muted-foreground">
-          Updated {formatRelativeTimestamp(data.fetchedAt)}
-        </p>
+        <div className="ml-auto flex items-center gap-3">
+          <p className="text-xs text-muted-foreground">
+            Updated {formatRelativeTimestamp(data.fetchedAt)}
+          </p>
+          {analyze.button}
+        </div>
       </div>
+      {analyze.insight ? (
+        <div className="px-4 pb-3">{analyze.insight}</div>
+      ) : null}
       <div className="px-4 pb-4">
         <OverviewGrid data={data} summaryStats={summaryStats} />
       </div>

@@ -1,4 +1,3 @@
-import { hasKeywordWildcard } from "@/shared/keyword-wildcard";
 import {
   useCallback,
   useEffect,
@@ -13,6 +12,7 @@ import {
 import { useKeywordFiltering } from "@/client/features/keywords/hooks/useKeywordFiltering";
 import { usePreferredKeywordGrouping } from "@/client/features/keywords/hooks/usePreferredKeywordGrouping";
 import { useLocalKeywordFilters } from "@/client/features/keywords/hooks/useLocalKeywordFilters";
+import { runOnSubmit } from "@/client/components/SavedResult";
 import { useKeywordResearchData } from "@/client/features/keywords/hooks/useKeywordResearchData";
 import { useKeywordSerpAnalysis } from "@/client/features/keywords/hooks/useKeywordSerpAnalysis";
 import { captureClientEvent } from "@/client/lib/posthog";
@@ -26,6 +26,7 @@ import type { SortDir, SortField } from "@/client/features/keywords/components";
 import {
   buildKeywordSearchKey,
   getNextSortParams,
+  parseKeywordInput,
   useSaveAndExportActions,
 } from "./keywordControllerActions";
 import {
@@ -90,6 +91,9 @@ export function useKeywordResearchController(
     setSerpPage,
     SERP_PAGE_SIZE,
     serpResults,
+    serpSavedAt,
+    serpSavedArea,
+    serpQueryKey,
     activeSerpKeyword,
     serpLoading,
     serpLoadingMore,
@@ -97,6 +101,7 @@ export function useKeywordResearchController(
     deepFetchFailed,
     retrySerp,
     serpError,
+    serpNotSaved,
     serpOutOfCredits,
     serpRetrying,
   } = useKeywordSerpAnalysis(input.projectId, locationCode, input.locationName);
@@ -133,6 +138,7 @@ export function useKeywordResearchController(
       groupKeywords,
     },
     addSearch,
+    true,
   );
   const setSearchParams = useKeywordSearchParams();
   const saveMutation = useKeywordSaveMutation(input.projectId);
@@ -150,7 +156,6 @@ export function useKeywordResearchController(
     : null;
 
   const previousSearchKeyRef = useRef<string | null>(null);
-  const handledSerpSearchKeyRef = useRef<string | null>(null);
 
   const clearActiveKeywordResult = useCallback(() => {
     setSelectedRows(new Set());
@@ -167,6 +172,9 @@ export function useKeywordResearchController(
     },
     (value) => {
       setPreferredLocationCode(value.locationCode);
+      runOnSubmit([
+        ["keywordResearch", input.projectId, parseKeywordInput(value.keyword)],
+      ]);
       onFormSubmit({ ...value, groupKeywords: preferredGroupKeywords });
     },
   );
@@ -177,31 +185,9 @@ export function useKeywordResearchController(
   useEffect(() => {
     if (activeSearchKey === previousSearchKeyRef.current) return;
     previousSearchKeyRef.current = activeSearchKey;
-    handledSerpSearchKeyRef.current = null;
 
     clearActiveKeywordResult();
   }, [activeSearchKey, clearActiveKeywordResult]);
-
-  useEffect(() => {
-    if (!activeSearchKey || !researchQuery.isSuccess) return;
-    if (handledSerpSearchKeyRef.current === activeSearchKey) return;
-
-    handledSerpSearchKeyRef.current = activeSearchKey;
-    // A wildcard pattern isn't a real query; show the top match's SERP.
-    const firstRow = rows.at(0);
-    if (!firstRow) setSerpKeyword(null);
-    else if (hasKeywordWildcard(searchedKeyword))
-      setSerpKeyword(firstRow.keyword);
-    else setSerpKeyword(searchedKeyword);
-    setSerpPage(0);
-  }, [
-    activeSearchKey,
-    researchQuery.isSuccess,
-    rows,
-    searchedKeyword,
-    setSerpKeyword,
-    setSerpPage,
-  ]);
 
   const { filteredRows, activeFilterCount } = useKeywordFiltering({
     groupKeywords,
@@ -284,6 +270,7 @@ export function useKeywordResearchController(
     lastSearchKeyword,
     lastSearchLocationCode,
     locationName: input.locationName,
+    projectId: input.projectId,
     mobileTab: uiState.mobileTab,
     overviewKeyword,
     removeHistoryItem,
@@ -291,6 +278,10 @@ export function useKeywordResearchController(
     researchMutationError,
     // `isLoading` stays false while a failed query refetches.
     researchRetrying: researchQuery.isFetching,
+    savedAt:
+      researchQuery.data && "savedAt" in researchQuery.data
+        ? researchQuery.data.savedAt
+        : undefined,
     retrySearch,
     resetFilters,
     retrySerp,
@@ -302,12 +293,16 @@ export function useKeywordResearchController(
     canLoadMoreSerp,
     deepFetchFailed,
     serpError,
+    serpNotSaved,
     serpOutOfCredits,
     serpRetrying,
     serpLoading,
     serpLoadingMore,
     serpPage,
     serpResults,
+    serpSavedAt,
+    serpSavedArea,
+    serpQueryKey,
     setMobileTab: uiState.setMobileTab,
     setSelectedRows,
     setSerpPage,

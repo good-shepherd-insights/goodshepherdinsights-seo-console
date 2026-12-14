@@ -41,19 +41,6 @@ async function listSessionsForProject(projectId: string, userId: string) {
     .orderBy(desc(samSessions.updatedAt), desc(samSessions.id));
 }
 
-// Look up a session by id alone (no scoping). Only for the SamChatAgent
-// Durable Object, whose connections are authorized in the Worker before they
-// reach the DO; the DO derives its project/user (and, via the project, its
-// org) from this row.
-async function getSessionById(id: string) {
-  const [row] = await db
-    .select()
-    .from(samSessions)
-    .where(eq(samSessions.id, id))
-    .limit(1);
-  return row ?? null;
-}
-
 // Look up a caller's own active session by id, scoped to userId so one org
 // member can't act on another's session. Excludes archived sessions so callers
 // treat them like deleted ones (connection refused / not archivable) even
@@ -102,7 +89,6 @@ async function archiveSession(id: string) {
 export const SamSessionRepository = {
   createSession,
   listSessionsForProject,
-  getSessionById,
   getActiveSession,
   setTitle,
   touch,

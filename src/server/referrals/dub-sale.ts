@@ -1,4 +1,4 @@
-import { AUTUMN_SEO_DATA_TOP_UP_PLAN_ID } from "@/shared/billing";
+import { TOP_UP_PLAN_IDS } from "@/shared/billing";
 
 // Leaf module (no cloudflare:workers import) so the mapping is unit-testable.
 
@@ -58,7 +58,7 @@ export function buildDubSaleRequest(
         ? invoice.processorType
         : "custom",
     metadata: {
-      type: invoice.planIds.includes(AUTUMN_SEO_DATA_TOP_UP_PLAN_ID)
+      type: invoice.planIds.some((id) => TOP_UP_PLAN_IDS.includes(id))
         ? "top_up"
         : "subscription",
     },

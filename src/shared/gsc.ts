@@ -20,3 +20,36 @@ export const GSC_SELF_HOSTED_SETUP_DOCS_URL = `${DASHBOARD_URL}/support`;
 export const GSC_BRANDED_CLASSIFICATIONS = ["BRANDED", "NON_BRANDED"] as const;
 export type GscBrandedClassification =
   (typeof GSC_BRANDED_CLASSIFICATIONS)[number];
+
+/** Values of the `scope` parameter on Search Console's `searchAnalytics.query`. */
+export const GSC_SEARCH_SCOPES = ["overall", "generativeAi"] as const;
+export type GscSearchScope = (typeof GSC_SEARCH_SCOPES)[number];
+
+/** Platform metadata returned on `sites.list` / `sites.get` for platform properties. */
+export type GscPlatformProperty = {
+  platform: string;
+  handle?: string;
+};
+
+const PLATFORM_LABELS: Record<string, string> = {
+  youtube: "YouTube",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  x: "X",
+};
+
+/** Human-readable name for a platform property (e.g. "YouTube · @handle"). */
+export function formatGscPlatformLabel(
+  platformProperty?: {
+    platform?: string | null;
+    handle?: string | null;
+  } | null,
+): string | null {
+  const rawPlatform = platformProperty?.platform?.trim();
+  if (!rawPlatform) return null;
+  const label =
+    PLATFORM_LABELS[rawPlatform.toLowerCase()] ??
+    rawPlatform.charAt(0).toUpperCase() + rawPlatform.slice(1);
+  const handle = platformProperty?.handle?.trim();
+  return handle ? `${label} · ${handle}` : label;
+}

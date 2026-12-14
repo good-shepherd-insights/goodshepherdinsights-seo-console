@@ -14,8 +14,7 @@ export async function getOptionalEnvValue(
 }
 
 /**
- * Sync variant for callers that already hold an env record (e.g. a Durable
- * Object's `this.env`, needed because Think's `getModel()` hook is sync).
+ * Sync variant for callers that already hold an env record.
  * Same policy as the async form: process.env first (where local `.env.local`
  * secrets land in dev), skipping empty strings, then the given env.
  */

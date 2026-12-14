@@ -1,3 +1,4 @@
+import { SavedStamp } from "@/client/components/SavedResult";
 import {
   AlertCircle,
   CheckCircle2,
@@ -31,6 +32,12 @@ const ARTICLE_CLASS =
 export function PromptExplorerResults({ result }: Props) {
   return (
     <div className="space-y-5">
+      <div className="flex justify-end">
+        <SavedStamp
+          savedAt={result.fetchedAt}
+          queryKeys={[["prompt-explorer"]]}
+        />
+      </div>
       {result.results.map((modelResult) => (
         <ModelResultCard
           key={modelResult.model}

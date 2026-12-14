@@ -15,7 +15,9 @@ const {
   hasPaidPlanMock: vi.fn(),
   workflowCreateMock:
     vi.fn<
-      (options: { params: { config: { maxPages: number } } }) => Promise<void>
+      (options: {
+        params: { config: { maxPages: number; pathPrefix?: string } };
+      }) => Promise<void>
     >(),
   captureEventMock:
     vi.fn<(event: { properties: Record<string, unknown> }) => Promise<void>>(),
@@ -42,12 +44,12 @@ vi.mock("@/server/email/onboarding-drip", () => ({
   markOnboardingMilestone: vi.fn(),
 }));
 vi.mock("@/server/billing/subscription", () => ({
-  customerHasPaidPlan: hasPaidPlanMock,
+  customerHasFeatureAccess: hasPaidPlanMock,
   getOrCreateOrganizationCustomer: vi.fn(),
 }));
 vi.mock("@/server/features/projects/services/ProjectService", () => ({
   ProjectService: {
-    getProjectForOrganization: vi.fn().mockResolvedValue({ id: "project-1" }),
+    getAccessibleProject: vi.fn().mockResolvedValue({ id: "project-1" }),
   },
 }));
 vi.mock("@/server/features/audit/repositories/AuditRepository", () => ({
@@ -135,20 +137,13 @@ describe("run_site_audit page budget", () => {
     vi.unstubAllGlobals();
   });
 
-  it("runs a free plan's oversized audit at the plan limit and says so", async () => {
+  it("refuses an account without feature access before starting an audit", async () => {
     hasPaidPlanMock.mockResolvedValue(false);
 
-    const result = await runAudit(500);
-
-    expect(workflowCreateMock.mock.calls[0][0].params.config.maxPages).toBe(50);
-    expect(textContent(result)).toContain(
-      "Free plan audits are limited to 50 pages",
-    );
-    expect(textContent(result)).toContain("https://open-seo.test/billing");
-    expect(captureEventMock.mock.calls[0][0].properties).toMatchObject({
-      max_pages: 50,
-      requested_max_pages: 500,
+    await expect(runAudit(500)).rejects.toMatchObject({
+      code: "PAYMENT_REQUIRED",
     });
+    expect(workflowCreateMock).not.toHaveBeenCalled();
   });
 
   it("keeps a paid plan's page budget", async () => {
@@ -160,6 +155,52 @@ describe("run_site_audit page budget", () => {
       500,
     );
     expect(textContent(result)).not.toContain("limited to");
+  });
+
+  it("defaults a URL with a path to subfolder scope and lets domain scope opt out", async () => {
+    hasPaidPlanMock.mockResolvedValue(true);
+
+    const scoped = await runSiteAuditTool.handler(
+      { projectId: "project-1", url: "https://example.com/lincoln-newark/" },
+      makeToolContext(),
+    );
+    expect(workflowCreateMock.mock.calls[0][0].params.config.pathPrefix).toBe(
+      "/lincoln-newark",
+    );
+    expect(textContent(scoped)).toContain(
+      "Crawling only URLs under /lincoln-newark/.",
+    );
+
+    await runSiteAuditTool.handler(
+      {
+        projectId: "project-1",
+        url: "https://example.com/lincoln-newark/",
+        scope: "domain",
+      },
+      makeToolContext(),
+    );
+    expect(
+      workflowCreateMock.mock.calls[1][0].params.config.pathPrefix,
+    ).toBeUndefined();
+  });
+
+  it("rejects subfolder scope on a root URL", async () => {
+    hasPaidPlanMock.mockResolvedValue(true);
+
+    await expect(
+      runSiteAuditTool.handler(
+        {
+          projectId: "project-1",
+          url: "https://example.com/",
+          scope: "subfolder",
+        },
+        makeToolContext(),
+      ),
+    ).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Add a path to use Subfolder (e.g. example.com/blog)",
+    });
+    expect(workflowCreateMock).not.toHaveBeenCalled();
   });
 });
 
@@ -252,7 +293,7 @@ describe("an audit the site refused", () => {
     expect(
       await statusText({ sitePlatform: "shopify", excludePaths: ["/blogs/"] }),
     ).toBe(
-      'Audit audit-1 (https://store.example/): refused. Shopify refused the crawler (429 Too Many Requests) before it read a page, so there are no results. Waiting or a crawler-access signature does not change this. Start it again with renderJavaScript: true, which loads pages in a browser: run_site_audit with projectId "project-1", url "https://store.example/", maxPages 50, renderJavaScript true, excludePaths ["/blogs/"]. Costs up to $0.07.',
+      'Audit audit-1 (https://store.example/): refused. Shopify refused the crawler (429 Too Many Requests) before it read a page, so there are no results. Waiting or a crawler-access signature does not change this. Start it again with renderJavaScript: true, which loads pages in a browser: run_site_audit with projectId "project-1", url "https://store.example/", maxPages 50, renderJavaScript true, excludePaths ["/blogs/"]. Costs up to $0.18.',
     );
   });
 
@@ -279,7 +320,7 @@ describe("an audit the site refused", () => {
     const text = await statusText({});
 
     expect(text).toContain("The site rate limited the crawler");
-    expect(text).toContain("https://openseo.so/docs/crawler");
+    expect(text).toContain('allowlist the "MarylandInsights-Audit" user agent');
     expect(text).not.toContain("run_site_audit");
   });
 

@@ -8,16 +8,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/client/components/ui/select";
+import { SuggestionChips } from "@/client/features/projects/contextSuggestions";
 
 /** Picks a saved topic or names a new one. */
 export function TopicField({
   topics,
   value,
   onChange,
+  suggestions = [],
 }: {
   topics: string[];
   value: string;
   onChange: (topic: string) => void;
+  /** Names a click fills in for a new topic. */
+  suggestions?: string[];
 }) {
   const topicId = useId();
   // Kept separately so typing a saved topic's name doesn't hide the input.
@@ -62,6 +66,15 @@ export function TopicField({
             placeholder="e.g. SEO tools"
             value={value}
             onChange={(event) => onChange(event.target.value)}
+          />
+          <SuggestionChips
+            items={suggestions.filter(
+              (name) =>
+                !topics.some(
+                  (topic) => topic.toLowerCase() === name.toLowerCase(),
+                ),
+            )}
+            onPick={onChange}
           />
         </Field>
       )}

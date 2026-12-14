@@ -22,6 +22,15 @@ export const reportTemplates = sqliteTable(
     description: text("description").notNull(),
     // Markdown: audience, sections in order, tone, sign-off, accent color.
     instructions: text("instructions").notNull(),
+    // JSON: the ordered block list (src/shared/report-blocks.ts). Null on a
+    // template saved before blocks; the service fills it from the instructions.
+    blocks: text("blocks"),
+    // "waypoint": Waypoint's header only. "client": the client's brand card
+    // under the title too.
+    branding: text("branding").notNull().default("waypoint"),
+    // "manual": made when asked. "monthly": made once a month, after the
+    // project's rank check finishes.
+    schedule: text("schedule").notNull().default("manual"),
     // Same two-column attribution as reports; see reports.schema.ts.
     createdBy: text("created_by").notNull(),
     createdByUserId: text("created_by_user_id").notNull(),

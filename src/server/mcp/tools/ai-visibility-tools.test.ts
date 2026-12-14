@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/server";
 import { AiVisibilityError } from "@/server/features/ai-visibility/services/aiVisibilityErrors";
-import { buildSamMcpTools } from "@/server/features/sam/samChatTools";
 import { createOpenSeoMcpServer } from "@/server/mcp/server";
 import * as definitions from "./ai-visibility-tools";
 import { makeToolContext, textContent } from "./tool-test-support";
@@ -30,7 +29,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 vi.mock("@/server/features/projects/services/ProjectService", () => ({
-  ProjectService: { getProjectForOrganization: mocks.authorize },
+  ProjectService: { getAccessibleProject: mocks.authorize },
 }));
 vi.mock("@/server/features/ai-visibility/services/AiVisibilityService", () => ({
   AiVisibilityService: mocks.service,
@@ -70,55 +69,16 @@ beforeEach(() => {
 });
 
 describe("AI visibility assistant tools", () => {
-  it("registers the same tools in MCP and SAM and hides SAM's project argument", () => {
+  it("registers every AI visibility tool in MCP", () => {
     const register = vi.spyOn(McpServer.prototype, "registerTool");
     createOpenSeoMcpServer({ openSeoAuth: context.auth });
-    const sam = buildSamMcpTools(context.auth, {
-      id: projectId,
-      domain: "example.com",
-    });
-    const tools = Object.values(definitions);
-    for (const tool of tools) {
+    for (const tool of Object.values(definitions)) {
       expect(register.mock.calls.some(([name]) => name === tool.name)).toBe(
         true,
       );
-      expect(sam[tool.name]).toBeDefined();
-      const schema = sam[tool.name]?.inputSchema;
-      expect(schema).toBeInstanceOf(z.ZodObject);
-      if (schema instanceof z.ZodObject)
-        expect(schema.shape).not.toHaveProperty("projectId");
     }
     register.mockRestore();
   });
-  it.each(["get_ai_visibility_results", "get_ai_visibility_sources"])(
-    "lets SAM express one run-wide %s call with null filters",
-    async (name) => {
-      const sam = buildSamMcpTools(context.auth, {
-        id: projectId,
-        domain: "example.com",
-      });
-      const schema = sam[name]?.inputSchema;
-      if (!(schema instanceof z.ZodObject))
-        throw new Error("Missing SAM object schema");
-      const filters = {
-        runId: null,
-        topic: null,
-        engines: null,
-        promptId: null,
-        cursor: null,
-      };
-      expect(schema.parse(filters)).toMatchObject(filters);
-      expect(schema.shape).not.toHaveProperty("projectId");
-      const jsonSchema = z.toJSONSchema(schema, { io: "input" });
-      expect(JSON.stringify(jsonSchema.properties?.engines)).toContain(
-        '"type":"null"',
-      );
-      expect(JSON.stringify(jsonSchema.properties?.topic)).toContain(
-        "Omit or null for all topics",
-      );
-      expect(sam[name]?.description).toContain("one run-wide call");
-    },
-  );
   it("returns a typed empty setup and useful link without collecting", async () => {
     const result = await definitions.getAiVisibilityTrackerTool.handler(
       { projectId },
@@ -165,7 +125,7 @@ describe("AI visibility assistant tools", () => {
     mocks.authorize.mockResolvedValue(null);
     await expect(
       definitions.getAiVisibilityTrackerTool.handler({ projectId }, context),
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(mocks.service.getTracker).not.toHaveBeenCalled();
   });
   it("reads existing progress once without starting another check", async () => {
@@ -189,7 +149,7 @@ describe("AI visibility assistant tools", () => {
     ).toBe(true);
   });
   it("forwards the paid check's scope, approved cost and authorized billing", async () => {
-    const args = { projectId, maxCostUsd: 0.01, promptIds: [runId] };
+    const args = { projectId, maxCostCredits: 10, promptIds: [runId] };
     await definitions.runAiVisibilityCheckTool.handler(args, context);
     expect(mocks.service.runCheck).toHaveBeenCalledWith(
       args,
@@ -205,7 +165,7 @@ describe("AI visibility assistant tools", () => {
       ),
     );
     const result = await definitions.runAiVisibilityCheckTool.handler(
-      { projectId, maxCostUsd: 0.01 },
+      { projectId, maxCostCredits: 10 },
       context,
     );
     expect(result.isError).toBe(true);

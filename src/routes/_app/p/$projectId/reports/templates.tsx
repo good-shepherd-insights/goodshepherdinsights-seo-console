@@ -7,14 +7,16 @@ import { ConfirmDialog } from "@/client/components/ConfirmDialog";
 import { BackLink, PageHeader } from "@/client/components/PageHeader";
 import { QueryState } from "@/client/components/QueryState";
 import { Button } from "@/client/components/ui/button";
-import { ReportTemplateForm } from "@/client/features/reports/ReportTemplateForm";
+import { ReportTemplateEditor } from "@/client/features/reports/ReportTemplateEditor";
 import { ReportTemplatesList } from "@/client/features/reports/ReportTemplatesList";
+import { SamCreatePanels } from "@/client/features/reports/SamCreatePanels";
 import {
   reportsQueryKey,
   reportTemplatesQueryKey,
 } from "@/client/features/reports/shared";
 import { captureClientEvent } from "@/client/lib/posthog";
 import {
+  addStarterReportTemplate,
   deleteReportTemplate,
   listReportTemplates,
 } from "@/serverFunctions/reportTemplates";
@@ -29,8 +31,8 @@ export const Route = createFileRoute("/_app/p/$projectId/reports/templates")({
 function ReportTemplatesPage() {
   const { projectId } = Route.useParams();
   const queryClient = useQueryClient();
-  // `{}` opens the form for a new template; `{ template }` opens it for an edit.
-  const [form, setForm] = useState<{ template?: ReportTemplate } | null>(null);
+  // `{}` opens the editor for a new template; `{ templateId }` for an edit.
+  const [form, setForm] = useState<{ templateId?: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ReportTemplate | null>(
     null,
   );
@@ -65,6 +67,34 @@ function ReportTemplatesPage() {
     },
   });
 
+  const starterMutation = useMutation({
+    mutationFn: () => addStarterReportTemplate({ data: { projectId } }),
+    onSuccess: (result) => {
+      invalidate();
+      setForm({ templateId: result.templateId });
+    },
+  });
+
+  if (form) {
+    const editing = form.templateId
+      ? templatesQuery.data?.templates.find((t) => t.id === form.templateId)
+      : undefined;
+    // An edit waits for the list, so the editor starts from the saved blocks.
+    if (form.templateId && !editing) return null;
+    return (
+      <ReportTemplateEditor
+        key={form.templateId ?? "new"}
+        projectId={projectId}
+        template={editing}
+        onClose={() => setForm(null)}
+        onSaved={(templateId) => {
+          invalidate();
+          if (!form.templateId) setForm({ templateId });
+        }}
+      />
+    );
+  }
+
   return (
     <div className="overflow-auto px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8">
       <div className="mx-auto max-w-7xl space-y-4">
@@ -75,14 +105,26 @@ function ReportTemplatesPage() {
             </BackLink>
           }
           title="Report templates"
-          description="Reusable briefs your agents follow when they write a report: who it is for, which sections it has, and how it should sound."
+          sam="Report templates"
+          description="Reusable report layouts made of blocks: numbers, charts and tables from your saved results, and the words SAM writes around them."
           actions={
-            <Button onClick={() => setForm({})}>
-              <Plus data-icon="inline-start" />
-              New template
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                disabled={starterMutation.isPending}
+                onClick={() => starterMutation.mutate()}
+              >
+                Monthly ranking report
+              </Button>
+              <Button onClick={() => setForm({})}>
+                <Plus data-icon="inline-start" />
+                New template
+              </Button>
+            </>
           }
         />
+
+        <SamCreatePanels projectId={projectId} kind="template" />
 
         <QueryState
           query={templatesQuery}
@@ -91,24 +133,12 @@ function ReportTemplatesPage() {
           {(data) => (
             <ReportTemplatesList
               templates={data.templates}
-              onEdit={(template) => setForm({ template })}
+              onEdit={(template) => setForm({ templateId: template.id })}
               onDelete={setPendingDelete}
             />
           )}
         </QueryState>
       </div>
-
-      {form ? (
-        <ReportTemplateForm
-          projectId={projectId}
-          template={form.template}
-          onClose={() => setForm(null)}
-          onSaved={() => {
-            setForm(null);
-            invalidate();
-          }}
-        />
-      ) : null}
 
       {pendingDelete ? (
         <ConfirmDialog

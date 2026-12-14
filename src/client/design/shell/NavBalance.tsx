@@ -31,13 +31,7 @@ function useFreshBalance() {
   }, [busy]);
 }
 
-export function NavBalance({
-  isMobile,
-  onNavigate,
-}: {
-  isMobile: boolean;
-  onNavigate: () => void;
-}) {
+export function NavBalance({ onNavigate }: { onNavigate: () => void }) {
   useFreshBalance();
   const { accountQuery, totalRemaining, isOutOfCredits, isLowCredits } =
     useCreditBalance();
@@ -50,7 +44,7 @@ export function NavBalance({
   return (
     <Link
       to={BILLING_ROUTE}
-      aria-label={`${balance} credits left. Open billing`}
+      aria-label={`${isOutOfCredits ? "Out of credits" : `${balance} credits left`}. Open billing`}
       onClick={onNavigate}
       className={cn(
         "inline-flex min-h-11 items-center text-[15px] whitespace-nowrap tabular-nums outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -61,7 +55,7 @@ export function NavBalance({
             : "text-foreground",
       )}
     >
-      {isMobile ? balance : `${balance} credits`}
+      {isOutOfCredits ? "Out of credits" : `${balance} credits`}
     </Link>
   );
 }

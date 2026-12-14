@@ -2,7 +2,6 @@ import { waitUntil } from "cloudflare:workers";
 import { sortBy } from "remeda";
 import { runBatch } from "@/db/runBatch";
 import type { EnsuredProject } from "@/middleware/ensure-user/types";
-import { withResearchAdmission } from "@/server/billing/researchSpend";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { AiVisibilityRepository } from "@/server/features/ai-visibility/repositories/AiVisibilityRepository";
 import { writeResearchKeywords } from "@/server/features/ai-visibility/repositories/aiVisibilityConfigurationRepository";
@@ -13,7 +12,7 @@ import {
   GscService,
   isExpectedGrantFailure,
 } from "@/server/features/gsc/services/GscService";
-import { normalizeKeyword } from "@/server/features/keywords/services/research/helpers";
+import { normalizeKeyword } from "@/shared/keyword-text";
 import { researchWebsite } from "@/server/features/projects/services/websiteResearch";
 import { AppError } from "@/server/lib/errors";
 import { KeywordSuggestionReason } from "@/shared/keyword-suggestions";
@@ -120,18 +119,11 @@ async function generate(
   if ((await AiVisibilityRepository.listResearchKeywords(project.id)).length)
     return;
   const domain = project.domain;
-  // Any positive balance admits the run, holding some of it so a burst of
-  // these can't all start on one balance; it bills its actual spend at the end.
-  const work = withResearchAdmission(
-    customer,
-    "You need usage credits to generate suggestions.",
-    () =>
-      researchWebsite(
-        domain,
-        project,
-        { ...customer, projectId: project.id },
-        { skipCompetitors: true },
-      ),
+  const work = researchWebsite(
+    domain,
+    project,
+    { ...customer, projectId: project.id },
+    { skipCompetitors: true },
   ).then((research) =>
     runBatch((tx) =>
       writeResearchKeywords(tx, project.id, [

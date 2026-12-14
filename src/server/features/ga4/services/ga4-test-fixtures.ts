@@ -15,6 +15,7 @@ export function makeGa4Connection(
     connectedByUserId: "user_1",
     ga4AccountId: "account_1",
     connectedAccountEmail: "alice@example.com",
+    historySyncedThrough: null,
     createdAt: "2026-08-01T00:00:00.000Z",
     updatedAt: "2026-08-01T00:00:00.000Z",
     ...overrides,

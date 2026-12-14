@@ -28,10 +28,6 @@
   "durable_objects": {
     "bindings": [
       {
-        "name": "SAM_CHAT",
-        "class_name": "SamChatAgent"
-      },
-      {
         "name": "AUDIT_SCRATCHPAD",
         "class_name": "AuditScratchpad"
       }
@@ -48,6 +44,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["SamChatAgent", "AuditScratchpad"]
+    },
+    {
+      "tag": "v2",
+      "deleted_classes": ["SamChatAgent"]
     }
   ],
   "triggers": {

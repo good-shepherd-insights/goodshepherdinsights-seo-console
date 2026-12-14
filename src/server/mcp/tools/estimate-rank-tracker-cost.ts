@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_KEYWORDS_PER_CONFIG } from "@/shared/rank-tracking";
 import { RankTrackingService } from "@/server/features/rank-tracking/services/RankTrackingService";
+import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { buildProjectMeta } from "@/server/mcp/context";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
@@ -43,7 +44,8 @@ export const estimateRankTrackerCostTool = {
     outputSchema: z
       .object({
         trackerId: z.string(),
-        costUsd: z.number(),
+        // Self-hosted only: hosted users see credits, never dollars.
+        costUsd: z.number().optional(),
         costCredits: z.number(),
         keywordCount: z.number(),
         devicesCount: z.number(),
@@ -53,10 +55,10 @@ export const estimateRankTrackerCostTool = {
         scheduledEstimate: z
           .looseObject({
             scheduleInterval: z.enum(["daily", "weekly", "monthly"]),
-            costUsd: z.number(),
+            costUsd: z.number().optional(),
             costCredits: z.number(),
             checksPerMonth: z.number(),
-            monthlyCostUsd: z.number(),
+            monthlyCostUsd: z.number().optional(),
             monthlyCostCredits: z.number(),
           })
           .optional(),
@@ -78,14 +80,27 @@ export const estimateRankTrackerCostTool = {
       args.additionalKeywords ??
         Array<string>(args.additionalKeywordCount ?? 0).fill(""),
     );
+    // Hosted users see credits only; self-hosted has no credits, so it keeps
+    // the operator's own provider USD alongside.
+    const hosted = await isHostedServerAuthMode();
+    const { costUsd, scheduledEstimate, ...rest } = estimate;
+    const scheduled = scheduledEstimate && {
+      scheduleInterval: scheduledEstimate.scheduleInterval,
+      costCredits: scheduledEstimate.costCredits,
+      checksPerMonth: scheduledEstimate.checksPerMonth,
+      monthlyCostCredits: scheduledEstimate.monthlyCostCredits,
+    };
+    const usd = (value: number) => (hosted ? "" : ` (~$${value.toFixed(4)})`);
     return mcpResponse({
-      text: `One check for tracker ${args.trackerId} costs at most $${estimate.costUsd.toFixed(4)} (${estimate.costCredits} credits, for up to 2 reads each):${estimate.keywordCount} keyword${estimate.keywordCount === 1 ? "" : "s"} × ${estimate.devicesCount} device${estimate.devicesCount === 1 ? "" : "s"} = ${estimate.totalChecks} SERP checks.${estimate.additionalKeywordCount > 0 ? ` This projects ${estimate.additionalKeywordCount} additional keyword${estimate.additionalKeywordCount === 1 ? "" : "s"}.` : ""}${estimate.scheduledEstimate ? ` Its ${estimate.scheduledEstimate.scheduleInterval} checks cost at most $${estimate.scheduledEstimate.costUsd.toFixed(4)} (${estimate.scheduledEstimate.costCredits} credits) each, or up to about $${estimate.scheduledEstimate.monthlyCostUsd.toFixed(4)} (${estimate.scheduledEstimate.monthlyCostCredits} credits) per month. Use the per-check estimate as maxEstimatedScheduledCheckCredits when adding keywords.` : ""} No check was started.`,
+      text: `One check for tracker ${args.trackerId} costs at most ${estimate.costCredits} credits${usd(costUsd)}, for up to 2 reads each: ${estimate.keywordCount} keyword${estimate.keywordCount === 1 ? "" : "s"} × ${estimate.devicesCount} device${estimate.devicesCount === 1 ? "" : "s"} = ${estimate.totalChecks} SERP checks.${estimate.additionalKeywordCount > 0 ? ` This projects ${estimate.additionalKeywordCount} additional keyword${estimate.additionalKeywordCount === 1 ? "" : "s"}.` : ""}${scheduledEstimate ? ` Its ${scheduledEstimate.scheduleInterval} checks cost at most ${scheduledEstimate.costCredits} credits${usd(scheduledEstimate.costUsd)} each, or up to about ${scheduledEstimate.monthlyCostCredits} credits${usd(scheduledEstimate.monthlyCostUsd)} per month. Use the per-check estimate as maxEstimatedScheduledCheckCredits when adding keywords.` : ""} No check was started.`,
       meta: buildProjectMeta(
         context,
         args.projectId,
         `/p/${args.projectId}/rank-tracking/${args.trackerId}`,
       ),
-      structuredContent: { trackerId: args.trackerId, ...estimate },
+      structuredContent: hosted
+        ? { trackerId: args.trackerId, ...rest, scheduledEstimate: scheduled }
+        : { trackerId: args.trackerId, ...estimate },
     });
   }),
 };

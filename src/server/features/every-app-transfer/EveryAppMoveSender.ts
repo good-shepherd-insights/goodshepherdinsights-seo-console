@@ -1,8 +1,5 @@
 import { env } from "cloudflare:workers";
-import { getAgentByName } from "agents";
-import { z } from "zod";
 import { getDatabaseProvider } from "@/db/provider";
-import type { SamChatAgent } from "@/server/features/sam/SamChatAgent";
 import { normalizeAndValidateStartUrl } from "@/server/lib/audit/url-policy";
 import {
   parseTransferCode,
@@ -30,7 +27,6 @@ const FILES_PER_LIST = 25;
 const STEP_BUDGET_MS = 4_000;
 // The largest request body a step sends at once.
 const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
-const MAX_MESSAGES_PER_REQUEST = 500;
 // The app's own table names. Internal tables (SQLite's, D1's, and the
 // Docker edition's _litestream_*, which refuse every query) never move.
 const TABLE_NAME_PATTERN = /^(?!sqlite_)[a-z][a-z0-9_]*$/;
@@ -210,10 +206,7 @@ async function startMove(code: string) {
   for (const table of await movableTables()) {
     tables.push({ table, rows: await countRows(table) });
   }
-  return {
-    tables,
-    chats: tables.find((entry) => entry.table === "sam_sessions")?.rows ?? 0,
-  };
+  return { tables };
 }
 
 // Rows in request-sized groups.
@@ -272,31 +265,6 @@ async function sendRows(code: string, table: string, after: number) {
   }
 }
 
-/** Sends the conversation at `index`. */
-async function sendChat(code: string, index: number) {
-  const target = await targetFor(code);
-  const [session] = await all<{ id: string }>(
-    "SELECT id FROM sam_sessions ORDER BY rowid LIMIT 1 OFFSET ?",
-    index,
-  );
-  if (!session) return { sent: 0 };
-  const namespace =
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- env.d.ts declares the DO binding untyped; it is this class
-    env.SAM_CHAT as unknown as DurableObjectNamespace<SamChatAgent>;
-  const agent = await getAgentByName(namespace, session.id);
-  const messages = z
-    .array(z.unknown())
-    .parse(JSON.parse(await agent.exportTranscript()));
-  for (const group of byRequestSize(messages, MAX_MESSAGES_PER_REQUEST)) {
-    await sendCommand(target, {
-      command: "chat",
-      sessionId: session.id,
-      messages: group,
-    });
-  }
-  return { sent: 1 };
-}
-
 /** Sends stored files from `cursor` until the step's time is up. */
 async function sendFiles(code: string, cursor: string | null) {
   const target = await targetFor(code);
@@ -336,7 +304,6 @@ export const EveryAppMoveSender = {
   requireWholeInstall,
   startMove,
   sendRows,
-  sendChat,
   sendFiles,
   finishMove,
 } as const;

@@ -247,6 +247,7 @@ function ResultsHeader({
 
   return (
     <DataTableTabs
+      sam="Audit results"
       value={activeTab}
       onValueChange={(value) => {
         const next = tabs.find((item) => item.tab === value);

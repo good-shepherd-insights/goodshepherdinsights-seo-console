@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { createLink } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "cn";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
 /**
  * The page title, with an optional subtitle and actions on the right. A
@@ -10,15 +11,28 @@ import { cn } from "cn";
 export function PageHeader({
   title,
   description,
-  actions,
+  actions: ownActions,
   backLink,
+  sam,
 }: {
   title: ReactNode;
   /** A subtitle, or metadata such as a `<dl>`. */
   description?: ReactNode;
   actions?: ReactNode;
   backLink?: ReactNode;
+  /** Offers "Analyze with SAM" for what the page shows, under this name. */
+  sam?: string;
 }) {
+  // A page without `sam` still calls the hook and shows neither part.
+  const analyze = useAnalyzeWithSam(sam ?? "");
+  const samButton = sam ? analyze.button : null;
+  const actions =
+    samButton || ownActions ? (
+      <>
+        {samButton}
+        {ownActions}
+      </>
+    ) : null;
   const header = (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1 basis-64 space-y-1">
@@ -34,11 +48,13 @@ export function PageHeader({
       ) : null}
     </div>
   );
-  if (!backLink) return header;
+  const insight = sam ? analyze.insight : null;
+  if (!backLink && !insight) return header;
   return (
     <div className="space-y-3">
       {backLink}
       {header}
+      {insight}
     </div>
   );
 }
@@ -48,19 +64,35 @@ export function SectionHeader({
   title,
   hint,
   action,
+  sam,
 }: {
   title: string;
   hint?: string;
   action?: ReactNode;
+  /** Offers "Analyze with SAM" for this section, under this name. */
+  sam?: string;
 }) {
+  // A section without `sam` still calls the hook and shows neither part.
+  const analyze = useAnalyzeWithSam(sam ?? "");
+  const samButton = sam ? analyze.button : null;
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="space-y-0.5">
-        <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
-        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-0.5">
+          <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+          {hint ? (
+            <p className="text-xs text-muted-foreground">{hint}</p>
+          ) : null}
+        </div>
+        {samButton || action ? (
+          <div className="flex shrink-0 items-center gap-3">
+            {samButton}
+            {action}
+          </div>
+        ) : null}
       </div>
-      {action}
-    </div>
+      {sam ? analyze.insight : null}
+    </>
   );
 }
 

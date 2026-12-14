@@ -1,4 +1,14 @@
-import { and, count, desc, eq, isNotNull, isNull, ne, sum } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  isNotNull,
+  isNull,
+  ne,
+  sum,
+} from "drizzle-orm";
 import { db } from "@/db";
 import { projects, reports } from "@/db/schema";
 import type { ReportMetadata } from "@/types/schemas/reports";
@@ -108,6 +118,26 @@ async function findReportByTitle(
   return row ?? null;
 }
 
+/** True when the template made a report in this project at or after `since`. */
+async function hasTemplateReportSince(
+  projectId: string,
+  templateId: string,
+  since: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: reports.id })
+    .from(reports)
+    .where(
+      and(
+        eq(reports.projectId, projectId),
+        eq(reports.templateId, templateId),
+        gte(reports.createdAt, since),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 async function countReports(projectId: string): Promise<number> {
   const [row] = await db
     .select({ value: count() })
@@ -211,7 +241,8 @@ async function getSharedReportByToken(token: string): Promise<{
     })
     .from(reports)
     .innerJoin(projects, eq(projects.id, reports.projectId))
-    .where(eq(reports.shareToken, token))
+    // A deleted project's reports read as missing: it can't be restored.
+    .where(and(eq(reports.shareToken, token), isNull(projects.deletedAt)))
     .limit(1);
   if (!row) return null;
   const { archivedAt, ...report } = row;
@@ -279,6 +310,7 @@ async function hasSkillReportInOrganization(
 }
 
 export const ReportRepository = {
+  hasTemplateReportSince,
   listReports,
   getReport,
   getReportProjectId,

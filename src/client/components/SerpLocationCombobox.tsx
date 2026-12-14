@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MapPin, Search, X } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { Badge } from "@/client/components/ui/badge";
-import { Button } from "@/client/components/ui/button";
 import {
   Combobox,
   ComboboxContent,
@@ -10,7 +9,6 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-  ComboboxTrigger,
   useComboboxAnchor,
 } from "@/client/components/ui/combobox";
 import { InputGroupAddon } from "@/client/components/ui/input-group";
@@ -31,6 +29,8 @@ type Props = {
   placeholder?: string;
   id?: string;
   invalid?: boolean;
+  /** Only these location types, listed by place with its region beside it. */
+  types?: readonly string[];
 };
 
 function useDebounce<T>(value: T, delayMs: number): T {
@@ -76,13 +76,19 @@ function selectedItem(value: string | undefined): LocationItem | null {
     : null;
 }
 
-function LocationResults() {
+function LocationResults({ byPlace }: { byPlace: boolean }) {
   return (
     <ComboboxList>
       {(item: LocationItem) => (
         <ComboboxItem key={item.locationName} value={item}>
-          <span className="truncate">{item.displayLabel}</span>
-          {item.locationType ? (
+          <span className="truncate">
+            {byPlace ? item.locationName.split(",")[0] : item.displayLabel}
+          </span>
+          {byPlace ? (
+            <span className="ml-auto text-[13px] text-muted-foreground">
+              {item.locationName.split(",")[1]}
+            </span>
+          ) : item.locationType ? (
             <Badge variant="secondary" size="sm" className="ml-auto">
               {item.locationType}
             </Badge>
@@ -101,6 +107,7 @@ export function SerpLocationCombobox({
   placeholder = "Search cities...",
   id,
   invalid,
+  types,
 }: Props) {
   // The list lines up with the whole field, not only the text input.
   const anchor = useComboboxAnchor();
@@ -109,7 +116,11 @@ export function SerpLocationCombobox({
 
   return (
     <Combobox
-      items={results}
+      items={
+        types
+          ? results.filter((item) => types.includes(item.locationType))
+          : results
+      }
       value={selectedItem(value)}
       // The server already matched the query.
       filter={null}
@@ -148,84 +159,8 @@ export function SerpLocationCombobox({
           wider than a compact field, so the list sizes to its content. */}
       <ComboboxContent anchor={anchor} className="w-max">
         <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
-        <LocationResults />
+        <LocationResults byPlace={Boolean(types)} />
       </ComboboxContent>
     </Combobox>
-  );
-}
-
-/** `SerpLocationCombobox` as a compact button, with its search inside the list. */
-export function SerpLocationChip({
-  value,
-  onChange,
-  countryCode,
-  label,
-}: Pick<Props, "value" | "onChange" | "countryCode"> & { label: string }) {
-  const { setQuery, searching, results, emptyMessage } =
-    useSerpLocationSearch(countryCode);
-
-  return (
-    <div className="flex min-w-0">
-      <Combobox
-        items={results}
-        value={selectedItem(value)}
-        // The server already matched the query.
-        filter={null}
-        itemToStringLabel={(item: LocationItem) => item.displayLabel}
-        isItemEqualToValue={(item, current) =>
-          item.locationName === current.locationName
-        }
-        onValueChange={(item) => {
-          setQuery("");
-          onChange(item?.locationName);
-        }}
-        // A closed list drops its search, so the next open starts fresh.
-        onOpenChange={(open) => {
-          if (!open) setQuery("");
-        }}
-        onInputValueChange={(text, { reason }) => {
-          if (reason === "input-change") setQuery(text);
-        }}
-      >
-        <ComboboxTrigger
-          aria-label={value ? `${label}: ${formatLocationLabel(value)}` : label}
-          render={
-            <Button
-              variant="outline"
-              className={`min-w-0 font-normal focus-visible:z-10 ${value ? "rounded-r-none" : ""}`}
-            />
-          }
-        >
-          <MapPin />
-          <span className="max-w-40 truncate">
-            {value ? formatLocationLabel(value, 2) : label}
-          </span>
-        </ComboboxTrigger>
-        <ComboboxContent className="w-80">
-          <ComboboxInput
-            showTrigger={false}
-            placeholder="Search"
-            aria-label={`Search ${label.toLowerCase()}`}
-          >
-            <InputGroupAddon>
-              {searching ? <Spinner /> : <Search />}
-            </InputGroupAddon>
-          </ComboboxInput>
-          <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
-          <LocationResults />
-        </ComboboxContent>
-      </Combobox>
-      {value ? (
-        <Button
-          variant="outline"
-          size="icon"
-          className="-ml-px rounded-l-none focus-visible:z-10"
-          aria-label={`Clear ${label.toLowerCase()}`}
-          onClick={() => onChange(undefined)}
-        >
-          <X />
-        </Button>
-      ) : null}
-    </div>
   );
 }

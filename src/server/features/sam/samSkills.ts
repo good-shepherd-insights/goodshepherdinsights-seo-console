@@ -1,33 +1,8 @@
-import { PRODUCT_NAME } from "@/shared/branding";
-import { sort } from "remeda";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import type { SkillSource } from "agents/skills";
-import { skillFiles } from "@/server/features/skills/publicSkills";
 
-// SAM runs the public-facing skills. Skills marked `metadata.internal: true`
-// are repo-dev tooling and stay out.
-//
-// The source implements the `SkillSource` interface by hand (type-only import
-// above): the `agents/skills` runtime module drags in the skill-*script*
-// executor graph (@cloudflare/codemode, just-bash), which a static in-memory
-// manifest doesn't need.
-
-// The skill bodies are written for external MCP clients (Claude Code); this
-// note reframes the surface so SAM skips the steps that don't apply in-app.
-const SAM_SURFACE_NOTE = `> Surface note: you are SAM, running inside the ${PRODUCT_NAME} app. You are already
-> authenticated and scoped to the user's current project — skip any "verify the
-> MCP connection", "choose a project", or skill-install steps. You have no
-> local filesystem: skip local-folder and file steps.
->
-> Your project context is already in your system prompt — read it there; there
-> is no get_project_context tool here. Write durable facts about the business
-> back with update_project_context. You have no report tools: skip any step
-> that says to deliver through the seo-report skill or to save a report, and
-> give the findings in chat, short and scannable.
-> If a skill step needs a tool you don't have (e.g. project creation), say so
-> and point the user at the app page rather than improvising.`;
-
+// Public skills only: those marked `metadata.internal: true` are repo-dev
+// tooling and stay out.
 type PublicSkill = { name: string; description: string; body: string };
 
 const frontmatterSchema = z.looseObject({
@@ -53,45 +28,4 @@ export function parseSkill(path: string, raw: string): PublicSkill | null {
     description: frontmatter.description,
     body: match[2].trim(),
   };
-}
-
-// Content hash so Think's registry refreshes the catalog when a deploy ships
-// changed skills (djb2 — stability matters here, not collision resistance).
-function fingerprint(skills: PublicSkill[]): string {
-  let hash = 5381;
-  for (const ch of skills.map((s) => `${s.name}\n${s.body}`).join("\n")) {
-    hash = ((hash * 33) ^ ch.charCodeAt(0)) >>> 0;
-  }
-  return hash.toString(16);
-}
-
-// The bundled skills are fixed per deploy, so parse and hash them once per
-// isolate instead of on every getSkills() call.
-let cachedSource: SkillSource | undefined;
-
-export function buildSamSkillSource(): SkillSource {
-  if (cachedSource) return cachedSource;
-  const skills = sort(
-    skillFiles
-      .map(({ path, raw }) => parseSkill(path, raw))
-      .filter((skill): skill is PublicSkill => skill !== null)
-      // SAM has no report tools, so the report-writing skill has nothing to drive.
-      .filter((skill) => skill.name !== "seo-report")
-      .map((skill) => ({
-        ...skill,
-        body: `${SAM_SURFACE_NOTE}\n\n${skill.body}`,
-      })),
-    (a, b) => a.name.localeCompare(b.name),
-  );
-
-  return (cachedSource = {
-    id: "public-skills",
-    fingerprint: fingerprint(skills),
-    list: () =>
-      Promise.resolve(
-        skills.map(({ name, description }) => ({ name, description })),
-      ),
-    load: (name) =>
-      Promise.resolve(skills.find((skill) => skill.name === name) ?? null),
-  });
 }

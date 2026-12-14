@@ -1,13 +1,17 @@
 import { useCallback, useMemo } from "react";
 import type { SortingState, Updater } from "@tanstack/react-table";
 import type { BacklinksPageProps } from "@/client/features/backlinks/backlinksPageTypes";
-import { buildSummaryStats } from "@/client/features/backlinks/backlinksPageUtils";
+import {
+  buildSummaryStats,
+  includeSpamParam,
+} from "@/client/features/backlinks/backlinksPageUtils";
 import { useBacklinksDomainExpansion } from "@/client/features/backlinks/useBacklinksDomainExpansion";
 import { useBacklinksFilters } from "@/client/features/backlinks/useBacklinksFilters";
 import {
   navigateToBacklinksSearch,
   useBacklinksPageData,
 } from "@/client/features/backlinks/useBacklinksPageData";
+import { runOnSubmit } from "@/client/components/SavedResult";
 import type { SearchTabInput } from "@/client/features/search-tabs/types";
 import { useSearchTabNavigation } from "@/client/features/search-tabs/useSearchTabNavigation";
 import { useBacklinksSearchHistory } from "@/client/hooks/useBacklinksSearchHistory";
@@ -97,6 +101,10 @@ export function useBacklinksScreen({
   });
 
   const runSearch = (values: { target: string; scope: ResearchScope }) => {
+    runOnSubmit([
+      ["backlinksOverview", projectId, values.scope, values.target],
+      ["backlinksRows", projectId, values.scope, values.target],
+    ]);
     searchTabs.openTab({ type: "backlinks", ...values });
     navigateToBacklinksSearch(navigate, values);
     history.addSearch(values);
@@ -149,7 +157,7 @@ export function useBacklinksScreen({
       updateSearch({ view, page: undefined }),
     onHideSpamChange: (hideSpam: boolean) =>
       updateSearch({
-        includeSpam: hideSpam ? undefined : true,
+        includeSpam: includeSpamParam(hideSpam),
         page: undefined,
       }),
   };

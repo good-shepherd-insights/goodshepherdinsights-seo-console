@@ -31,7 +31,8 @@ import {
   randomScheduleDate,
   withBrowserTimeZone,
 } from "@/client/features/rank-tracking/scheduleTime";
-import { AiLoading, AiQueryError, aiMoney, aiVisibilityKey } from "./shared";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
+import { AiLoading, AiQueryError, aiVisibilityKey } from "./shared";
 
 const costEstimateQueryOptions = ({
   projectId,
@@ -122,8 +123,10 @@ export function TrackingCostReview({
   });
   const cost = estimate.data;
   // Run now collects live answers; scheduled runs use the cheaper queue.
-  const runCostUsd =
-    (mode === "check" ? cost?.runNowCostUsd : cost?.costUsd) ?? 0;
+  const runCostCredits =
+    (mode === "check" ? cost?.runNowCostCredits : cost?.costCredits) ?? 0;
+  // Self-hosted has no credits, so it shows no estimate.
+  const hosted = isHostedClientAuthMode();
   const start = useMutation({
     mutationFn: async () => {
       if (!cost) throw new Error("Review the estimate before starting.");
@@ -147,7 +150,7 @@ export function TrackingCostReview({
       return runAiVisibilityCheck({
         data: {
           projectId,
-          maxCostUsd: cost.runNowCostUsd,
+          maxCostCredits: cost.runNowCostCredits,
           promptIds,
         },
       });
@@ -220,15 +223,19 @@ export function TrackingCostReview({
               />
             )}
             <Field>
-              <FieldLabel>
-                {mode === "schedule" ? "Cost per run" : "Cost"}
-              </FieldLabel>
-              <span className="text-2xl font-semibold tabular-nums">
-                {aiMoney(runCostUsd)}
-              </span>
+              {hosted && (
+                <>
+                  <FieldLabel>
+                    {mode === "schedule" ? "Cost per run" : "Cost"}
+                  </FieldLabel>
+                  <span className="text-2xl font-semibold tabular-nums">
+                    {runCostCredits} credits
+                  </span>
+                </>
+              )}
               <FieldDescription>
                 {/* No per-answer price: engines cost different amounts. */}
-                {`${cost.observations} ${cost.observations === 1 ? "answer" : "answers"}${mode === "schedule" ? ` · about ${aiMoney(cost.monthlyCostUsd)} a month (${cost.checksPerMonth} ${cost.checksPerMonth === 1 ? "run" : "runs"})` : ` · live answers, ready in ${aiLiveRunDuration(cost.observations)}`}`}
+                {`${cost.observations} ${cost.observations === 1 ? "answer" : "answers"}${mode === "schedule" ? (hosted ? ` · about ${cost.costCredits * cost.checksPerMonth} credits a month (${cost.checksPerMonth} ${cost.checksPerMonth === 1 ? "run" : "runs"})` : "") : ` · live answers, ready in ${aiLiveRunDuration(cost.observations)}`}`}
               </FieldDescription>
               {/* Pausing keeps the next check, so only a tracker never scheduled has none. */}
               {mode === "check" && tracker.nextCheckAt && (

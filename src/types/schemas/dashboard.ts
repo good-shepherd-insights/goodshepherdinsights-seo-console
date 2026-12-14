@@ -26,11 +26,17 @@ export const dashboardStepDismissalSchema = dashboardProjectInputSchema.extend({
 });
 
 export const overviewCardIdSchema = z.enum([
-  "newQueries",
+  "keywordResearch",
+  "domainOverview",
+  "competitors",
+  "rankTracking",
+  "localSeo",
+  "backlinks",
+  "audit",
   "gsc",
   "ga4",
-  "audit",
-  "backlinks",
+  "newQueries",
+  "savedKeywords",
 ]);
 export type OverviewCardId = z.infer<typeof overviewCardIdSchema>;
 export const overviewCardOrderInputSchema = dashboardProjectInputSchema.extend({
@@ -42,14 +48,29 @@ export const overviewCardOrderInputSchema = dashboardProjectInputSchema.extend({
     }),
 });
 
-export const dashboardSiteTabSchema = z.enum([
-  "overview",
-  "keywords",
-  "backlinks",
-]);
+const dashboardSiteTabSchema = z.enum(["overview", "keywords", "backlinks"]);
 export const dashboardSearchSchema = z.object({
   tab: dashboardSiteTabSchema.optional().catch(undefined),
 });
-export const dashboardBacklinksInputSchema = dashboardProjectInputSchema.extend(
-  { kind: z.enum(["new", "lost", "all"]).default("new") },
-);
+
+// The Get started page's steps, in order. Each fills one or more Overview cards.
+export const dashboardSetupStepIdSchema = z.enum([
+  "website",
+  "business",
+  "gsc",
+  "ga4",
+  "audit",
+  "keywords",
+  "rank_tracking",
+  "local_seo",
+  "backlinks",
+  "competitors",
+  "agent",
+]);
+export type DashboardSetupStepId = z.infer<typeof dashboardSetupStepIdSchema>;
+export const dashboardSetupProgressInputSchema =
+  dashboardProjectInputSchema.extend({
+    step: dashboardSetupStepIdSchema,
+    // The step being left unfinished, which then shows as skipped.
+    skipped: dashboardSetupStepIdSchema.optional(),
+  });

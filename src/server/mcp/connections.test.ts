@@ -8,19 +8,26 @@ const helpers = vi.hoisted(() => ({
 }));
 
 const listClaimedGuestUserIds = vi.hoisted(() => vi.fn());
+const records = vi.hoisted(() => ({
+  listForUsers: vi.fn(),
+  markRevoked: vi.fn(),
+  listApiKeys: vi.fn(),
+}));
 
 vi.mock("@/server/mcp/oauth-provider", () => ({
   getCapturedOAuthHelpers: () => helpers,
 }));
-vi.mock("@/server/stripe-projects/service", () => ({
-  listStripeConnections: async () => [],
-}));
 vi.mock("@/server/auth/repositories/GuestAccountRepository", () => ({
   GuestAccountRepository: { listClaimedGuestUserIds },
+}));
+vi.mock("@/server/mcp/repositories/AgentConnectionRepository", () => ({
+  AgentConnectionRepository: records,
 }));
 
 beforeEach(() => {
   listClaimedGuestUserIds.mockResolvedValue([]);
+  records.listForUsers.mockResolvedValue([]);
+  records.listApiKeys.mockResolvedValue([]);
 });
 
 it("lists grants newest first with the client name, chat app and bound organization", async () => {
@@ -55,19 +62,21 @@ it("lists grants newest first with the client name, chat app and bound organizat
     McpConnectionsService.listMcpConnections("user-1"),
   ).resolves.toEqual([
     {
-      kind: "oauth",
       id: "grant-new",
       clientName: "MCP client",
       webChat: null,
+      webApp: null,
       createdAt: 1_700_000_100_000,
+      lastUsedAt: null,
       organizationId: null,
     },
     {
-      kind: "oauth",
       id: "grant-old",
       clientName: "Claude",
       webChat: "claude",
+      webApp: "claude",
       createdAt: 1_700_000_000_000,
+      lastUsedAt: null,
       organizationId: "org-1",
     },
   ]);
@@ -90,7 +99,6 @@ it("lists and revokes the agent connections of guests the user claimed", async (
   ).resolves.toMatchObject([{ id: "grant-guest" }]);
 
   await McpConnectionsService.revokeMcpConnection("user-1", {
-    kind: "oauth",
     grantId: "grant-guest",
   });
   expect(helpers.revokeGrant).toHaveBeenCalledWith("grant-guest", "guest-1");

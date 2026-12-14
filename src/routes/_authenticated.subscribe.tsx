@@ -16,7 +16,6 @@ import {
 } from "@/client/features/billing/checkout";
 import { AnnualPlanDialog } from "@/client/features/billing/AnnualPlanDialog";
 import { PlanChangeAction } from "@/client/features/billing/PlanChange";
-import { UpgradePlanDialog } from "@/client/features/billing/UpgradePlanDialog";
 import { PlanPageAccountMenu } from "@/client/features/billing/PlanPageAccountMenu";
 import {
   PlanDetails,
@@ -126,9 +125,6 @@ function SubscribePage() {
   // last plan so its text doesn't blank out while it animates closed.
   const [annualPlan, setAnnualPlan] = useState<Tier>("base");
   const [annualDialogOpen, setAnnualDialogOpen] = useState(false);
-  // Kept after closing, like the yearly dialog's plan.
-  const [upgradeTier, setUpgradeTier] = useState<Tier>("base");
-  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [finalizingTimedOut, setFinalizingTimedOut] = useState(false);
   const checkoutCompleted = checkout === "success";
@@ -204,7 +200,10 @@ function SubscribePage() {
           },
         );
       }
-      void navigate({ href: redirect ?? "/", replace: true });
+      // The page it lands on reads `bought` and says what the Plan adds.
+      const to = new URL(redirect ?? "/", window.location.origin);
+      if (checkoutCompleted) to.searchParams.set("bought", "plan");
+      void navigate({ href: to.pathname + to.search, replace: true });
     }
   }, [
     checkoutCompleted,
@@ -354,7 +353,7 @@ function SubscribePage() {
         ) : null}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="mx-auto grid max-w-md gap-5">
         {Object.keys(TIERS)
           .filter(isTier)
           .map((tier) => {
@@ -378,10 +377,6 @@ function SubscribePage() {
                     currentPlanId={paidPlanId}
                     highlighted
                     yearly={yearly}
-                    onUpgrade={() => {
-                      setUpgradeTier(tier);
-                      setUpgradeDialogOpen(true);
-                    }}
                     onSwitchToYearly={() => openAnnualDialog(tier)}
                   />
                 ) : (
@@ -425,14 +420,6 @@ function SubscribePage() {
           onOpenChange={setAnnualDialogOpen}
           planName={TIERS[annualPlan].offer.name}
           annualPriceUsd={annualPriceUsd}
-        />
-      ) : null}
-
-      {isChangingPlan ? (
-        <UpgradePlanDialog
-          open={upgradeDialogOpen}
-          onOpenChange={setUpgradeDialogOpen}
-          offer={TIERS[upgradeTier].offer}
         />
       ) : null}
     </div>

@@ -30,6 +30,7 @@ export function PromptTrackingTabs({
   return (
     <div className="border-t border-border">
       <DataTableTabs
+        sam="Prompt tracking"
         value={tab}
         onValueChange={(value) => {
           const next = PROMPT_TRACKING_TABS.find(

@@ -1,3 +1,4 @@
+import { SavedStamp } from "@/client/components/SavedResult";
 import {
   Table,
   TableBody,
@@ -125,9 +126,9 @@ function BrandHeader({ result }: { result: BrandLookupResult }) {
           <Badge variant="outline">{RESEARCH_SCOPE_LABELS[result.scope]}</Badge>
         ) : null}
       </div>
-      <p className="ml-auto text-xs text-muted-foreground">
-        Updated {formatRelative(result.fetchedAt)}
-      </p>
+      <span className="ml-auto">
+        <SavedStamp savedAt={result.fetchedAt} queryKeys={[["brand-lookup"]]} />
+      </span>
     </section>
   );
 }
@@ -231,19 +232,4 @@ function InfoTooltip({ text }: { text: string }) {
       </TooltipContent>
     </Tooltip>
   );
-}
-
-function formatRelative(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "just now";
-
-  const diffMs = Date.now() - date.getTime();
-  const diffMin = Math.floor(diffMs / 60_000);
-
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDay = Math.floor(diffHr / 24);
-  return `${diffDay}d ago`;
 }

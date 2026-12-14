@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/client/components/ui/table";
 import { formatRelativeTime } from "@/client/lib/relative-time";
+import { REPORT_BLOCKS } from "@/shared/report-blocks";
 import type { ReportTemplate } from "@/types/schemas/report-templates";
 
 export function ReportTemplatesList({
@@ -28,7 +29,7 @@ export function ReportTemplatesList({
       <EmptyState
         icon={LayoutTemplate}
         title="No templates yet"
-        description="A template is a reusable brief for a kind of report: who it is for, which sections it has, how it sounds."
+        description="A template is a report layout made of blocks: numbers, charts and tables from your saved results, and the words SAM writes. Start from the Monthly ranking report or make your own."
       />
     );
   }
@@ -39,7 +40,8 @@ export function ReportTemplatesList({
         <TableHeader>
           <TableRow>
             <TableHead>Name</TableHead>
-            <TableHead>Description</TableHead>
+            <TableHead>Who it’s for</TableHead>
+            <TableHead>Blocks</TableHead>
             <TableHead>Updated</TableHead>
             <TableHead />
           </TableRow>
@@ -58,6 +60,14 @@ export function ReportTemplatesList({
               </TableCell>
               <TableCell className="max-w-[420px] text-muted-foreground">
                 {template.description}
+              </TableCell>
+              <TableCell className="max-w-[320px] text-muted-foreground">
+                {template.blocks
+                  .filter((block) => block.type !== "page_break")
+                  .map(
+                    (block) => block.title || REPORT_BLOCKS[block.type].label,
+                  )
+                  .join(", ")}
               </TableCell>
               <TableCell className="whitespace-nowrap text-muted-foreground">
                 {formatRelativeTime(template.updatedAt)}

@@ -5,7 +5,9 @@ import { CountryFlag } from "@/client/components/CountryFlag";
 import { EmptyState } from "@/client/components/EmptyState";
 import { RecentSearches } from "@/client/components/RecentSearches";
 import { LOCATIONS } from "@/client/features/keywords/utils";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 import type { KeywordResearchControllerState } from "./types";
+import { normalizeKeyword } from "@/shared/keyword-text";
 import {
   KeywordSuggestions,
   keywordSuggestionsQueryOptions,
@@ -20,9 +22,12 @@ export function KeywordResearchNoResults({
   controller,
 }: Pick<Props, "controller">) {
   const { lastSearchKeyword, lastSearchLocationCode } = controller;
+  const analyze = useAnalyzeWithSam("Keyword research, no results");
 
   return (
-    <div className="mx-auto w-full max-w-2xl pt-1">
+    <div className="mx-auto w-full max-w-2xl space-y-3 pt-1">
+      <div className="flex justify-end">{analyze.button}</div>
+      {analyze.insight}
       <EmptyState
         variant="card"
         icon={Globe}
@@ -52,7 +57,7 @@ export function KeywordResearchNoResults({
 export function KeywordSearchHistory({ controller, projectId }: Props) {
   const suggestionsQuery = useQuery(keywordSuggestionsQueryOptions(projectId));
   const searched = new Set(
-    controller.history.map((item) => item.keyword.trim().toLowerCase()),
+    controller.history.map((item) => normalizeKeyword(item.keyword)),
   );
   const suggestions = (suggestionsQuery.data?.suggestions ?? []).filter(
     (suggestion) => !searched.has(suggestion.keyword),
@@ -65,9 +70,12 @@ export function KeywordSearchHistory({ controller, projectId }: Props) {
   // Until suggestions load, a first visit can't tell which prompt to show.
   const showRecentSearches =
     hasHistory || (suggestionsQuery.isSuccess && !showSuggestions);
+  const analyze = useAnalyzeWithSam("Keyword research, before a search");
 
   return (
     <>
+      <div className="flex justify-end">{analyze.button}</div>
+      {analyze.insight}
       {showRecentSearches ? (
         <RecentSearchList controller={controller} projectId={projectId} />
       ) : null}

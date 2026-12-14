@@ -2,11 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/client/components/ui/button";
 import type { PlanOffer } from "@/client/features/billing/plan-offers";
 import { SUPPORT_EMAIL } from "@/client/lib/support";
-import {
-  canUpgradePlan,
-  isMonthlyPlan,
-  SUBSCRIBE_ROUTE,
-} from "@/shared/billing";
+import { isMonthlyPlan, SUBSCRIBE_ROUTE } from "@/shared/billing";
 
 /** Opens the plan picker from Billing. Yearly plans and plans granted by
  *  hand change by email, so they get no button. */
@@ -23,14 +19,13 @@ export function ChangePlanButton({ planId }: { planId: string | null }) {
   );
 }
 
-/** A plan card's button for a paying customer: they move up in the app, and
- *  down or to a yearly plan through support (see canUpgradePlan). */
+/** A plan card's button for a paying customer: one Plan, so any other
+ *  change (a legacy tier, yearly) goes through support. */
 export function PlanChangeAction({
   offer,
   currentPlanId,
   highlighted,
   yearly,
-  onUpgrade,
   onSwitchToYearly,
 }: {
   offer: PlanOffer;
@@ -38,7 +33,6 @@ export function PlanChangeAction({
   highlighted: boolean;
   /** The card shows the plan's yearly price. */
   yearly: boolean;
-  onUpgrade: () => void;
   onSwitchToYearly: () => void;
 }) {
   if (yearly) {
@@ -56,17 +50,6 @@ export function PlanChangeAction({
     return (
       <Button className="w-full" variant="outline" disabled>
         Current plan
-      </Button>
-    );
-  }
-  if (canUpgradePlan(currentPlanId, offer.planId)) {
-    return (
-      <Button
-        className="w-full"
-        variant={highlighted ? "default" : "outline"}
-        onClick={onUpgrade}
-      >
-        Upgrade
       </Button>
     );
   }

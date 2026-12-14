@@ -21,6 +21,7 @@ import {
   aiTrendQueryOptions,
   DEFAULT_AI_TREND_DAYS,
 } from "./shared";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
 const periods = [
   { value: "7", icon: null, label: "7d" },
@@ -62,20 +63,25 @@ export function VisibilityTrend({
   // Incomplete collection and a changed scope need attention; missing history does not.
   const warning =
     trend?.comparison === "incomplete" || trend?.comparison === "scope_changed";
+  const analyze = useAnalyzeWithSam("Visibility over time");
   return (
     <div className="px-4 pt-2 pb-6">
       <section className="space-y-3 rounded-lg border border-border p-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium">Visibility over time</h2>
-          <SegmentedToggle
-            showLabels
-            items={periods}
-            value={String(days)}
-            onChange={(next) =>
-              setDays(next === "90" ? 90 : next === "28" ? 28 : 7)
-            }
-          />
+          <div className="flex items-center gap-3">
+            {analyze.button}
+            <SegmentedToggle
+              showLabels
+              items={periods}
+              value={String(days)}
+              onChange={(next) =>
+                setDays(next === "90" ? 90 : next === "28" ? 28 : 7)
+              }
+            />
+          </div>
         </div>
+        {analyze.insight}
         {query.isError && (
           <AiQueryError
             error={query.error}

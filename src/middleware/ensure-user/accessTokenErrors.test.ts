@@ -6,7 +6,7 @@ describe("classifyAccessVerificationError", () => {
   it.each([
     ["aud", "POLICY_AUD"],
     ["iss", "TEAM_DOMAIN"],
-  ])("maps an %s claim mismatch to a %s config error", (claim, variable) => {
+  ])("maps an %s claim mismatch to a %s config error", (claim, _variable) => {
     const error = classifyAccessVerificationError(
       new joseErrors.JWTClaimValidationFailed(
         `unexpected "${claim}" claim value`,
@@ -17,7 +17,7 @@ describe("classifyAccessVerificationError", () => {
     );
 
     expect(error.code).toBe("AUTH_CONFIG_MISSING");
-    expect(error.message).toContain(variable);
+    expect(error.message).toContain("Sign-in isn't set up right now");
   });
 
   it("keeps expired tokens as UNAUTHENTICATED (re-auth fixes them)", () => {
@@ -38,7 +38,7 @@ describe("classifyAccessVerificationError", () => {
     const error = classifyAccessVerificationError(cause);
 
     expect(error.code).toBe("AUTH_CONFIG_MISSING");
-    expect(error.message).toContain("TEAM_DOMAIN");
+    expect(error.message).toContain("Sign-in isn't set up right now");
   });
 
   it.each([

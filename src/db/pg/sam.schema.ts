@@ -6,10 +6,8 @@ import { projects } from "./app.schema";
 // See src/db/pg/app.schema.ts for why timestamps are ISO-8601 UTC text.
 const isoNow = sql`to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
-// One row per SAM chat session. The conversation history itself lives in the
-// SamChatAgent Durable Object's SQLite (keyed by this id); this table is the
-// listable registry the session side-panel reads from, and the project/user
-// scoping the Worker authorizes a connection against before it reaches the DO.
+// One row per SAM chat session: the listable registry the chat side-panel
+// reads, scoped to a project and user. The messages live in SAM's Mastra memory.
 // Normalized on purpose: org and user email are derived from the project and
 // user rows at read time, never snapshotted here.
 export const samSessions = pgTable(

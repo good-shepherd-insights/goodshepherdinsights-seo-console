@@ -55,6 +55,26 @@ export async function saveWebsiteSetup(
         updatedAt,
       })
       .onConflictDoNothing(),
+    ...(
+      [
+        ["positioning", input.positioning],
+        ["writing_preferences", input.writingPreferences],
+      ] as const
+    )
+      .filter(([, content]) => content)
+      .map(([key, content]) =>
+        tx
+          .insert(projectContextSections)
+          .values({
+            projectId: input.projectId,
+            key,
+            title: null,
+            content: content ?? "",
+            updatedBy: author,
+            updatedAt,
+          })
+          .onConflictDoNothing(),
+      ),
     // D1 rejects a compound SELECT with more than 5 terms.
     ...chunk(competitors, 5).map((rows) =>
       tx

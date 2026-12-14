@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AUTUMN_PAID_PLAN_FEATURE_ID,
-  AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
+  AUTUMN_PLAN_TOP_UP_PLAN_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
 } from "@/shared/billing";
 import type * as AutumnModule from "@/server/billing/autumn";
@@ -77,7 +77,7 @@ const customer = (overrides: Record<string, unknown> = {}) => ({
   id: "org_1",
   flags: { [AUTUMN_PAID_PLAN_FEATURE_ID]: { planId: "base-plan" } },
   paymentMethod: { type: "card" },
-  purchases: [{ planId: AUTUMN_SEO_DATA_TOP_UP_PLAN_ID }],
+  purchases: [{ planId: AUTUMN_PLAN_TOP_UP_PLAN_ID }],
   balances: {
     [AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID]: { remaining: 9000 },
   },
@@ -164,7 +164,7 @@ describe("setOrganizationAutoReload", () => {
       expect(attachMock).toHaveBeenCalledWith(
         {
           customerId: "org_1",
-          planId: AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
+          planId: AUTUMN_PLAN_TOP_UP_PLAN_ID,
           featureQuantities: [
             {
               featureId: AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
@@ -235,12 +235,7 @@ describe("setOrganizationAutoReload", () => {
     expect(updateMock).not.toHaveBeenCalled();
   });
 
-  it("needs a paid plan and a card to turn on, but not to turn off", async () => {
-    getMock.mockResolvedValueOnce(customer({ flags: {} }));
-    await expect(
-      setOrganizationAutoReload(owner, { enabled: true, ...settings }),
-    ).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
-
+  it("needs a card, on any plan, to turn on, but not to turn off", async () => {
     getMock.mockResolvedValueOnce(customer({ paymentMethod: null }));
     await expect(
       setOrganizationAutoReload(owner, { enabled: true, ...settings }),

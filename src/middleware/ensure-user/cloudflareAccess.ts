@@ -46,12 +46,6 @@ export async function resolveCloudflareAccessContext(
   const policyAud = env.POLICY_AUD?.trim() || null;
 
   if (!teamDomain || !policyAud) {
-    const missing = [
-      teamDomain ? null : "TEAM_DOMAIN",
-      policyAud ? null : "POLICY_AUD",
-    ]
-      .filter(Boolean)
-      .join(" and ");
     throw new AppError(authConfigMissing.code, authConfigMissing.message);
   }
 

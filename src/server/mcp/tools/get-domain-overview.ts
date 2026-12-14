@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DomainService } from "@/server/features/domain/services/DomainService";
+import { DATAFORSEO_QUOTES as quote } from "@/server/mcp/tools/dataforseo-cost-quotes";
 import { recordResearchStep } from "@/server/features/activation/researchActivation";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { buildProjectMeta } from "@/server/mcp/context";
@@ -46,8 +47,7 @@ export const getDomainOverviewTool = {
   name: "get_domain_overview",
   config: {
     title: "Get domain overview",
-    description:
-      "Estimate a website's monthly organic search traffic and how many keywords it ranks for. Use it first when researching a domain, the user's own or a competitor's. Costs ~100-300 credits; cached for 12 hours per domain. For the keywords it ranks for, use get_domain_keyword_suggestions; for backlinks, use get_backlinks_overview.",
+    description: `Estimate a website's monthly organic search traffic and how many keywords it ranks for. Use it first when researching a domain, the user's own or a competitor's. Costs ~${quote.domainOverview} credits; cached for 12 hours per domain. For the keywords it ranks for, use get_domain_keyword_suggestions; for backlinks, use get_backlinks_overview.`,
     inputSchema,
     outputSchema: z
       .object({

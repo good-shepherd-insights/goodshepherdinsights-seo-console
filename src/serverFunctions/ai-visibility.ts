@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { savedResult } from "@/server/features/saved-results/savedResult";
 import { getRequest } from "@tanstack/react-start/server";
 import { getPublicOrigin } from "@/server/mcp/public-origin";
 import { AiVisibilityService } from "@/server/features/ai-visibility/services/AiVisibilityService";
@@ -35,12 +36,27 @@ export const generateAiVisibilityPrompts = createServerFn({ method: "POST" })
 export const researchAiVisibilityPrompts = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(researchAiPromptsSchema)
-  .handler(({ data, context }) =>
-    AiVisibilityService.researchPrompts(
-      { ...data, projectId: context.projectId },
+  .handler(async ({ data, context }) => {
+    const result = await savedResult({
+      kind: "ai_prompt_research",
       context,
-    ),
-  );
+      target: data.keyword,
+      request: data,
+      fetch: () =>
+        AiVisibilityService.researchPrompts(
+          { ...data, projectId: context.projectId },
+          context,
+        ),
+    });
+    // Saved results keep their date; which prompts are tracked is as of now.
+    return {
+      ...(await AiVisibilityService.markTrackedPrompts(
+        context.projectId,
+        result,
+      )),
+      savedAt: result.savedAt,
+    };
+  });
 
 export const getAiResearchSetup = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)

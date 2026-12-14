@@ -23,8 +23,13 @@ import { PromptResearchKeyword } from "./PromptResearchKeyword";
 import {
   AiQueryError,
   aiResearchKeywordsQueryOptions,
+  aiVisibilityKey,
   useAiVisibilityTracker,
 } from "./shared";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
+import { prices } from "@/shared/prices";
+import { runOnSubmit } from "@/client/components/SavedResult";
 
 export function PromptResearchPage({
   projectId,
@@ -93,6 +98,11 @@ export function PromptResearchPage({
               projectId={projectId}
               state={state}
               keyword={keyword}
+              runCredits={
+                isHostedClientAuthMode()
+                  ? prices.promptResearch.credits()
+                  : undefined
+              }
             />
           ) : (
             <KeywordList projectId={projectId} />
@@ -106,6 +116,7 @@ export function PromptResearchPage({
 function KeywordList({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const query = useQuery(aiResearchKeywordsQueryOptions(projectId));
+  const analyze = useAnalyzeWithSam("Relevant keywords");
   return (
     <div className="overflow-hidden rounded-lg border bg-card border-border">
       <div className="flex items-center justify-between gap-3 border-b p-4 border-border">
@@ -115,15 +126,21 @@ function KeywordList({ projectId }: { projectId: string }) {
             Select a keyword to see the prompts people ask AI about it.
           </p>
         </div>
-        {query.data ? (
-          <EditResearchKeywordsButton
-            projectId={projectId}
-            saved={query.data.keywords.filter(
-              (keyword) => !query.data.trackedTopics.includes(keyword),
-            )}
-          />
-        ) : null}
+        <div className="flex shrink-0 items-center gap-3">
+          {analyze.button}
+          {query.data ? (
+            <EditResearchKeywordsButton
+              projectId={projectId}
+              saved={query.data.keywords.filter(
+                (keyword) => !query.data.trackedTopics.includes(keyword),
+              )}
+            />
+          ) : null}
+        </div>
       </div>
+      {analyze.insight ? (
+        <div className="border-b border-border p-4">{analyze.insight}</div>
+      ) : null}
       {query.isPending ? (
         <SkeletonTableRows rows={5} columns={1} className="p-4" />
       ) : query.isError ? (
@@ -203,6 +220,9 @@ function KeywordSearch({
           setError("Enter a keyword.");
           return;
         }
+        runOnSubmit([
+          [...aiVisibilityKey(projectId), "research", draft.trim()],
+        ]);
         void navigate({
           to: "/p/$projectId/ai-visibility/research",
           params: { projectId },
@@ -212,12 +232,14 @@ function KeywordSearch({
       error={error}
       errorId="ai-keyword-research-error"
       secondRow={
-        <p
-          id="ai-keyword-research-cost"
-          className="text-xs text-muted-foreground"
-        >
-          About $0.25 in credits per keyword.
-        </p>
+        isHostedClientAuthMode() ? (
+          <p
+            id="ai-keyword-research-cost"
+            className="text-xs text-muted-foreground"
+          >
+            Up to {prices.promptResearch.credits()} credits per keyword.
+          </p>
+        ) : undefined
       }
     >
       <SearchInput

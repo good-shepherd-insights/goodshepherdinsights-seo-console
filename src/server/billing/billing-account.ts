@@ -5,6 +5,7 @@ import {
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
   autumnSeoDataCreditsToUsd,
   type PlanStatus,
+  AUTUMN_SAM_ADDON_PLAN_ID,
 } from "@/shared/billing";
 import { autumn } from "@/server/billing/autumn";
 import {
@@ -41,6 +42,8 @@ type BillingAccount = {
   /** Whether turning auto-reload on charges the card for the first reload
    *  at once; the page says so on the button. */
   autoReloadPrimesOnEnable: boolean;
+  /** Subscribes to the SAM add-on. */
+  hasSamAddon: boolean;
 };
 
 export async function getOrganizationBillingAccount(
@@ -98,5 +101,8 @@ export async function getOrganizationBillingAccount(
     invoiceEmailsEnabled: customer.sendEmailReceipts,
     autoReload: readAutoReload(customer),
     autoReloadPrimesOnEnable: primesAutoReloadOnEnable(customer),
+    hasSamAddon: customer.subscriptions.some(
+      (s) => s.planId === AUTUMN_SAM_ADDON_PLAN_ID,
+    ),
   };
 }

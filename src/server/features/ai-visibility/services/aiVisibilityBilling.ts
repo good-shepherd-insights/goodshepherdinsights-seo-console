@@ -1,13 +1,20 @@
+import { settle, type Reservation } from "@/server/billing/charge";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
-import {
-  createDataforseoClient,
-  type AiTrackingHold,
-  type PostedAiTrackingTask,
-} from "@/server/lib/dataforseo";
+import type { PostedAiTrackingTask } from "@/server/lib/dataforseo";
 import { AiVisibilityRepository as repo } from "../repositories/AiVisibilityRepository";
 
+/**
+ * Autumn's longest lock, less a minute for clock skew: the run reads late
+ * answers until shortly before it. A hold that expires first releases its
+ * credits, so the run is not charged.
+ */
+export const AI_TRACKING_HOLD_TTL_MS = 24 * 60 * 60_000 - 60_000;
+
 /** A posted batch's credit hold and the tasks it pays for, if they arrive. */
-export type AiPostedHold = AiTrackingHold & { tasks: PostedAiTrackingTask[] };
+export type AiPostedHold = {
+  reservation: Reservation;
+  tasks: PostedAiTrackingTask[];
+};
 
 /**
  * Charges each posted batch for the answers it delivered and releases the
@@ -29,14 +36,14 @@ export async function settleAiRun(
       hold.tasks.map((task) => [task.tag, task.taskId] as const),
     ),
   );
-  const dataforseo = createDataforseoClient(customer);
   for (const hold of holds) {
-    const costs = hold.tasks
+    // DataForSEO's real cost of the answers that arrived, capped at the quote.
+    const costUsd = hold.tasks
       .filter(
         (task) =>
           completed.has(task.tag) && lastTask.get(task.tag) === task.taskId,
       )
-      .map((task) => task.costUsd);
-    await dataforseo.aiSearch.settleTrackingHold({ hold, costs });
+      .reduce((sum, task) => sum + task.costUsd, 0);
+    await settle(customer, hold.reservation, { costUsd });
   }
 }

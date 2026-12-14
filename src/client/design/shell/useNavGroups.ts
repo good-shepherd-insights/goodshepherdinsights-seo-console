@@ -13,8 +13,9 @@ export function useNavGroups(projectId: string | null, placeholder: boolean) {
       (projectId !== null || placeholder
         ? getProjectNavGroups(projectId ?? "")
         : [connectNavGroup]
-      ).map(({ label, items }) => ({
+      ).map(({ label, items, ...group }) => ({
         label,
+        featured: "featured" in group && group.featured,
         items: items.map((item) => {
           const { icon: _icon, label: name, ...link } = item;
           return { name, link };

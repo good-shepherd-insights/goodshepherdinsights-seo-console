@@ -16,6 +16,7 @@ import {
 } from "@/shared/researchScope";
 import { BacklinksView } from "./BacklinksView";
 import { useBacklinksScreen } from "./useBacklinksScreen";
+import { hidesSpam } from "@/client/features/backlinks/backlinksPageUtils";
 
 type Screen = ReturnType<typeof useBacklinksScreen>;
 
@@ -132,6 +133,7 @@ function renderPlaceholder(
         title="Could not load backlinks"
         cause={data.overviewQuery.error}
         fallback={data.overviewErrorMessage ?? "Please try again in a moment."}
+        runKeys={[["backlinksOverview", projectId]]}
         onRetry={() => void data.overviewQuery.refetch()}
         isRetrying={data.overviewQuery.isFetching}
       />
@@ -147,7 +149,6 @@ function renderLinks(
   const { data, overview } = screen;
   if (!overview) return undefined;
   const page = data.activeTabQuery.data;
-  const filterError = data.activeTabFilterError;
   return (
     <BacklinksResultsCard
       projectId={projectId}
@@ -157,25 +158,24 @@ function renderLinks(
       filters={screen.filters}
       sorting={screen.sorting}
       view={searchState.view}
-      hideSpam={!searchState.includeSpam}
+      hideSpam={hidesSpam(searchState.includeSpam)}
       onHideSpamChange={screen.onHideSpamChange}
       domainExpansion={screen.domainExpansion}
-      isTabLoading={data.activeTabQuery.isPending && !filterError}
+      isTabLoading={data.activeTabQuery.isPending}
       isTabRefreshing={data.activeTabQuery.isPlaceholderData}
-      // A failed refetch keeps the loaded rows; a filter budget error hides
-      // them because the query never ran for the current filters.
-      showTable={page !== undefined && !filterError}
+      // A failed refetch keeps the loaded rows.
+      showTable={page !== undefined}
       tabErrorMessage={data.activeTabErrorMessage}
-      tabError={filterError ? undefined : data.activeTabQuery.error}
-      onRetryTab={
-        filterError ? undefined : () => void data.activeTabQuery.refetch()
-      }
+      tabError={data.activeTabQuery.error}
+      onRetryTab={() => void data.activeTabQuery.refetch()}
       isTabRetrying={data.activeTabQuery.isFetching}
       exportTarget={overview.displayTarget || searchState.target}
       pagination={{
         page: searchState.page,
         pageSize: searchState.pageSize,
-        totalCount: page?.totalCount ?? null,
+        totalCount: page?.fetchedCount ?? null,
+        providerTotalCount: page?.totalCount ?? null,
+        savedCount: page?.savedCount ?? null,
         hasNextPage: page?.hasMore ?? false,
         isFetching: data.activeTabQuery.isFetching,
       }}

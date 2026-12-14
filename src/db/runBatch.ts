@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { chunk as splitEvery } from "remeda";
 import { getDatabaseProvider } from "./provider";
 import { d1Db } from "./d1/client";
 import { pgDb } from "./pg/client";
@@ -64,6 +65,31 @@ export async function executeInBatches<T>(
     if (chunk.length === 0) continue;
     await runBatch((tx) => chunk.map((item) => buildStatement(tx, item)));
   }
+}
+
+// Bound values one statement may carry: D1's cap, and under Postgres's 65,535.
+const MAX_BOUND_VALUES = { d1: 100, postgres: 60_000 } as const;
+
+/**
+ * Splits rows into multi-row insert chunks that fit one statement's bound
+ * values, so a large insert takes few statements instead of one per row.
+ */
+export function chunkRows<T extends object>(rows: T[]): T[][] {
+  const first = rows[0];
+  if (!first) return [];
+  const limit = MAX_BOUND_VALUES[getDatabaseProvider()];
+  return splitEvery(
+    rows,
+    Math.max(1, Math.floor(limit / Object.keys(first).length)),
+  );
+}
+
+/** Inserts rows as multi-row statements, in D1-safe batches. */
+export async function insertRows<T extends object>(
+  rows: T[],
+  insert: (tx: BatchExecutor, chunk: T[]) => Promise<unknown>,
+): Promise<void> {
+  await executeInBatches(chunkRows(rows), insert);
 }
 
 /**

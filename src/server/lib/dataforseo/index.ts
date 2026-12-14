@@ -5,11 +5,6 @@
 
 export { createDataforseoClient } from "@/server/lib/dataforseo/client";
 export {
-  AI_TRACKING_HOLD_TTL_MS,
-  type AiTrackingHold,
-} from "@/server/lib/dataforseo/ai-tracking-billing";
-
-export {
   fetchKeywordMetricsForList,
   type KeywordMetricRow,
 } from "@/server/lib/dataforseo/keyword-metrics";
@@ -22,25 +17,22 @@ export {
   type LlmPlatform,
 } from "@/server/lib/dataforseo/shared";
 
-export { SERP_ANALYSIS_DEPTH } from "@/server/lib/dataforseo/serp";
-
 export { normalizeBacklinksTarget } from "@/server/lib/dataforseoBacklinksTarget";
 
 // Section fetchers called outside the metered client. Task collection is free
 // at DataForSEO (the task was charged at task_post), so routing these through
-// the metering seam would charge the customer twice; business categories and
-// the goto URL converter are free ($0), so a zero-credit org can still use them.
+// the metering seam would charge the customer twice; business categories are
+// free ($0), so a zero-credit org can still use them. postAiTrackingTasks is
+// paid: its caller holds credits with reserve() and settles per arrived answer.
 export {
   fetchLocalSerpTaskResult,
   fetchRankCheckTaskResult,
   fetchSerpTaskResult,
 } from "@/server/lib/dataforseo/serp";
-export {
-  MAX_GOTO_URLS_PER_REQUEST,
-  resolveGotoUrls,
-} from "@/server/lib/dataforseo/appendix";
+export { MAX_GOTO_URLS_PER_REQUEST } from "@/server/lib/dataforseo/appendix";
 export {
   fetchAiTrackingTaskResult,
+  postAiTrackingTasks,
   type AiTrackingAnswer,
   type PostedAiTrackingTask,
 } from "@/server/lib/dataforseo/ai-tracking";
@@ -62,7 +54,7 @@ export type { AdsKeywordIdeaItem } from "@/server/lib/dataforseo/google-ads";
 export type {
   LocalSerpTaskOutcome,
   SerpLiveItem,
-  SerpReadsQuery,
+  SerpTaskQuery,
   RankCheckResult,
   RankCheckTaskInput,
   PostedRankCheckTask,

@@ -1,9 +1,4 @@
-import {
-  AUTUMN_AGENCY_PLAN_ID,
-  AUTUMN_PAID_PLAN_ID,
-  AUTUMN_PRO_PLAN_ID,
-  type CheckoutPlanId,
-} from "@/shared/billing";
+import { AUTUMN_PAID_PLAN_ID, type CheckoutPlanId } from "@/shared/billing";
 
 // What a checkout page advertises before the customer holds the plan. Once
 // they do, everything shown about it comes from the Autumn customer (see
@@ -22,19 +17,8 @@ export const BASE_PLAN_OFFER = {
   monthlyCreditsUsd: 200,
 } satisfies PlanOffer;
 
-export const GROWTH_PLAN_OFFER: PlanOffer = {
-  planId: AUTUMN_PRO_PLAN_ID,
-  name: "Growth Plan",
-  priceUsd: 499.99,
-  monthlyCreditsUsd: 500,
-};
-
-export const ULTIMATE_PLAN_OFFER: PlanOffer = {
-  planId: AUTUMN_AGENCY_PLAN_ID,
-  name: "Ultimate Plan",
-  priceUsd: 999.99,
-  monthlyCreditsUsd: 1000,
-};
+// The SAM add-on: its monthly price and the SAM credits it adds each month.
+export const SAM_ADDON_OFFER = { priceUsd: 99.99, monthlyCreditsUsd: 20 };
 
 export function monthlyCreditsFeature(offer: PlanOffer) {
   const usd = offer.monthlyCreditsUsd.toLocaleString("en-US", {

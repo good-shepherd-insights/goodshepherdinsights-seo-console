@@ -39,6 +39,7 @@ vi.mock("@/server/features/audit/repositories/AuditRepository", () => ({
     updateAuditProgress: updateAuditProgressMock,
     hasPagesForAudit: vi.fn().mockResolvedValue(true),
     insertIssues: vi.fn(),
+    setCrawlDepths: vi.fn(),
     countPagesByFetchClass: vi.fn(),
     completeAudit: vi.fn(),
   },
@@ -208,7 +209,10 @@ describe("runLighthousePhase", () => {
 });
 
 /** Runs every phase with discovery and the crawl mocked out. */
-async function runPhasesAfterCrawl(hasUnreadShells: boolean) {
+async function runPhasesAfterCrawl(
+  hasUnreadShells: boolean,
+  configOverrides: { pathPrefix?: string } = {},
+) {
   vi.mocked(runCrawlPhase).mockResolvedValue({
     pagesCrawled: 2,
     completed: true,
@@ -219,7 +223,7 @@ async function runPhasesAfterCrawl(hasUnreadShells: boolean) {
   });
   const finalize = vi
     .fn()
-    .mockResolvedValue({ brokenLinks: [], orphanPages: [] });
+    .mockResolvedValue({ brokenLinks: [], orphanPages: [], clickDepths: [] });
   // Only these two scratchpad methods are reached after mocked discovery/crawl.
   // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
   vi.mocked(getAuditScratchpad).mockReturnValue({
@@ -242,8 +246,8 @@ async function runPhasesAfterCrawl(hasUnreadShells: boolean) {
   // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
   await runAuditPhases({} as never, {
     ...PHASE_PARAMS,
-    config: { maxPages: 50, lighthouseStrategy: "none" },
-    renderUsage: { cloudflareAttempts: 0, contextCredits: 0 },
+    config: { maxPages: 50, lighthouseStrategy: "none", ...configOverrides },
+    renderUsage: { usd: 0 },
   });
   return finalize;
 }
@@ -269,6 +273,17 @@ describe("after the crawl", () => {
       });
     },
   );
+
+  it("skips orphan checks when scoped to a subfolder", async () => {
+    const finalize = await runPhasesAfterCrawl(false, {
+      pathPrefix: "/lincoln-newark",
+    });
+
+    expect(finalize).toHaveBeenCalledWith({
+      startUrl: "https://example.com/",
+      crawlCompleted: false,
+    });
+  });
 
   // The status is what every reader keys on: a refused audit has no results,
   // while a crawl refused part way still has the pages it read.

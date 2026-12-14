@@ -149,6 +149,7 @@ export function CitationTabsCard({
   const toolbar = (
     <>
       <DataTableTabs
+        sam="Brand lookup citations"
         value={activeTab}
         onValueChange={(value) =>
           setActiveTab(value === "pages" ? "pages" : "queries")

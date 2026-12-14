@@ -25,10 +25,10 @@ import {
   AUTO_RELOAD_THRESHOLD_USD,
   AUTUMN_PAID_PLAN_FEATURE_ID,
   AUTUMN_SEO_DATA_CREDITS_PER_USD,
-  AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
   isAutoReloadBudgetSpent,
   type AutoReloadSettings,
+  topUpPlanId,
 } from "@/shared/billing";
 
 /**
@@ -111,20 +111,28 @@ export async function setOrganizationAutoReload(
   // lands before the control is written.
   const primed = primesAutoReloadOnEnable(customer);
   if (primed) {
-    await buyFirstReload(customerId, input.amountUsd);
+    await buyFirstReload(
+      customerId,
+      input.amountUsd,
+      Boolean(customer.flags[AUTUMN_PAID_PLAN_FEATURE_ID]),
+    );
   }
 
   await writeAutoReloadControl(customerId, { ...input, enabled: true });
   await captureSaved(caller, { ...input, primed });
 }
 
-async function buyFirstReload(customerId: string, amountUsd: number) {
+async function buyFirstReload(
+  customerId: string,
+  amountUsd: number,
+  onPlan: boolean,
+) {
   let requiredAction;
   try {
     ({ requiredAction } = await autumn.billing.attach(
       {
         customerId,
-        planId: AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
+        planId: topUpPlanId(onPlan),
         featureQuantities: [
           {
             featureId: AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,

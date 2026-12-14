@@ -22,6 +22,7 @@ import { DurableObject, env } from "cloudflare:workers";
 import type { CrawlThrottleState } from "@/server/lib/audit/crawl-throttle";
 import {
   BROKEN_LINKS_SQL,
+  clickDepthsForUndepthedPages,
   FRONTIER_CLAIM_SQL,
   FRONTIER_DISCOVER_SQL,
   ORPHAN_PAGES_SQL,
@@ -246,7 +247,11 @@ export class AuditScratchpad extends DurableObject {
   async runFinalizeChecks(input: {
     startUrl: string;
     crawlCompleted: boolean;
-  }): Promise<{ brokenLinks: BrokenLinkRow[]; orphanPages: OrphanPageRow[] }> {
+  }): Promise<{
+    brokenLinks: BrokenLinkRow[];
+    orphanPages: OrphanPageRow[];
+    clickDepths: { pageId: string; url: string; depth: number }[];
+  }> {
     // Only flag targets we actually crawled and saw fail — never inferred
     // from absence. Blocked targets (WAF challenges) are excluded: a 403
     // from bot protection is not evidence of a broken link.
@@ -282,7 +287,17 @@ export class AuditScratchpad extends DurableObject {
             .map((row) => ({ pageId: row.page_id, url: row.url }))
         : [];
 
-    return { brokenLinks, orphanPages };
+    const sql = this.ctx.storage.sql;
+    const clickDepths = clickDepthsForUndepthedPages(
+      (query, ...params) => sql.exec(query, ...params).rowsWritten,
+      (query) =>
+        sql
+          .exec<{ page_id: string; url: string; depth: number }>(query)
+          .toArray(),
+      input.startUrl,
+    );
+
+    return { brokenLinks, orphanPages, clickDepths };
   }
 
   /** Wipe all state (success path, or explicit audit deletion). */

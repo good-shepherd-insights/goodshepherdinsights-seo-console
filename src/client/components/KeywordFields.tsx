@@ -7,6 +7,7 @@ import {
   FieldLabel,
 } from "@/client/components/ui/field";
 import { Input } from "@/client/components/ui/input";
+import { SuggestionChips } from "@/client/features/projects/contextSuggestions";
 
 /** The keywords entered, without blank rows or repeats. */
 export function cleanKeywords(rows: string[]) {
@@ -22,6 +23,7 @@ export function KeywordFields({
   placeholder,
   max,
   maxLength,
+  suggestions = [],
 }: {
   value: string[];
   onChange: (rows: string[]) => void;
@@ -31,6 +33,8 @@ export function KeywordFields({
   /** The most keywords the list takes. */
   max: number;
   maxLength: number;
+  /** Keywords a click adds as a row, such as the project's saved topics. */
+  suggestions?: string[];
 }) {
   const id = useId();
   // The row "Add keyword" just created, so typing can start right away.
@@ -103,6 +107,13 @@ export function KeywordFields({
       >
         <Plus /> Add keyword
       </Button>
+      <SuggestionChips
+        items={suggestions.filter((keyword) => !value.includes(keyword))}
+        disabled={value.filter((row) => row.trim()).length >= max}
+        onPick={(keyword) =>
+          setRows([...value.filter((row) => row.trim()), keyword])
+        }
+      />
     </Field>
   );
 }

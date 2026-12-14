@@ -11,6 +11,7 @@ import {
 import { useAppForm } from "@/client/components/form/useAppForm";
 import { QueryError } from "@/client/components/QueryState";
 import { Button } from "@/client/components/ui/button";
+import { useKeywordSuggestions } from "@/client/features/projects/contextSuggestions";
 import { updateLocalKeywords } from "@/serverFunctions/local-seo";
 
 export function LocalKeywordsDialog({
@@ -25,6 +26,7 @@ export function LocalKeywordsDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const suggestions = useKeywordSuggestions(projectId);
   const save = useMutation({
     mutationFn: (terms: string[]) =>
       updateLocalKeywords({ data: { projectId, trackerId, keywords: terms } }),
@@ -69,6 +71,7 @@ export function LocalKeywordsDialog({
                 maxLength={MAX_LOCAL_KEYWORD_LENGTH}
                 value={field.state.value}
                 onChange={field.handleChange}
+                suggestions={suggestions}
                 description="Each check searches every keyword at every point. Results for removed keywords are kept."
               />
             )}

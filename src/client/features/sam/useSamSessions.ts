@@ -20,11 +20,14 @@ export function useSamSessions(
     onNavigate,
     onCreateError,
     onCreateSettled,
+    onCreated,
   }: {
     replace?: boolean;
     onNavigate?: () => void;
     onCreateError?: (error: Error) => void;
     onCreateSettled?: () => void;
+    /** Instead of opening the new chat on the SAM page (the side panel). */
+    onCreated?: (sessionId: string) => void;
   } = {},
 ) {
   const navigate = useNavigate();
@@ -49,7 +52,7 @@ export function useSamSessions(
     // route treats an id missing from the list as archived or unknown.
     onSuccess: async ({ id }) => {
       await invalidateSamSessions(projectId);
-      goToSession(id);
+      (onCreated ?? goToSession)(id);
     },
     // On the mutation, not per call: per-call callbacks go through the
     // observer and are skipped when it detaches (StrictMode's double mount).

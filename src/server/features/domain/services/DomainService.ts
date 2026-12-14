@@ -1,6 +1,7 @@
 import { waitUntil } from "cloudflare:workers";
 import { buildCacheKey, getCached, setCached } from "@/server/lib/r2-cache";
 import { z } from "zod";
+import { SavedResultRepository } from "@/server/features/saved-results/SavedResultRepository";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import type { CreditFeature } from "@/shared/billing-credit-features";
 import { createDataforseoClient } from "@/server/lib/dataforseo";
@@ -36,6 +37,37 @@ type DomainOverviewResult = z.infer<typeof domainOverviewResultSchema> & {
   displayTarget: string;
 };
 
+export function overviewRequestKey(params: {
+  organizationId: string;
+  projectId: string;
+  domain: string;
+  locationCode: number;
+  languageCode: string;
+}) {
+  return buildCacheKey("domain:overview", params);
+}
+
+/**
+ * Every overview saved for this domain and market, oldest first: the same
+ * results the Domain overview page opens. Reads the database only.
+ */
+async function listSavedOverviews(params: {
+  organizationId: string;
+  projectId: string;
+  domain: string;
+  locationCode: number;
+  languageCode: string;
+}) {
+  const payloads = await SavedResultRepository.listAll(
+    params.projectId,
+    await overviewRequestKey(params),
+  );
+  return payloads.flatMap((payload) => {
+    const parsed = domainOverviewResultSchema.safeParse(payload);
+    return parsed.success && parsed.data.hasData ? [parsed.data] : [];
+  });
+}
+
 async function getOverview(
   input: {
     projectId: string;
@@ -53,7 +85,7 @@ async function getOverview(
   // domain_rank_overview has no filters and always covers the hostname plus
   // all of its subdomains, so every scope shares one cache entry per hostname.
   // Callers label the metrics as domain-wide for narrower scopes.
-  const cacheKey = await buildCacheKey("domain:overview", {
+  const cacheKey = await overviewRequestKey({
     organizationId: billingCustomer.organizationId,
     projectId: input.projectId,
     domain,
@@ -173,6 +205,7 @@ async function getSuggestedKeywords(
     locationCode: input.locationCode,
     languageCode: input.languageCode,
     limit: 100,
+    itemTypes: ["organic"],
     orderBy: ["ranked_serp_element.serp_item.etv,desc"],
     filters:
       scopeFilter.clauses.length > 0
@@ -214,6 +247,7 @@ async function getSuggestedKeywords(
 
 export const DomainService = {
   getOverview,
+  listSavedOverviews,
   getSuggestedKeywords,
   getKeywordsPage,
   getPagesPage,

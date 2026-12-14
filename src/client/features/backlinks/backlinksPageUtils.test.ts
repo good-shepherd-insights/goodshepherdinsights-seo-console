@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  hidesSpam,
+  includeSpamParam,
   formatCompactDate,
   formatMonthLabel,
   truncateMiddle,
@@ -45,5 +47,15 @@ describe("formatMonthLabel", () => {
         year: "2-digit",
       }),
     );
+  });
+});
+
+describe("Best links", () => {
+  it("is off by default, and a saved choice wins", () => {
+    expect(hidesSpam(undefined)).toBe(false);
+    expect(hidesSpam(includeSpamParam(true))).toBe(true);
+    expect(hidesSpam(includeSpamParam(false))).toBe(false);
+    // Addresses saved before the default changed still mean Off.
+    expect(hidesSpam(true)).toBe(false);
   });
 });

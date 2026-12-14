@@ -54,7 +54,7 @@ describe("captureMetaSignup", () => {
     captureMetaSignup(
       browserRequest({
         "cf-ipcountry": "DE",
-        cookie: "_fbp=fb.1.1.1; openseo_privacy=a0.d0.m2",
+        cookie: "_fbp=fb.1.1.1; mi_privacy=a0.d0.m2",
       }),
     );
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -64,7 +64,7 @@ describe("captureMetaSignup", () => {
     captureMetaSignup(
       browserRequest({
         "cf-ipcountry": "DE",
-        cookie: "_fbp=fb.1.1.1; openseo_privacy=a0.d0.m1",
+        cookie: "_fbp=fb.1.1.1; mi_privacy=a0.d0.m1",
       }),
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -105,28 +105,27 @@ describe("captureMetaCheckoutStart", () => {
   it("reports the click at the plan's price", () => {
     captureMetaCheckoutStart(
       browserRequest({ "cf-ipcountry": "US" }),
-      "pro-plan",
+      "base-plan",
     );
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0]?.[1]?.body).toEqual(
-      expect.stringMatching(/"event_name":"InitiateCheckout".*"value":30\b/),
+      expect.stringMatching(
+        /"event_name":"InitiateCheckout".*"value":199\.99\b/,
+      ),
     );
   });
 
   it("sends nothing without advertising permission", () => {
     captureMetaCheckoutStart(
       browserRequest({ "cf-ipcountry": "US", "sec-gpc": "1" }),
-      "pro-plan",
+      "base-plan",
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
 describe("captureMetaPurchase", () => {
-  it.each([
-    ["pro-plan", 30],
-    ["pro-plan-annual", 300],
-  ])(
+  it.each([["base-plan", "199\\.99"]])(
     "reports a pinned checkout's %s subscription at the plan's price",
     async (planId, priceUsd) => {
       await pinMetaCheckout("org-1", browserRequest({ "cf-ipcountry": "US" }));

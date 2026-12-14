@@ -12,19 +12,19 @@ OpenSEO's software costs nothing. You pay for search data, such as search volume
 |                                   | Self-hosted                                                                                  | Hosted at app.openseo.so                     |
 | --------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Software                          | $0                                                                                           | From $10 a month, with $10 of usage included |
-| Search data                       | DataForSEO's prices, paid to them. New accounts get $1 of credit. The minimum top-up is $50. | DataForSEO's price plus 28%                  |
+| Search data                       | DataForSEO's prices, paid to them. New accounts get $1 of credit. The minimum top-up is $50. | Credits per lookup, from your plan's included usage |
 | Hosting                           | Your own server or Cloudflare account                                                        | Included                                     |
 | Search Console and Analytics data | Free, with your own Google OAuth client                                                      | Free, sign in with Google                    |
 | Trying it first                   | The $1 of DataForSEO credit                                                                  | $0.50 of credits, no card needed             |
 
 What the data costs on the hosted app:
 
-- A keyword research search is about 5¢.
-- A backlink overview of a domain is about 8¢.
-- Tracking 100 keywords every week on one device is $3 to $6 a month.
+- A keyword research search is about 15¢.
+- A backlink overview of a domain is about 21¢.
+- Tracking 100 keywords every week on one device is $3.50 to $7 a month.
 - A standard site audit and your Search Console data use no credits.
 
-Self-hosted, the same lookups cost about a fifth less, because you skip the 28% fee. [Estimate your own month](/pricing).
+Self-hosted, you pay DataForSEO directly for the same lookups instead of using credits. [Estimate your own month](/pricing).
 
 ## How to self-host
 

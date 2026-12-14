@@ -3,12 +3,14 @@ import type * as RenderingPolicy from "@/server/lib/audit/rendering-policy";
 
 const mocks = vi.hoisted(() => {
   const workflowCreate =
-    vi.fn<(options: { params: { renderLocks?: unknown } }) => Promise<void>>();
+    vi.fn<
+      (options: { params: { renderReservation?: unknown } }) => Promise<void>
+    >();
   return {
     workflowCreate,
     deleteAudit: vi.fn(),
     renderingAllowed: vi.fn(),
-    lock: vi.fn(),
+    reserve: vi.fn(),
     release: vi.fn(),
     env: {
       SITE_AUDIT_WORKFLOW: {
@@ -26,9 +28,9 @@ vi.mock("@/server/lib/audit/rendering-policy", async (importOriginal) => ({
   ...(await importOriginal<typeof RenderingPolicy>()),
   isAuditRenderingAllowed: mocks.renderingAllowed,
 }));
-vi.mock("@/server/lib/audit/rendering-billing", () => ({
-  lockRenderingCredits: mocks.lock,
-  releaseRenderingLocks: mocks.release,
+vi.mock("@/server/billing/charge", () => ({
+  reserve: mocks.reserve,
+  release: mocks.release,
 }));
 vi.mock("@/server/lib/audit/url-policy", () => ({
   normalizeAndValidateStartUrl: async (url: string) => url,
@@ -55,13 +57,7 @@ vi.mock("@/server/lib/audit/progress-kv", () => ({ AuditProgressKV: {} }));
 import { AuditService } from "@/server/features/audit/services/AuditService";
 import { AppError } from "@/server/lib/errors";
 
-const locks = [
-  {
-    lockId: "lock",
-    featureId: "usage_credits" as const,
-    estimatedCredits: 384,
-  },
-];
+const reservation = { action: "auditRendering", credits: 350 };
 const renderedAudit = {
   actorUserId: "user-1",
   billingCustomer: {
@@ -79,7 +75,7 @@ const renderedAudit = {
 describe("rendered audit start", () => {
   beforeEach(() => {
     mocks.renderingAllowed.mockResolvedValue(true);
-    mocks.lock.mockResolvedValue(locks);
+    mocks.reserve.mockResolvedValue(reservation);
   });
 
   it("rejects rendering where the deployment cannot provide it, saying why", async () => {
@@ -90,7 +86,7 @@ describe("rendered audit start", () => {
     expect(error).toMatchObject({ code: "AUDIT_RENDERING_UNAVAILABLE" });
     // MCP clients see this message as the tool's answer.
     expect(String(error)).toContain("CONTEXT_API_KEY");
-    expect(mocks.lock).not.toHaveBeenCalled();
+    expect(mocks.reserve).not.toHaveBeenCalled();
   });
 
   it("behind an Every App gateway, says the key is the gateway's and how an admin sets it", async () => {
@@ -104,24 +100,27 @@ describe("rendered audit start", () => {
       expect(String(error)).toContain(
         "JavaScript rendering isn't set up on your Every App gateway yet. An owner or admin sets it with pnpm everyapp secret set CONTEXT_API_KEY.",
       );
-      expect(mocks.lock).not.toHaveBeenCalled();
+      expect(mocks.reserve).not.toHaveBeenCalled();
     } finally {
       delete mocks.env.AUTH_MODE;
     }
   });
 
-  it("holds the audit's worst case and hands the locks to the workflow", async () => {
+  it("holds the audit's quote and hands the reservation to the workflow", async () => {
     await AuditService.startAudit(renderedAudit);
-    expect(mocks.lock).toHaveBeenCalledWith(
-      expect.objectContaining({ maxPages: 100 }),
+    expect(mocks.reserve).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: "auditRendering" }),
+      { maxPages: 100 },
+      expect.objectContaining({ detail: "https://example.com/" }),
     );
-    expect(mocks.workflowCreate.mock.calls[0][0].params.renderLocks).toEqual(
-      locks,
-    );
+    expect(
+      mocks.workflowCreate.mock.calls[0][0].params.renderReservation,
+    ).toEqual(reservation);
   });
 
   it("does not start an audit the organization cannot cover", async () => {
-    mocks.lock.mockRejectedValue(new AppError("INSUFFICIENT_CREDITS"));
+    mocks.reserve.mockRejectedValue(new AppError("INSUFFICIENT_CREDITS"));
     await expect(AuditService.startAudit(renderedAudit)).rejects.toMatchObject({
       code: "INSUFFICIENT_CREDITS",
     });
@@ -134,6 +133,6 @@ describe("rendered audit start", () => {
     await expect(AuditService.startAudit(renderedAudit)).rejects.toThrow(
       "Workflow unavailable",
     );
-    expect(mocks.release).toHaveBeenCalledWith(locks);
+    expect(mocks.release).toHaveBeenCalledWith(expect.anything(), reservation);
   });
 });

@@ -1,6 +1,22 @@
-import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import { db } from "@/db";
-import { projects, samSessions } from "@/db/schema";
+import {
+  ga4Connections,
+  gscConnections,
+  member,
+  memberProjects,
+  projects,
+  samSessions,
+} from "@/db/schema";
 import { AppError } from "@/server/lib/errors";
 
 async function listProjects(organizationId: string) {
@@ -11,6 +27,51 @@ async function listProjects(organizationId: string) {
     ),
     orderBy: [desc(projects.createdAt), desc(projects.id)],
   });
+}
+
+// The live projects picked for one member of the organization.
+function selectMemberProjects(organizationId: string, userId: string) {
+  return db
+    .select(getTableColumns(projects))
+    .from(projects)
+    .innerJoin(memberProjects, eq(memberProjects.projectId, projects.id))
+    .innerJoin(
+      member,
+      and(
+        eq(member.id, memberProjects.memberId),
+        eq(member.organizationId, organizationId),
+        eq(member.userId, userId),
+      ),
+    )
+    .$dynamic();
+}
+
+async function listProjectsForMember(organizationId: string, userId: string) {
+  return selectMemberProjects(organizationId, userId)
+    .where(
+      and(
+        eq(projects.organizationId, organizationId),
+        isNull(projects.archivedAt),
+      ),
+    )
+    .orderBy(desc(projects.createdAt), desc(projects.id));
+}
+
+async function getProjectForMember(
+  projectId: string,
+  organizationId: string,
+  userId: string,
+) {
+  const [project] = await selectMemberProjects(organizationId, userId)
+    .where(
+      and(
+        eq(projects.id, projectId),
+        eq(projects.organizationId, organizationId),
+        isNull(projects.archivedAt),
+      ),
+    )
+    .limit(1);
+  return project ?? null;
 }
 
 async function countProjects(organizationId: string) {
@@ -59,6 +120,7 @@ async function getArchivedProjectForOrganization(
         eq(projects.id, projectId),
         eq(projects.organizationId, organizationId),
         isNotNull(projects.archivedAt),
+        isNull(projects.deletedAt),
       ),
     )
     .limit(1);
@@ -194,6 +256,7 @@ async function listArchivedProjects(organizationId: string) {
     where: and(
       eq(projects.organizationId, organizationId),
       isNotNull(projects.archivedAt),
+      isNull(projects.deletedAt),
     ),
     orderBy: [desc(projects.archivedAt), desc(projects.id)],
   });
@@ -208,6 +271,7 @@ async function restoreProject(projectId: string, organizationId: string) {
         eq(projects.id, projectId),
         eq(projects.organizationId, organizationId),
         isNotNull(projects.archivedAt),
+        isNull(projects.deletedAt),
       ),
     )
     .returning({ id: projects.id });
@@ -235,35 +299,47 @@ async function archiveProject(projectId: string, organizationId: string) {
   }
 }
 
-// Permanently deletes an archived project; its database rows cascade. Returns
-// the ids of its chat sessions, whose transcripts live in Durable Objects the
-// cascade can't reach, or null when no such archived project exists.
+// Deletes an archived project for its members: it leaves every list for
+// good, but the row and the data and history under it are kept. Returns the ids of its chat sessions, whose
+// transcripts live in Durable Objects, or null when no such archived project
+// exists. Deleting the account removes everything.
 async function deleteArchivedProject(
   projectId: string,
   organizationId: string,
 ) {
   const sessions = await db
-    .select({ id: samSessions.id })
+    .select({ id: samSessions.id, userId: samSessions.userId })
     .from(samSessions)
     .where(eq(samSessions.projectId, projectId));
   const [row] = await db
-    .delete(projects)
+    .update(projects)
+    .set({ deletedAt: new Date().toISOString() })
     .where(
       and(
         eq(projects.id, projectId),
         eq(projects.organizationId, organizationId),
         isNotNull(projects.archivedAt),
+        isNull(projects.deletedAt),
       ),
     )
     .returning({ id: projects.id });
-  return row ? sessions.map((session) => session.id) : null;
+  if (!row) return null;
+  // The row no longer cascades them away: without its connections, the daily
+  // Google purge revokes and deletes grants no other project uses.
+  await Promise.all([
+    db.delete(gscConnections).where(eq(gscConnections.projectId, projectId)),
+    db.delete(ga4Connections).where(eq(ga4Connections.projectId, projectId)),
+  ]);
+  return sessions;
 }
 
 export const ProjectRepository = {
   listProjects,
+  listProjectsForMember,
   listArchivedProjects,
   countProjects,
   getProjectForOrganization,
+  getProjectForMember,
   getArchivedProjectForOrganization,
   getProjectById,
   createProject,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import type { UseQueryResult } from "@tanstack/react-query";
+import type { QueryKey, UseQueryResult } from "@tanstack/react-query";
 import { PageHeader } from "@/client/components/PageHeader";
 import { QueryError } from "@/client/components/QueryState";
 import {
@@ -29,6 +29,7 @@ export function ResearchPageShell<TData>({
   query,
   hasActiveQuery,
   errorFallback,
+  runKeys,
   urlKey,
   onUrlChange,
   historyKey,
@@ -50,6 +51,8 @@ export function ResearchPageShell<TData>({
   query: UseQueryResult<TData>;
   hasActiveQuery: boolean;
   errorFallback: string;
+  /** The paid query's keys: with no saved copy, Run fetches it. */
+  runKeys: QueryKey[];
   /** Changes with the URL search. The page resets its form in `onUrlChange`. */
   urlKey: string;
   onUrlChange: () => void;
@@ -99,6 +102,7 @@ export function ResearchPageShell<TData>({
           <PageHeader
             title={title}
             description={description}
+            sam={title}
             backLink={hasActiveQuery ? backLink : undefined}
           />
 
@@ -114,6 +118,7 @@ export function ResearchPageShell<TData>({
                   ? `${errorMessage} Showing earlier results.`
                   : errorMessage
               }
+              runKeys={runKeys}
               onRetry={() => void query.refetch()}
               isRetrying={query.isFetching}
             />

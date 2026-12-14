@@ -8,6 +8,7 @@ import type {
 import type { z } from "zod";
 import { AppError, asAppError, describeError } from "@/server/lib/errors";
 import { recordExternalMcpToolCall } from "@/server/features/activation/mcpActivation";
+import { AgentSignIns } from "@/server/mcp/agent-sign-ins";
 import { captureServerError, captureServerEvent } from "@/server/lib/posthog";
 import { shouldCaptureAppErrorCode } from "@/shared/error-codes";
 import {
@@ -29,7 +30,26 @@ type ToolHandler<TArgs> = (
   context: ToolContext,
 ) => CallToolResult | Promise<CallToolResult>;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+// Tools with no project that read no customer data: Google's location names.
+// The only tools a SAM pass or a project-limited API key may call without
+// naming its project.
+export const PUBLIC_LOOKUPS = new Set(["search_serp_locations"]);
+
+/** A credential limited to one project (an API key, a SAM pass) calls only that project's tools. */
+function assertProjectScope(
+  toolName: string,
+  args: unknown,
+  scope: string | undefined,
+) {
+  if (!scope || PUBLIC_LOOKUPS.has(toolName)) return;
+  if (isRecord(args) && args.projectId === scope) return;
+  throw new AppError(
+    "FORBIDDEN",
+    "This connection works only on one project. Pass that projectId.",
+  );
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
@@ -157,6 +177,7 @@ export function instrumentMcpToolHandler<TArgs>(
   return async (args, context) => {
     const startedAt = performance.now();
     try {
+      assertProjectScope(toolName, args, context.auth.projectId);
       const result = await handler(args, context);
       // The SDK converts an output-schema mismatch into a client-visible
       // JSON-RPC error, so count it as a failed call, not a success.
@@ -243,6 +264,11 @@ export function instrumentMcpToolHandler<TArgs>(
         const auth = context.auth;
         if (auth.clientId) {
           await recordExternalMcpToolCall(auth);
+          // "Last used" on the agent list at /ai.
+          await AgentSignIns.recordAgentUse({
+            userId: auth.userId,
+            clientId: auth.clientId,
+          });
         }
       }
       return result;

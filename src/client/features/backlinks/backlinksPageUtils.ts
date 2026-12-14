@@ -145,3 +145,16 @@ export function truncateMiddle(value: string, maxLength: number) {
   }
   return `${value.slice(0, sideLength)}${ELLIPSIS}${value.slice(-sideLength)}`;
 }
+
+/**
+ * "Best links" (hide spammy links) is off unless the user turned it on, which
+ * the address records as `includeSpam: false`.
+ */
+export function hidesSpam(includeSpam: boolean | undefined): boolean {
+  return includeSpam === false;
+}
+
+/** The address value for a "Best links" choice; off is the default. */
+export function includeSpamParam(hideSpam: boolean): false | undefined {
+  return hideSpam ? false : undefined;
+}

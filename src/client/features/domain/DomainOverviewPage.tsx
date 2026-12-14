@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, type FormEvent } from "react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { Info } from "lucide-react";
+import { runOnSubmit, SavedStamp } from "@/client/components/SavedResult";
 import { BackButton, PageHeader } from "@/client/components/PageHeader";
 import { Alert, AlertDescription } from "@/client/components/ui/alert";
 import { Badge } from "@/client/components/ui/badge";
@@ -59,6 +60,7 @@ import type {
   DomainSortMode,
   SortOrder,
 } from "@/client/features/domain/types";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
 type Props = {
   projectId: string;
@@ -309,6 +311,14 @@ function useDomainOverviewState({
       const target = parsed.target;
       formApi.setFieldValue("domain", target.display);
       formApi.setFieldValue("scope", target.scope);
+      runOnSubmit([
+        ["domain-overview", projectId, target.display],
+        [
+          routeState.tab === "pages" ? "domain-pages" : "domain-keywords",
+          projectId,
+          target.display,
+        ],
+      ]);
       setSearchParams(
         getSearchSubmitUpdate({
           domain: target.display,
@@ -516,6 +526,9 @@ export function DomainOverviewPage({
 
   const tabs = (
     <DataTableTabs
+      sam={
+        routeState.tab === "pages" ? "Domain top pages" : "Domain top keywords"
+      }
       value={routeState.tab}
       onValueChange={(value) =>
         state.handleTabChange(value === "pages" ? "pages" : "keywords")
@@ -532,6 +545,7 @@ export function DomainOverviewPage({
     <QueryError
       error={state.overviewQuery.error}
       fallback="Lookup failed."
+      runKeys={[["domain-overview", projectId]]}
       onRetry={() => void state.overviewQuery.refetch()}
       isRetrying={state.overviewQuery.isFetching}
     />
@@ -548,6 +562,7 @@ export function DomainOverviewPage({
     />
   ) : null;
 
+  const analyze = useAnalyzeWithSam("Domain overview");
   return (
     <div className="px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8 overflow-auto">
       <div className="mx-auto max-w-7xl space-y-4">
@@ -651,7 +666,29 @@ export function DomainOverviewPage({
                 <Badge variant="outline">
                   {RESEARCH_SCOPE_LABELS[state.overview.scope]}
                 </Badge>
+                <div className="ml-auto flex items-center gap-1">
+                  <SavedStamp
+                    savedAt={state.overview.fetchedAt}
+                    // Labs data is per country: name it, so a state picked
+                    // elsewhere is never read into these numbers.
+                    area={
+                      "savedArea" in state.overview &&
+                      state.overview.savedArea.locationCode !== null
+                        ? LOCATIONS[state.overview.savedArea.locationCode]
+                        : null
+                    }
+                    queryKeys={[
+                      ["domain-overview", projectId],
+                      ["domain-keywords", projectId],
+                      ["domain-pages", projectId],
+                    ]}
+                  />
+                  {analyze.button}
+                </div>
               </div>
+              {analyze.insight ? (
+                <div className="px-4 pb-3">{analyze.insight}</div>
+              ) : null}
               <div className="px-4 pb-4">
                 <div className="w-full max-w-xl rounded-lg border border-border p-3">
                   <MetricsTable

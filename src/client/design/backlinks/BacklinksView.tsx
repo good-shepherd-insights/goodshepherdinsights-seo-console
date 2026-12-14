@@ -4,8 +4,9 @@ import { Badge } from "@/client/components/ui/badge";
 import { Card } from "@/client/components/ui/card";
 import { BacklinksScopeAlert } from "@/client/features/backlinks/BacklinksOverviewPanels";
 import type { BacklinksOverviewData } from "@/client/features/backlinks/backlinksPageTypes";
-import { formatRelativeTimestamp } from "@/client/features/backlinks/backlinksPageUtils";
+import { SavedStamp } from "@/client/components/SavedResult";
 import { RESEARCH_SCOPE_LABELS } from "@/shared/researchScope";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 import { TrendBars } from "./TrendBars";
 
 type SummaryStat = { label: string; value: string; description: string };
@@ -19,7 +20,7 @@ type BacklinksViewProps = {
   placeholder?: ReactNode;
   overview?: BacklinksOverviewData;
   stats: SummaryStat[];
-  /** The tabs, toolbar and table. */
+  /** The tabs, toolbar, table and the disavow file for ticked rows. */
   links?: ReactNode;
 };
 
@@ -65,6 +66,9 @@ function Overview({
 }) {
   // The trend source only covers whole hostnames.
   const hasTrends = data.scope === "domain" || data.scope === "subdomains";
+  const analyze = useAnalyzeWithSam(
+    `Backlinks overview: ${data.displayTarget}`,
+  );
   return (
     <Card
       role="region"
@@ -74,10 +78,20 @@ function Overview({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="text-lg font-medium break-all">{data.displayTarget}</h2>
         <Badge variant="outline">{RESEARCH_SCOPE_LABELS[data.scope]}</Badge>
-        <p className="text-sm text-muted-foreground sm:ml-auto">
-          Updated {formatRelativeTimestamp(data.fetchedAt)}
-        </p>
+        <div className="ml-auto flex items-center gap-3">
+          <SavedStamp
+            savedAt={data.fetchedAt}
+            queryKeys={[
+              ["backlinksOverview"],
+              ["backlinksRows"],
+              ["backlinksReferringDomains"],
+              ["backlinksTopPages"],
+            ]}
+          />
+          {analyze.button}
+        </div>
       </div>
+      {analyze.insight}
       <div
         className={
           hasTrends

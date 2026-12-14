@@ -3,6 +3,7 @@ import { omit } from "remeda";
 import { z } from "zod";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import { ReportService } from "@/server/features/reports/services/ReportService";
+import { SamSuggestionService } from "@/server/features/reports/samSuggestions";
 import { ReportTemplateService } from "@/server/features/reports/services/ReportTemplateService";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
@@ -134,3 +135,19 @@ export const deleteReport = createServerFn({ method: "POST" })
     await ReportService.deleteReport(context.projectId, data.reportId);
     return { reportId: data.reportId };
   });
+
+/**
+ * "SAM suggests" on the Reports and Report templates pages: built from the
+ * project's stored runs only, so it calls no provider and bills nothing.
+ */
+export const getSamReportSuggestions = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(
+    z.object({
+      projectId: z.string().min(1),
+      kind: z.enum(["report", "template"]),
+    }),
+  )
+  .handler(({ data, context }) =>
+    SamSuggestionService.suggest(context.projectId, data.kind),
+  );

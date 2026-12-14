@@ -33,11 +33,15 @@ vi.mock(
   "@/server/features/rank-tracking/repositories/RankTrackingRepository",
   () => ({ RankTrackingRepository: mocks }),
 );
+vi.mock("@/server/features/reports/services/BlockReportService", () => ({
+  BlockReportService: { makeMonthlyReports: vi.fn() },
+}));
 vi.mock("@/server/features/rank-tracking/services/rankCheckRunGuards", () => ({
   failRunIfActive: mocks.failRunIfActive,
 }));
 vi.mock("@/server/workflows/rankCheckPaths", () => ({
   runQueuedCheck: mocks.runQueuedCheck,
+  SINGLE_ATTEMPT_STEP_CONFIG: {},
 }));
 vi.mock("@/server/workflows/rankCheckRetries", () => ({
   READ_WINDOW_MS: 0,
@@ -64,7 +68,6 @@ vi.mock("@/server/workflows/pgStep", () => ({
 vi.mock("@/server/lib/dataforseo", () => ({
   createDataforseoClient: mocks.createDataforseoClient,
   MAX_GOTO_URLS_PER_REQUEST: 2,
-  resolveGotoUrls: mocks.resolveGotoUrls,
 }));
 vi.mock("@/server/lib/posthog", () => ({
   captureServerEvent: mocks.captureServerEvent,
@@ -147,7 +150,7 @@ describe("rank check workflow credit ceiling", () => {
   it("rejects a keyword-list race before balance or DataForSEO calls", async () => {
     mocks.getKeywordsForConfig.mockResolvedValue(keywords(4));
 
-    await expect(runWorkflow({ maxCostCredits: 10 })).rejects.toThrow();
+    await expect(runWorkflow({ maxCostCredits: 26 })).rejects.toThrow();
 
     expect(mocks.autumnCheck).not.toHaveBeenCalled();
     expect(mocks.createDataforseoClient).not.toHaveBeenCalled();
@@ -206,7 +209,7 @@ describe("rank check workflow credit ceiling", () => {
   // callers without a ceiling — every scheduled check — must not be treated
   // as approving zero credits.
   it.each([
-    ["at the approved ceiling", 10, 3],
+    ["at the approved ceiling", 26, 3],
     ["without a ceiling", undefined, 5],
   ])("checks the reloaded list %s", async (_label, maxCostCredits, count) => {
     mocks.getKeywordsForConfig.mockResolvedValue(keywords(count));
@@ -346,6 +349,9 @@ describe("rank check goto URLs", () => {
       allowed: true,
       balance: { remaining: 1_000 },
     });
+    mocks.createDataforseoClient.mockReturnValue({
+      serp: { gotoUrls: mocks.resolveGotoUrls },
+    });
     mocks.resolveGotoUrls.mockResolvedValue(new Map());
   });
 
@@ -361,7 +367,9 @@ describe("rank check goto URLs", () => {
 
     await runWorkflow({});
 
-    expect(mocks.resolveGotoUrls).toHaveBeenCalledExactlyOnceWith([gotoUrl(1)]);
+    expect(mocks.resolveGotoUrls).toHaveBeenCalledExactlyOnceWith({
+      gotoUrls: [gotoUrl(1)],
+    });
     expect(mocks.updateSnapshotUrls).toHaveBeenCalledExactlyOnceWith([
       { id: 1, url: "https://example.com/page?id=1" },
     ]);
@@ -383,8 +391,8 @@ describe("rank check goto URLs", () => {
     await runWorkflow({});
 
     expect(mocks.resolveGotoUrls.mock.calls).toEqual([
-      [[gotoUrl(1), gotoUrl(2)]],
-      [[gotoUrl(3)]],
+      [{ gotoUrls: [gotoUrl(1), gotoUrl(2)] }],
+      [{ gotoUrls: [gotoUrl(3)] }],
     ]);
   });
 

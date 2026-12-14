@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DomainService } from "@/server/features/domain/services/DomainService";
+import { DATAFORSEO_QUOTES as quote } from "@/server/mcp/tools/dataforseo-cost-quotes";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { buildProjectMeta } from "@/server/mcp/context";
 import {
@@ -61,8 +62,7 @@ export const getDomainKeywordSuggestionsTool = {
   name: "get_domain_keyword_suggestions",
   config: {
     title: "Get domain keyword opportunities",
-    description:
-      "List the organic keywords a domain ranks for, with position and available metrics. Use it after get_domain_overview for a competitor's or reference domain's keyword opportunities. Costs ~100-300 credits; cached for 12 hours. To filter by rank, search volume, or brand terms, use get_ranked_keywords.",
+    description: `List the organic keywords a domain ranks for, with position and available metrics. Use it after get_domain_overview for a competitor's or reference domain's keyword opportunities. Costs ~${quote.domainKeywordSuggestions} credits; cached for 12 hours. To filter by rank, search volume, or brand terms, use get_ranked_keywords.`,
     inputSchema,
     outputSchema: z.looseObject({
       keywords: z.array(looseObjectOutputSchema),

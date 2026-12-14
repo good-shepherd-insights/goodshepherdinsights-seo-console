@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { BacklinksService } from "@/server/features/backlinks/services/BacklinksService";
+import { DashboardToolRunService } from "@/server/features/dashboard/services/DashboardToolRunService";
+import { DATAFORSEO_QUOTES as quote } from "@/server/mcp/tools/dataforseo-cost-quotes";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { buildProjectMeta } from "@/server/mcp/context";
 import {
@@ -81,8 +83,7 @@ export const getBacklinksOverviewTool = {
   name: "get_backlinks_overview",
   config: {
     title: "Get backlinks overview",
-    description:
-      "Summarize the backlink profile of a domain or page: total backlinks, referring domains, and top referring domains. Bare domains include subdomains by default; pass scope 'domain' to exclude them. Trend data always includes subdomains. Costs ~50 credits for a domain and ~25 for a single page. Self-hosted deployments need the Backlinks API enabled on their DataForSEO account. For the individual links, use get_backlinks_profile.",
+    description: `Summarize the backlink profile of a domain or page: total backlinks, referring domains, and top referring domains. Bare domains include subdomains by default; pass scope 'domain' to exclude them. Trend data always includes subdomains. Costs ~${quote.backlinksOverviewDomain} credits for a domain and ~${quote.backlinksOverviewPage} for a single page. Self-hosted deployments need the Backlinks API enabled on their DataForSEO account. For the individual links, use get_backlinks_profile.`,
     inputSchema,
     outputSchema: z.looseObject({
       target: z.string(),
@@ -127,6 +128,11 @@ export const getBacklinksOverviewTool = {
             spamOptions,
           ),
     ]);
+    // The same dated summary row the app keeps (backlink_snapshots).
+    await DashboardToolRunService.recordBacklinksOverview(
+      args.projectId,
+      overview.overview,
+    );
     const topDomains = refDomains?.rows ?? [];
     const summary = overview.overview.summary;
     const { displayTarget, scope } = overview.overview;

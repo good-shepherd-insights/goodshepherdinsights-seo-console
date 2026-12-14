@@ -2,13 +2,9 @@ import {
   createStartHandler,
   defaultStreamHandler,
 } from "@tanstack/react-start/server";
-import { routeAgentRequest } from "agents";
 import { env as workerEnv } from "cloudflare:workers";
 import { everyApp } from "@every-app/sdk/server";
 import { serveEveryAppRequest } from "@/server/lib/gateway-attribution";
-import { resolveUserContextFromHeaders } from "@/middleware/ensure-user/resolve";
-import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
-import { SamSessionRepository } from "@/server/features/sam/SamSessionRepository";
 import { runScheduledRankChecks } from "@/server/features/rank-tracking/services/scheduledRankChecks";
 import { reconcileStaleAudits } from "@/server/features/audit/services/auditReconciler";
 import { sendFirstAuditEmails } from "@/server/features/audit/services/firstAuditEmails";
@@ -31,10 +27,6 @@ import {
   AUTUMN_WEBHOOK_PATH,
   handleAutumnWebhookRequest,
 } from "@/server/billing/autumn-webhook";
-import {
-  STRIPE_PROJECTS_PATH_PREFIX,
-  handleStripeProjectsRequest,
-} from "@/server/stripe-projects/handler";
 import { sweepDubReferredOrganizations } from "@/server/referrals/dub";
 import { handleOperatorRequest } from "@/server/standalone/admin";
 import { handleImport, isLegacyImportActive } from "@/server/standalone/import";
@@ -91,62 +83,6 @@ async function appFetch(request: Request): Promise<Response> {
 }
 
 const openSeoOAuthProvider = createOpenSeoOAuthProvider(appFetch);
-
-// Authorize a SAM agent connection in the Worker, before it reaches the Durable
-// Object. The DO instance name is the sessionId (set client-side); we resolve
-// the session here and authorize the caller against the session's project via
-// the same canonical project-access check the rest of the app uses, so the DO
-// can trust its `name` and derive org/project/user from the session row.
-// Returning a Response rejects; void lets it through.
-async function authorizeSamChat(
-  request: Request,
-  sessionId: string,
-): Promise<Response | undefined> {
-  let context;
-  try {
-    context = await resolveUserContextFromHeaders(request.headers);
-  } catch {
-    return new Response("Unauthorized", { status: 401 });
-  }
-  const session = await SamSessionRepository.getActiveSession(
-    sessionId,
-    context.userId,
-  );
-  const project = session
-    ? await ProjectRepository.getProjectForOrganization(
-        session.projectId,
-        context.organizationId,
-      )
-    : null;
-  if (!session || !project) {
-    return new Response("Forbidden", { status: 403 });
-  }
-  return undefined;
-}
-
-// The chat DO lives behind /agents/*. Dispatch on the DO binding partyserver
-// resolved for the request (rather than re-parsing the path), and fail closed
-// on anything unrecognized.
-function authorizeChatAgent(
-  request: Request,
-  lobby: { className: string; name: string },
-): Promise<Response | undefined> | Response {
-  if (lobby.className === "SAM_CHAT") {
-    return authorizeSamChat(request, lobby.name);
-  }
-  return new Response("Forbidden", { status: 403 });
-}
-
-// Route /agents/* to the SAM chat DO. Auth happens here (both the WS upgrade
-// and any HTTP message-history fetch), keeping it off the OAuth wrapper and
-// TanStack route guard below.
-async function routeChatAgents(request: Request, env: Env): Promise<Response> {
-  const response = await routeAgentRequest(request, env, {
-    onBeforeConnect: (req, lobby) => authorizeChatAgent(req, lobby),
-    onBeforeRequest: (req, lobby) => authorizeChatAgent(req, lobby),
-  });
-  return response ?? new Response("Not found", { status: 404 });
-}
 
 function fetch(
   request: Request,
@@ -233,19 +169,8 @@ async function handleAppRequest(
     );
   }
 
-  if (pathname.startsWith("/agents/")) {
-    return routeChatAgents(publicRequest, env);
-  }
-
   if (isHostedAuthMode(authMode) && pathname === AUTUMN_WEBHOOK_PATH) {
     return handleAutumnWebhookRequest(publicRequest);
-  }
-
-  if (
-    isHostedAuthMode(authMode) &&
-    pathname.startsWith(STRIPE_PROJECTS_PATH_PREFIX)
-  ) {
-    return handleStripeProjectsRequest(publicRequest);
   }
 
   if (usesBetterAuth(authMode)) {
@@ -275,8 +200,6 @@ async function handleAppRequest(
 export { RankCheckWorkflow } from "./server/workflows/RankCheckWorkflow";
 export { AiVisibilityWorkflow } from "./server/workflows/AiVisibilityWorkflow";
 export { LocalRankWorkflow } from "./server/workflows/LocalRankWorkflow";
-// Durable Object class for the SAM in-app agent (Agents SDK).
-export { SamChatAgent } from "./server/features/sam/SamChatAgent";
 
 // Daily OAuth KV garbage collection; must match a trigger in wrangler.jsonc.
 const MCP_OAUTH_PURGE_CRON = "17 3 * * *";
@@ -325,6 +248,17 @@ export default {
           console.log("[retention] purged unused Google data", purged);
         } catch (err) {
           console.error("[cron] Google data cleanup failed:", err);
+        }
+
+        // Keeps each connected project's Search Console and Analytics
+        // numbers per day, so their history stays in Waypoint.
+        try {
+          const { syncGoogleHistory } =
+            await import("@/server/features/google/googleHistory");
+          const synced = await withPgClient(() => syncGoogleHistory());
+          console.log("[google-history] daily sync", synced);
+        } catch (err) {
+          console.error("[cron] Google history sync failed:", err);
         }
 
         // Self-serve account deletions whose 14-day wait is over.

@@ -8,14 +8,16 @@ import {
   SidebarProvider,
   useSidebar,
 } from "@/client/components/ui/sidebar";
+import { PurchaseDone } from "@/client/features/billing/PurchaseDone";
 import { GscReEngagementModal } from "@/client/features/gsc/GscReEngagementModal";
 import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
 import {
   SamChatListSkeleton,
   SamSidebarPanel,
 } from "@/client/features/sam/SamSidebarPanel";
+import { AskSamButton, SamPanelProvider } from "@/client/features/sam/SamPanel";
 import { getLastProjectId } from "@/client/lib/active-project";
-import { PRODUCT_NAME } from "@/shared/branding";
+import { PRODUCT_WORDMARK } from "@/shared/branding";
 import { AccountMenu } from "./AccountMenu";
 import { NavBalance } from "./NavBalance";
 import { PageScroll } from "./PageScroll";
@@ -62,16 +64,25 @@ export function AuthenticatedAppLayout({
   };
 
   return (
-    <SidebarProvider className="h-[100dvh] min-h-0 overflow-hidden">
-      <SidebarInset className="min-h-0 overflow-hidden">
-        <ShellHeader {...project} />
-        {banner}
-        <ShellBody {...project}>{children}</ShellBody>
-      </SidebarInset>
-      {ready ? (
-        <GscReEngagementModal projectId={shown} suppressed={false} />
-      ) : null}
-    </SidebarProvider>
+    <SamPanelProvider projectId={ready ? shown : null}>
+      {(panel) => (
+        <SidebarProvider className="h-[100dvh] min-h-0 overflow-hidden">
+          <SidebarInset className="min-h-0 overflow-hidden">
+            <ShellHeader {...project} />
+            {banner}
+            <ShellBody {...project} panel={panel}>
+              {children}
+            </ShellBody>
+          </SidebarInset>
+          {ready ? (
+            <>
+              <GscReEngagementModal projectId={shown} suppressed={false} />
+              <PurchaseDone projectId={shown} />
+            </>
+          ) : null}
+        </SidebarProvider>
+      )}
+    </SamPanelProvider>
   );
 }
 
@@ -84,17 +95,24 @@ function ShellHeader(project: ShellProject) {
   const logo = (
     <Link
       to="/"
-      aria-label={`${PRODUCT_NAME}, home`}
-      className="flex size-9 items-center justify-center rounded-[9px] bg-white p-1"
+      aria-label={`${PRODUCT_WORDMARK}, home`}
+      className="flex items-center gap-2.5"
       onClick={close}
     >
-      <BrandIcon className="size-7 object-contain" />
+      <span className="flex size-9 items-center justify-center rounded-[9px] bg-white p-1">
+        <BrandIcon className="size-7 object-contain" />
+      </span>
+      {/* Hidden on narrow phones, where the header also holds Ask SAM, the balance and Menu. */}
+      <span className="hidden text-xl leading-none font-semibold tracking-[-0.035em] text-foreground sm:inline">
+        {PRODUCT_WORDMARK}
+      </span>
     </Link>
   );
   const balance =
     ready && account.hasAccount && account.hasBilling ? (
-      <NavBalance isMobile={isMobile} onNavigate={close} />
+      <NavBalance onNavigate={close} />
     ) : null;
+  const askSam = ready && projectId ? <AskSamButton /> : null;
   if (isMobile) {
     return (
       <header
@@ -111,6 +129,7 @@ function ShellHeader(project: ShellProject) {
       >
         <div className="flex min-h-13 items-center">{logo}</div>
         <div className="flex items-center gap-5">
+          {askSam}
           {balance}
           <button
             type="button"
@@ -148,6 +167,7 @@ function ShellHeader(project: ShellProject) {
         </div>
         {logo}
         <div className="flex items-center justify-end gap-6">
+          {askSam}
           {balance}
           <AccountMenu account={account} />
         </div>
@@ -164,7 +184,8 @@ function ShellBody({
   projectId,
   ready,
   children,
-}: ShellProject & { children: ReactNode }) {
+  panel,
+}: ShellProject & { children: ReactNode; panel: ReactNode }) {
   const { isMobile } = useSidebar();
   const onSam = useLocation({
     select: ({ pathname }) => pathname.includes("/sam"),
@@ -187,6 +208,8 @@ function ShellBody({
         </aside>
       ) : null}
       <PageScroll>{children}</PageScroll>
+      {/* The SAM page is the chat itself. */}
+      {onSam ? null : panel}
     </div>
   );
 }

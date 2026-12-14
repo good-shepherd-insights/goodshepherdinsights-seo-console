@@ -166,10 +166,16 @@ function WebsiteForm({
             </form.Field>
           </CollapsibleContent>
         </Collapsible>
+        <p className="text-sm text-muted-foreground">
+          {
+            "Next, we read your site and search Google for your competitors. This is free."
+          }
+        </p>
         <WizardFooter
           className="mt-4"
           onSkip={onSkip}
-          skipLabel="Skip for now"
+          // No website still goes on: the next step asks about the business.
+          skipLabel="I don’t have a website yet"
           continueAction={
             <form.Subscribe
               selector={(state) => ({

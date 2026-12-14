@@ -39,12 +39,6 @@ for (const entry of manifest.tables)
     command: "rows",
     ...JSON.parse(await readFile(join(directory, entry.file), "utf8")),
   });
-for (const entry of manifest.sam)
-  await command({
-    command: "sam",
-    sessionId: entry.sessionId,
-    ...JSON.parse(await readFile(join(directory, entry.file), "utf8")),
-  });
 for (const entry of manifest.artifacts) {
   const response = await fetch(`${endpoint}?artifact=1`, {
     method: "POST",
@@ -71,23 +65,11 @@ for (const [table, count] of Object.entries(expected))
     throw new Error(
       `Count mismatch for ${table}: expected ${count}, found ${counts[table]}`,
     );
-const conversations = {};
-for (const entry of manifest.sam) {
-  const tables = (conversations[entry.sessionId] ??= {});
-  tables[entry.table] = (tables[entry.table] ?? 0) + entry.count;
-}
-for (const [sessionId, tables] of Object.entries(conversations)) {
-  const actual = await command({ command: "sam-counts", sessionId });
-  for (const [table, count] of Object.entries(tables))
-    if (actual[table] !== count)
-      throw new Error(`Conversation count mismatch: ${sessionId}/${table}`);
-}
 await command({ command: "finish" });
 console.log(
   JSON.stringify(
     {
       databaseRows: expected,
-      conversationRows: manifest.sam.reduce((n, t) => n + t.count, 0),
       artifacts: manifest.artifacts.length,
       omitted: manifest.omitted,
     },
@@ -96,5 +78,5 @@ console.log(
   ),
 );
 console.log(
-  "Import complete. Restart runtime to load conversation histories, then reset the imported account password. Reconnect Google and MCP clients.",
+  "Import complete. Reset the imported account password, then reconnect Google and MCP clients.",
 );

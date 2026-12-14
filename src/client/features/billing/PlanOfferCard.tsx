@@ -51,30 +51,28 @@ export function PlanOfferCard({
           </div>
         </div>
 
+        <ul className="space-y-3 text-sm">
+          {PLAN_FEATURES.map((item) => (
+            <li key={item} className="flex gap-2.5">
+              <Check
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0 text-primary"
+              />
+              {item}
+            </li>
+          ))}
+        </ul>
+
         <div className="mt-auto">{children}</div>
       </CardContent>
     </Card>
   );
 }
 
-/** What every plan shares, under the cards. */
+/** The guarantee, under the card. */
 export function PlanDetails() {
   return (
-    <div className="grid gap-x-14 gap-y-7 border-t border-border pt-7 md:grid-cols-2">
-      <section className="space-y-3.5">
-        <h2 className="text-lg font-medium">Every plan includes</h2>
-        <ul className="space-y-3">
-          {PLAN_FEATURES.map((item) => (
-            <li key={item} className="flex gap-2.5">
-              <Check
-                aria-hidden
-                className="mt-1 size-4 shrink-0 text-primary"
-              />
-              {item}
-            </li>
-          ))}
-        </ul>
-      </section>
+    <div className="mx-auto max-w-md border-t border-border pt-7">
       <section className="space-y-3">
         <h2 className="text-lg font-medium">30-day money-back guarantee</h2>
         <p>

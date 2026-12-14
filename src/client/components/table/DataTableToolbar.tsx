@@ -4,6 +4,26 @@ import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Tabs, TabsList } from "@/client/components/ui/tabs";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
+
+/** Analyze with SAM for a table's card: the button joins the actions, the insight goes under the row. */
+function useTableSam(sam: string | undefined, actions: ReactNode) {
+  const analyze = useAnalyzeWithSam(sam ?? "");
+  const button = sam ? analyze.button : null;
+  return {
+    actions:
+      button || actions ? (
+        <>
+          {button}
+          {actions}
+        </>
+      ) : null,
+    insight:
+      sam && analyze.insight ? (
+        <div className="px-4 py-3">{analyze.insight}</div>
+      ) : null,
+  };
+}
 
 // The parts above a `DataTable`: a tab row, a toolbar row and a collapsible
 // filter panel. The page owns the filter values and the open state.
@@ -15,52 +35,76 @@ import { Tabs, TabsList } from "@/client/components/ui/tabs";
 export function DataTableTabs({
   value,
   onValueChange,
-  actions,
+  actions: ownActions,
   description,
+  sam,
   children,
 }: {
   value: string;
   onValueChange: (value: string) => void;
   actions?: ReactNode;
+  /** The card's name for Analyze with SAM, shown top right with the actions. */
+  sam?: string;
   /** A short note about the active tab, under the tabs. */
   description?: ReactNode;
   children: ReactNode;
 }) {
+  const { actions, insight } = useTableSam(sam, ownActions);
   return (
-    <div className="space-y-3 border-b border-border px-4 pt-3 pb-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs value={value} onValueChange={onValueChange}>
-          <TabsList
-            variant="line"
-            className="h-auto! flex-wrap justify-start *:flex-none"
-          >
-            {children}
-          </TabsList>
-        </Tabs>
-        {actions}
+    <>
+      <div className="space-y-3 border-b border-border px-4 pt-3 pb-4">
+        {/* Narrow, the actions sit above the tabs, still on the right. */}
+        <div className="flex flex-col-reverse gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <Tabs value={value} onValueChange={onValueChange}>
+            <TabsList
+              variant="line"
+              className="h-auto! flex-wrap justify-start *:flex-none"
+            >
+              {children}
+            </TabsList>
+          </Tabs>
+          {actions ? (
+            <div className="flex flex-wrap items-center justify-end gap-2 self-end lg:self-auto">
+              {actions}
+            </div>
+          ) : null}
+        </div>
+        {description ? (
+          <div className="text-sm text-muted-foreground">{description}</div>
+        ) : null}
       </div>
-      {description ? (
-        <div className="text-sm text-muted-foreground">{description}</div>
-      ) : null}
-    </div>
+      {insight}
+    </>
   );
 }
 
 /** Filter controls on the left, actions such as `ExportMenu` on the right. */
 export function DataTableToolbar({
   children,
-  actions,
+  actions: ownActions,
+  sam,
 }: {
   children?: ReactNode;
   actions?: ReactNode;
+  /** The card's name for Analyze with SAM, shown top right with the actions. */
+  sam?: string;
 }) {
+  const { actions, insight } = useTableSam(sam, ownActions);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
-      {actions ? (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
-      ) : null}
-    </div>
+    <>
+      {/* The title keeps room to read; actions wrap, then drop below it. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
+        <div className="flex min-w-[min(100%,14rem)] flex-1 flex-wrap items-center gap-2">
+          {children}
+        </div>
+        {actions ? (
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            {actions}
+          </div>
+        ) : null}
+      </div>
+      {insight}
+    </>
   );
 }
 

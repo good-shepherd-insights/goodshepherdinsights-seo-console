@@ -19,6 +19,10 @@ vi.mock("@/serverFunctions/ga4", () => ({
   disconnectGa4: vi.fn(),
 }));
 vi.mock("@/serverFunctions/projects", () => ({ getProjects: vi.fn() }));
+// The cards' "Analyze with SAM" needs the router; these tests render without one.
+vi.mock("@/client/features/sam/SamInsight", () => ({
+  useAnalyzeWithSam: () => ({ button: null, insight: null, ask: () => {} }),
+}));
 vi.mock("@/serverFunctions/googleAccounts", () => ({
   getGoogleAccountRemovalImpact: vi.fn(),
   removeGoogleAccount: vi.fn(),
@@ -166,7 +170,7 @@ describe("Search Console website setup guidance", () => {
       expect(html).toContain("We couldn’t find your website");
       expect(html).toContain("owner@example.com");
       expect(html).not.toContain("Choose property");
-      expect(html).toContain("/blogs/google-search-console-setup");
+      expect(html).not.toContain("openseo.so");
       expect(html).toContain("Refresh");
       expect(html).toContain("Use a different Google account");
       if (surface === "onboarding") expect(html).toContain("Skip for now");

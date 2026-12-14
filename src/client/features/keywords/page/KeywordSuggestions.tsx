@@ -5,7 +5,8 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { ChevronRight, Lightbulb, Search, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { SuggestedSearches } from "@/client/components/SuggestedSearches";
 import { EmptyState } from "@/client/components/EmptyState";
 import { QueryError } from "@/client/components/QueryState";
 import { Button } from "@/client/components/ui/button";
@@ -52,14 +53,27 @@ export function KeywordSuggestions({
   afterRecentSearches: boolean;
 }) {
   return (
-    <section
-      aria-label="Suggested searches"
-      className={afterRecentSearches ? "space-y-2 pt-6" : "space-y-2 pt-2"}
+    <SuggestedSearches
+      items={suggestions.map((suggestion) => ({
+        key: suggestion.keyword,
+        label: suggestion.keyword,
+        note: REASON_NOTES[suggestion.reason],
+      }))}
+      renderLink={(item, props) => (
+        <Link
+          from="/p/$projectId/keywords"
+          to="/p/$projectId/keywords"
+          params={{ projectId }}
+          search={{
+            q: item.label,
+            grp: groupKeywords ? true : undefined,
+          }}
+          replace
+          {...props}
+        />
+      )}
+      afterRecentSearches={afterRecentSearches}
     >
-      <h2 className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Lightbulb className="size-4" aria-hidden />
-        Suggested searches
-      </h2>
       {query.isError ? (
         <QueryError
           error={query.error}
@@ -68,51 +82,10 @@ export function KeywordSuggestions({
           isRetrying={query.isFetching}
           variant="inline"
         />
-      ) : (
-        <>
-          {suggestions.length > 0 ? (
-            // The same grid as Recent searches; each whole tile runs the search.
-            <ul className="grid gap-2 md:grid-cols-2">
-              {suggestions.map((suggestion) => (
-                <li key={suggestion.keyword}>
-                  <Link
-                    from="/p/$projectId/keywords"
-                    to="/p/$projectId/keywords"
-                    params={{ projectId }}
-                    search={{
-                      q: suggestion.keyword,
-                      grp: groupKeywords ? true : undefined,
-                    }}
-                    replace
-                    className="group flex min-w-0 items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <Search
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1 font-medium break-words">
-                      {suggestion.keyword}
-                    </span>
-                    {REASON_NOTES[suggestion.reason] ? (
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {REASON_NOTES[suggestion.reason]}
-                      </span>
-                    ) : null}
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
-                      aria-hidden
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {query.data?.canGenerate ? (
-            <GenerateSuggestions projectId={projectId} />
-          ) : null}
-        </>
-      )}
-    </section>
+      ) : query.data?.canGenerate ? (
+        <GenerateSuggestions projectId={projectId} />
+      ) : null}
+    </SuggestedSearches>
   );
 }
 

@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { load } from "cheerio";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardSetupAction } from "./DashboardSetupAction";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -66,6 +66,17 @@ function renderSkillsStep({
 }
 
 describe("DashboardSetupAction skills step", () => {
+  // The project routes render client-only (ssr: false), so the prompt reads
+  // the instance origin from window; this server render needs one.
+  beforeEach(() => {
+    vi.stubGlobal("window", {
+      location: { origin: "https://seo.example.com" },
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it.each([
     {
       webChat: "chatgpt" as const,
@@ -94,7 +105,7 @@ describe("DashboardSetupAction skills step", () => {
       const href = openLink.attr("href") ?? "";
       expect(href.startsWith(urlPrefix)).toBe(true);
       const prompt = decodeURIComponent(href.slice(urlPrefix.length));
-      expect(prompt).toContain("https://openseo.so/docs/skills/setup");
+      expect(prompt).toContain("https://seo.example.com/skills/index.md");
       expect(prompt).toContain("example.com");
 
       expect($.text()).not.toContain(otherLabel);
@@ -111,7 +122,9 @@ describe("DashboardSetupAction skills step", () => {
       const $ = renderSkillsStep({ webChats, domain: null });
       expect($("a[target='_blank']")).toHaveLength(0);
       expect($.text()).toContain("Copy prompt");
-      expect($("pre").text()).toContain("https://openseo.so/docs/skills/setup");
+      expect($("pre").text()).toContain(
+        "https://seo.example.com/skills/index.md",
+      );
     },
   );
 });

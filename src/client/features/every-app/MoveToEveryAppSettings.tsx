@@ -238,7 +238,6 @@ function MoveSteps({
 
 const PHASE_LABELS: Record<MovePhase, string> = {
   [MovePhase.Data]: "Moving projects and history",
-  [MovePhase.Chats]: "Moving SAM chats",
   [MovePhase.Files]: "Moving audit and export files",
 };
 

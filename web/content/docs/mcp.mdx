@@ -15,7 +15,7 @@ For other clients, the hosted MCP server URL is:
 https://app.openseo.so/mcp
 ```
 
-The first connection sends you through OpenSEO login. After authorization, your MCP client can call OpenSEO tools with the project context and account scopes you approved. For headless environments and CI, [connect with an API key](#connect-with-an-api-key) instead.
+The first connection sends you through OpenSEO login. After authorization, your MCP client can call OpenSEO tools with the project context and account scopes you approved.
 
 For the most current setup UI and a copyable endpoint, open [Agent setup in OpenSEO](https://app.openseo.so/ai).
 
@@ -32,7 +32,7 @@ No account yet? Try the [free SEO tools](/tools).
 | Codex in the ChatGPT desktop app or the CLI | [Codex guide](/docs/codex-plugin): the plugin, or MCP only |
 | Cursor | [Below](#cursor) |
 | Hermes or Grok Bot | Agent setup: [Hermes](/docs/agent-setup#hermes), [Grok Bot](/docs/agent-setup#grok-bot) |
-| Any other MCP client | Add the server URL above and approve the login, or [connect with an API key](#connect-with-an-api-key) |
+| Any other MCP client | Add the server URL above and approve the login |
 
 ## Cursor
 
@@ -52,45 +52,9 @@ No account yet? Try the [free SEO tools](/tools).
 
 4. Approve the OpenSEO login when prompted.
 
-## Connect with an API key
-
-Use an API key in headless environments, CI, or clients where OAuth is inconvenient. API keys are personal: anything an agent does with your key acts as you in the workspace that was active when you created it.
-
-In the [OpenSEO app](https://app.openseo.so/settings), open **Settings -> API keys**, create a key, and copy it when it appears. It won't be shown again.
-
-For Claude Code, run:
-
-```bash
-claude mcp add --transport http --scope user openseo https://app.openseo.so/mcp --header "Authorization: Bearer oseo_YOUR_KEY"
-```
-
-For Cursor, add `headers` to the server entry in `mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "openseo": {
-      "url": "https://app.openseo.so/mcp",
-      "headers": {
-        "Authorization": "Bearer oseo_YOUR_KEY"
-      }
-    }
-  }
-}
-```
-
-For Codex CLI, put the key in an environment variable and reference it:
-
-```bash
-export OPENSEO_API_KEY=oseo_YOUR_KEY
-codex mcp add openseo --url https://app.openseo.so/mcp --bearer-token-env-var OPENSEO_API_KEY
-```
-
-Any other client that supports custom HTTP headers can send `Authorization: Bearer oseo_YOUR_KEY` or `x-api-key: oseo_YOUR_KEY`.
-
 ## Workspaces and revoking access
 
-An OAuth connection or API key is tied to the workspace that was active when you authorized or created it. To use OpenSEO in another workspace, connect again and pick that workspace on the authorization page, or switch to it in the app before creating a key. To disconnect an agent, open [Settings](https://app.openseo.so/settings) and choose **Disconnect** under **Connected agents**. To revoke a key, choose **Revoke key** under **API keys**. A disconnected agent has to sign in again before it can call OpenSEO.
+An OAuth connection is tied to the workspace that was active when you authorized it. To use OpenSEO in another workspace, connect again and pick that workspace on the authorization page. To disconnect an agent, open [Settings](https://app.openseo.so/settings) and choose **Disconnect** under **Connected agents**. A disconnected agent has to sign in again before it can call OpenSEO.
 
 ## Available tools
 

@@ -40,7 +40,7 @@ const prose = (
 });
 
 /** In the order they are asked. The country always has a value, so is never asked. */
-export const TEXT_QUESTIONS: TextQuestion[] = [
+const TEXT_QUESTIONS: TextQuestion[] = [
   {
     id: "website",
     kind: "line",
@@ -57,7 +57,7 @@ export const TEXT_QUESTIONS: TextQuestion[] = [
   ),
   prose(
     "current_goal",
-    "What you’re pushing for right now, and by when.",
+    "Pick all that apply.",
     "e.g. Double organic signups by Q4.",
   ),
   {

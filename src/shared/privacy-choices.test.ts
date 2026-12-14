@@ -34,7 +34,7 @@ describe("privacy choices", () => {
   });
 
   it("lets Global Privacy Control override a saved advertising choice", () => {
-    const saved = readPrivacyCookie("other=1; openseo_privacy=a1.d1.m2");
+    const saved = readPrivacyCookie("other=1; mi_privacy=a1.d1.m2");
     expect(
       effectivePrivacyChoices({
         saved,
@@ -51,16 +51,16 @@ describe("privacy choices", () => {
         optIn: true,
         globalPrivacyControl: false,
       });
-    expect(readPrivacyCookie("openseo_privacy=a1.d1.m1")?.advertising).toBe(
+    expect(readPrivacyCookie("mi_privacy=a1.d1.m1")?.advertising).toBe(
       undefined,
     );
-    expect(choices("openseo_privacy=a1.d1.m1").advertising).toBe(false);
-    expect(choices("openseo_privacy=a1.d1.m0").advertising).toBe(false);
-    expect(choices("openseo_privacy=a1.d1.m2").advertising).toBe(true);
+    expect(choices("mi_privacy=a1.d1.m1").advertising).toBe(false);
+    expect(choices("mi_privacy=a1.d1.m0").advertising).toBe(false);
+    expect(choices("mi_privacy=a1.d1.m2").advertising).toBe(true);
   });
 
   it("applies the region default to Meta in a cookie saved before that choice existed", () => {
-    const saved = readPrivacyCookie("openseo_privacy=a1.d1");
+    const saved = readPrivacyCookie("mi_privacy=a1.d1");
     expect(
       effectivePrivacyChoices({
         saved,

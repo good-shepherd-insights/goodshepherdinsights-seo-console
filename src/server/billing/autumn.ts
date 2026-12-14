@@ -48,6 +48,8 @@ export const autumn = {
     loadAutumn().then((client) => client.check(...args)),
   track: (...args: Parameters<Autumn["track"]>) =>
     loadAutumn().then((client) => client.track(...args)),
+  trackTokens: (...args: Parameters<Autumn["trackTokens"]>) =>
+    loadAutumn().then((client) => client.trackTokens(...args)),
   customers: {
     getOrCreate: (...args: Parameters<Autumn["customers"]["getOrCreate"]>) =>
       loadAutumn().then((client) => client.customers.getOrCreate(...args)),
@@ -59,6 +61,8 @@ export const autumn = {
       loadAutumn().then((client) => client.customers.delete(...args)),
   },
   events: {
+    list: (...args: Parameters<Autumn["events"]["list"]>) =>
+      loadAutumn().then((client) => client.events.list(...args)),
     aggregate: (...args: Parameters<Autumn["events"]["aggregate"]>) =>
       loadAutumn().then((client) => client.events.aggregate(...args)),
   },

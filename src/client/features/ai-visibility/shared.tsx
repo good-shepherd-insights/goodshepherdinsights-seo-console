@@ -208,15 +208,6 @@ export function aiRate(count: number, eligible: number) {
   return eligible ? `${Math.round((count / eligible) * 100)}%` : "—";
 }
 
-export function aiMoney(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: value > 0 && value < 1 ? 4 : 2,
-  }).format(value);
-}
-
 export function AiRunStatus({ run }: { run: AiRun }) {
   const pending = run.status === "running" || run.status === "queued";
   return (

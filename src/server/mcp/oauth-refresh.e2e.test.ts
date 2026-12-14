@@ -53,6 +53,13 @@ vi.mock("@/server/lib/posthog", () => ({
   captureServerEvent: () => Promise.resolve(),
 }));
 
+vi.mock("@/server/mcp/agent-sign-ins", () => ({
+  AgentSignIns: {
+    recordAgentSignIn: () => Promise.resolve(),
+    recordAgentTokens: () => Promise.resolve(),
+  },
+}));
+
 // The API side of the provider: echo the decrypted grant props back so tests
 // can assert what a tool call would actually see after each token exchange.
 vi.mock("@/server/mcp/transport", () => ({
@@ -275,7 +282,7 @@ describe("Codex-style OAuth token refresh (real workers-oauth-provider)", () => 
       .parse(await expired.json());
     expect(body.error).toBe("invalid_grant");
     expect(body.error_description).toContain(
-      "https://openseo.so/docs/agent-setup",
+      "https://seo.marylandinsights.com/ai",
     );
   });
 

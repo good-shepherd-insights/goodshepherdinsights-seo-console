@@ -1,11 +1,13 @@
 import { useCallback, useMemo } from "react";
 import { ErrorState } from "@/client/components/ErrorState";
+import { isNotSaved, RunButton } from "@/client/components/SavedResult";
 import { FormDialog } from "@/client/components/FormDialog";
 import { BackButton, PageHeader } from "@/client/components/PageHeader";
 import { Button } from "@/client/components/ui/button";
 import { InsufficientCreditsError } from "@/client/features/billing/InsufficientCreditsError";
 import { getErrorCode } from "@/client/lib/error-messages";
 import { formatLocationLabel } from "@/shared/keyword-locations";
+import { useKeywordArea } from "@/client/features/keywords/hooks/useKeywordArea";
 import { useKeywordResearchController } from "@/client/features/keywords/state/useKeywordResearchController";
 import type {
   KeywordResearchControllerInput,
@@ -53,6 +55,8 @@ export function KeywordResearchPage(input: Props) {
       projectId,
       locationCode: input.locationCode,
     });
+
+  const area = useKeywordArea(projectId).data;
 
   const navigateToKeywordInput = useCallback(
     (tabInput: KeywordSearchTabInput | null) => {
@@ -182,15 +186,25 @@ export function KeywordResearchPage(input: Props) {
         : {
             ...input,
             locationCode,
-            displayedLocationCode,
+            // A new search starts in the project's last area (or the
+            // business's state). Only without a search in the address, so it
+            // never changes what a paid query asks for.
+            ...(urlInput || !area
+              ? { displayedLocationCode }
+              : {
+                  displayedLocationCode: area.locationCode,
+                  locationName: area.locationName ?? undefined,
+                }),
             setPreferredLocationCode,
           },
     [
       activeTab,
+      area,
       input,
       displayedLocationCode,
       locationCode,
       setPreferredLocationCode,
+      urlInput,
     ],
   );
   const controller = useKeywordResearchController({
@@ -287,7 +301,9 @@ function ResearchErrorCard({
 
   return (
     <div className="mx-auto w-full max-w-xl pt-1">
-      {errorCode === "INSUFFICIENT_CREDITS" ? (
+      {isNotSaved(controller.researchMutationError) ? (
+        <RunButton queryKeys={[["keywordResearch"]]} />
+      ) : errorCode === "INSUFFICIENT_CREDITS" ? (
         <InsufficientCreditsError />
       ) : (
         <ErrorState

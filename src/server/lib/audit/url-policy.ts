@@ -2,6 +2,7 @@ import { AppError } from "@/server/lib/errors";
 import { crawlTargetBlocked, urlInvalid } from "@/shared/errors";
 import { publicFetch } from "@/server/lib/public-fetch";
 import type { CrawlerAccess } from "@/shared/crawler-access";
+import { isUrlWithinPathPrefix } from "@/shared/audit-scope";
 import { auditRequestHeaders } from "@/server/lib/audit/web-bot-auth";
 
 const BLOCKED_HOSTS = new Set([
@@ -167,6 +168,27 @@ async function resolveAddressRecords(
   ).map((answer) => normalizeHost(answer.data));
 }
 
+/**
+ * False only when DNS says the name doesn't exist (NXDOMAIN). Any other
+ * answer, or a failed lookup, counts as existing: callers just explain errors.
+ */
+export async function hostnameExists(hostname: string): Promise<boolean> {
+  try {
+    const response = await fetch(
+      `${DOH_ENDPOINT}?name=${encodeURIComponent(normalizeHost(hostname))}&type=A`,
+      {
+        headers: { Accept: "application/dns-json" },
+        signal: AbortSignal.timeout(2_500),
+      },
+    );
+    if (!response.ok) return true;
+    const body: DnsJsonResponse = await response.json();
+    return body.Status !== 3;
+  } catch {
+    return true;
+  }
+}
+
 async function hostnameResolvesToBlockedAddress(
   hostname: string,
 ): Promise<boolean> {
@@ -277,6 +299,7 @@ const START_URL_PROBE_TIMEOUT_MS = 10_000;
 export async function resolveStartUrlRedirects(
   startUrl: string,
   access?: CrawlerAccess | null,
+  pathPrefix?: string,
 ): Promise<{ url: string; poweredBy: string | null }> {
   let current = startUrl;
   for (let hop = 0; hop < START_URL_REDIRECT_HOPS; hop++) {
@@ -304,6 +327,12 @@ export async function resolveStartUrlRedirects(
       next = new URL(location, current);
     } catch {
       return { url: current, poweredBy: null };
+    }
+    // Keep a subfolder crawl inside its selected prefix: follow host or
+    // trailing-slash canonicalization inside the folder, but stop before
+    // crossing out of it (e.g. /microsite/ -> /login/ or /).
+    if (pathPrefix && !isUrlWithinPathPrefix(next.toString(), pathPrefix)) {
+      return { url: current, poweredBy: response.headers.get("powered-by") };
     }
     current = await normalizeAndValidateStartUrl(next.toString());
   }

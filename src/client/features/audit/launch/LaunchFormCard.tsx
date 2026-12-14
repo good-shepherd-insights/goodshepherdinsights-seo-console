@@ -15,7 +15,12 @@ import {
   FieldLabel,
 } from "@/client/components/ui/field";
 import { Input } from "@/client/components/ui/input";
+import { ResearchScopeSelect } from "@/client/components/ResearchScopeSelect";
 import { InsufficientCreditsError } from "@/client/features/billing/InsufficientCreditsError";
+import {
+  SuggestionChips,
+  useSiteSuggestions,
+} from "@/client/features/projects/contextSuggestions";
 import { Switch } from "@/client/components/ui/switch";
 import {
   clampMaxPagesInput,
@@ -30,10 +35,16 @@ import {
 } from "@/lib/auth-mode";
 import { PAID_MAX_AUDIT_PAGES } from "@/shared/audit-limits";
 import { renderingEstimateText } from "@/shared/audit-rendering";
+import {
+  AUDIT_CRAWL_SCOPES,
+  auditCrawlScopeSchema,
+} from "@/shared/audit-scope";
 import { SUBSCRIBE_ROUTE } from "@/shared/billing";
 
+type Controller = ReturnType<typeof useLaunchController>;
+
 type Props = {
-  launchForm: ReturnType<typeof useLaunchController>["launchForm"];
+  launchForm: Controller["launchForm"];
   commitMaxPagesInput: () => number;
   maxPagesLimit: number;
   canRenderJavaScript?: boolean;
@@ -41,12 +52,20 @@ type Props = {
 };
 
 export function LaunchFormCard({
+  projectId,
   commitMaxPagesInput,
   launchForm,
+  syncScopeForUrl,
+  setScope,
   maxPagesLimit,
   canRenderJavaScript,
   outOfCredits,
-}: Props) {
+}: Props & {
+  projectId: string;
+  syncScopeForUrl: Controller["syncScopeForUrl"];
+  setScope: Controller["setScope"];
+}) {
+  const { domain } = useSiteSuggestions(projectId);
   return (
     <Card>
       <CardHeader>
@@ -68,7 +87,7 @@ export function LaunchFormCard({
 
               return (
                 <Input
-                  className="lg:col-span-9"
+                  className="lg:col-span-7"
                   aria-label="Site URL"
                   aria-invalid={urlError ? true : undefined}
                   placeholder="https://example.com"
@@ -76,6 +95,7 @@ export function LaunchFormCard({
                   onBlur={field.handleBlur}
                   onChange={(event) => {
                     field.handleChange(event.target.value);
+                    syncScopeForUrl(event.target.value);
                     if (launchForm.state.errorMap.onSubmit) {
                       launchForm.setErrorMap({ onSubmit: undefined });
                     }
@@ -83,6 +103,21 @@ export function LaunchFormCard({
                 />
               );
             }}
+          </launchForm.Field>
+
+          <launchForm.Field name="scope">
+            {(field) => (
+              <ResearchScopeSelect
+                className="w-full lg:col-span-2"
+                aria-label="Crawl scope"
+                scopes={AUDIT_CRAWL_SCOPES}
+                value={field.state.value}
+                onChange={(scope) => {
+                  const parsed = auditCrawlScopeSchema.safeParse(scope);
+                  if (parsed.success) setScope(parsed.data);
+                }}
+              />
+            )}
           </launchForm.Field>
 
           <launchForm.Subscribe selector={(state) => state.isSubmitting}>
@@ -95,6 +130,22 @@ export function LaunchFormCard({
                 {isSubmitting ? "Starting..." : "Start Audit"}
               </Button>
             )}
+          </launchForm.Subscribe>
+
+          <launchForm.Subscribe selector={(state) => state.values.url}>
+            {(url) =>
+              domain && url !== `https://${domain}` ? (
+                <div className="lg:col-span-12">
+                  <SuggestionChips
+                    items={[`https://${domain}`]}
+                    onPick={(site) => {
+                      launchForm.setFieldValue("url", site);
+                      syncScopeForUrl(site);
+                    }}
+                  />
+                </div>
+              ) : null
+            }
           </launchForm.Subscribe>
 
           <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:col-span-12 lg:items-start">

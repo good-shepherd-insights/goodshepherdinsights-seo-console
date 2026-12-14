@@ -28,9 +28,7 @@ export function GoogleConnectedState({
           {property || detail}
         </p>
         {detail ? (
-          <p className="mt-1 text-xs text-muted-foreground">
-            ID {detail.replace(/^properties\//, "")}
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
         ) : null}
         {email ? (
           <p className="mt-1 break-all text-sm text-muted-foreground">

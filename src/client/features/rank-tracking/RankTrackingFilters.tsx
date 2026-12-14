@@ -160,7 +160,7 @@ export function DomainListFilterBar({
           </Label>
           <Input
             id={`${id}-search`}
-            placeholder="Domain or website"
+            placeholder="Domain or city"
             value={filters.query}
             onChange={(event) =>
               onChange({ ...filters, query: event.target.value })

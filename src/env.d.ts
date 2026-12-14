@@ -16,9 +16,6 @@ declare namespace Cloudflare {
     BROWSER_RUN_API_TOKEN?: string;
     OAUTH_KV: KVNamespace;
 
-    // Durable Object backing the SAM in-app agent (see wrangler.jsonc).
-    SAM_CHAT: DurableObjectNamespace;
-
     // Durable Object holding per-audit crawl scratch state (frontier, link
     // edges, page mirror). Bound ONLY in the open-seo-audit aux worker;
     // untyped here — getAuditScratchpad narrows the stub.
@@ -71,9 +68,6 @@ declare namespace Cloudflare {
     // Private Ed25519 JWK that signs site audit requests (Web Bot Auth). Hosted
     // only; unset sends unsigned requests.
     WEB_BOT_AUTH_JWK?: string;
-    // Stripe App signing secret that authenticates Stripe Projects
-    // provisioning requests (hosted only). Unset turns the provider off.
-    STRIPE_PROJECTS_SIGNING_SECRET?: string;
     DATABASE_PROVIDER?: "d1" | "postgres";
     HYPERDRIVE?: {
       connectionString: string;
@@ -113,6 +107,16 @@ declare namespace Cloudflare {
     // tokens server-side; site key is public and inlined into the client build.
     TURNSTILE_SECRET_KEY?: string;
     TURNSTILE_SITE_KEY?: string;
+
+    // Openfort embedded wallets (hosted only). The publishable keys are
+    // public and inlined into the client build; the Shield secret and the
+    // encryption share stay on the server, for automatic wallet recovery.
+    OPENFORT_PUBLISHABLE_KEY?: string;
+    SHIELD_PUBLISHABLE_KEY?: string;
+    SHIELD_SECRET_KEY?: string;
+    SHIELD_ENCRYPTION_SHARE?: string;
+    // Where x402 pay-as-you-go payments go; unset turns pay-as-you-go off.
+    X402_PAY_TO?: string;
 
     // DataForSEO API Basic auth value (base64 of login:password)
     DATAFORSEO_API_KEY: string;
@@ -159,6 +163,8 @@ interface ImportMetaEnv {
   readonly POSTHOG_PUBLIC_KEY?: string;
   readonly POSTHOG_HOST?: string;
   readonly TURNSTILE_SITE_KEY?: string;
+  readonly OPENFORT_PUBLISHABLE_KEY?: string;
+  readonly SHIELD_PUBLISHABLE_KEY?: string;
   readonly OPENAI_SIWC_CLIENT_ID?: string;
   readonly VITE_E2E_DOMAIN_FIXTURES?: string;
   readonly VITE_E2E_KEYWORD_FIXTURES?: string;

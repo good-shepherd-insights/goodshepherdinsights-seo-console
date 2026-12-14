@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { Info, RotateCcw } from "lucide-react";
+import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import { DataTableFilterToggle } from "@/client/components/table/DataTableToolbar";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
@@ -11,6 +12,11 @@ import {
   SelectValue,
 } from "@/client/components/ui/select";
 import { Spinner } from "@/client/components/ui/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/client/components/ui/tooltip";
 import type { Report } from "@/client/features/search-performance/SearchPerformanceColumns";
 import { DateRangeSelect } from "@/client/features/search-performance/SearchPerformanceSelects";
 import {
@@ -18,8 +24,13 @@ import {
   type GscBrandedClassification,
 } from "@/shared/gsc";
 import {
+  effectiveSearchScope,
   GSC_DEVICES,
   SEARCH_PERFORMANCE_TYPES,
+  searchSupportsDevice,
+  searchSupportsQueries,
+  searchTypeSupportsGenerativeAi,
+  type SearchPerformanceScope,
   type SearchPerformanceDevice,
   type SearchPerformanceSearch,
   type SearchPerformanceType,
@@ -30,6 +41,7 @@ const ALL = "ALL";
 
 const TYPE_LABELS: Record<SearchPerformanceType, string> = {
   web: "Web search",
+  webMultimodal: "Multimodal",
   discover: "Discover",
   googleNews: "Google News",
 };
@@ -52,6 +64,14 @@ const BRAND_ITEMS = [
     value,
     label: BRAND_LABELS[value],
   })),
+];
+const SCOPE_ITEMS: {
+  value: SearchPerformanceScope;
+  icon: null;
+  label: string;
+}[] = [
+  { value: "overall", icon: null, label: "All search" },
+  { value: "generativeAi", icon: null, label: "AI search" },
 ];
 const DEVICE_ITEMS = [
   { value: ALL, label: "All devices" },
@@ -119,8 +139,10 @@ export function SearchPerformanceFilterBar({
   const [open, setOpen] = useState(defaultOpen);
   const type = search.type ?? "web";
   const isWeb = type === "web";
-  const device = type === "discover" ? undefined : search.device;
-  const brand = isWeb && !search.queryText ? search.brand : undefined;
+  const scope = effectiveSearchScope(type, search.scope);
+  const hasQueries = searchSupportsQueries(type, scope);
+  const device = searchSupportsDevice(type) ? search.device : undefined;
+  const brand = hasQueries && !search.queryText ? search.brand : undefined;
   const countries = report?.countries ?? [];
   // Google doesn't split this property's queries by brand.
   const brandUnavailable =
@@ -166,6 +188,36 @@ export function SearchPerformanceFilterBar({
           onChange={(range) => apply({ range })}
           triggerClassName="w-36"
         />
+        <div className="hidden h-6 w-px bg-border sm:block" />
+        <SegmentedToggle
+          showLabels
+          items={SCOPE_ITEMS}
+          value={scope}
+          disabled={!searchTypeSupportsGenerativeAi(type)}
+          onChange={(next) =>
+            apply({
+              scope: next === "overall" ? undefined : next,
+              tab: undefined,
+            })
+          }
+        />
+        <Tooltip>
+          <TooltipTrigger
+            delay={150}
+            render={
+              <span
+                className="inline-flex text-muted-foreground"
+                aria-label="About AI search"
+              />
+            }
+          >
+            <Info className="size-3.5" />
+          </TooltipTrigger>
+          <TooltipContent>
+            Results from Google AI Overviews &amp; AI Mode, without a query or
+            position
+          </TooltipContent>
+        </Tooltip>
         {isFetching ? (
           <Spinner className="size-4 text-muted-foreground" />
         ) : null}
@@ -207,7 +259,7 @@ export function SearchPerformanceFilterBar({
                 if (next && next !== type) applyType(next);
               }}
             />
-            {type === "discover" ? null : (
+            {!searchSupportsDevice(type) ? null : (
               <FilterSelect
                 label="Device"
                 items={DEVICE_ITEMS}
@@ -227,7 +279,7 @@ export function SearchPerformanceFilterBar({
             />
             {/* Hidden where Google doesn't split the property's queries,
                 unless a brand from the URL still needs clearing. */}
-            {isWeb && (brand || !brandUnavailable) ? (
+            {hasQueries && (brand || !brandUnavailable) ? (
               <FilterSelect
                 label="Branded"
                 items={BRAND_ITEMS}

@@ -1,23 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DASHBOARD_MCP_URL } from "@/shared/branding";
 import { QueryState } from "@/client/components/QueryState";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { revalidateLogic } from "@tanstack/react-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ConfirmDialog } from "@/client/components/ConfirmDialog";
+import { FormDialog } from "@/client/components/FormDialog";
 import { SectionHeader } from "@/client/components/PageHeader";
 import { useAppForm } from "@/client/components/form/useAppForm";
 import { Button } from "@/client/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/client/components/ui/dialog";
 import { RowActionsMenu } from "@/client/components/RowActionsMenu";
 import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
 import {
@@ -29,42 +21,42 @@ import {
   TableHeader,
   TableRow,
 } from "@/client/components/ui/table";
-import { CopyButton } from "@/client/components/CopyButton";
 import { useOrganizations } from "@/client/features/settings/useOrganizations";
+import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { authClient } from "@/lib/auth-client";
 
-// Better Auth rejects longer names with INVALID_NAME_LENGTH.
-const MAX_KEY_NAME_LENGTH = 32;
-
-const createKeySchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
-});
+import {
+  CreateApiKeyDialog,
+  MAX_KEY_NAME_LENGTH,
+  nameSchema,
+} from "@/client/features/settings/CreateApiKeyDialog";
 
 // Stamped server-side when the key is created (see the /api-key/create hook
 // in lib/auth.ts). Older keys were backfilled; only keys whose user had no
-// organization at the time have none.
+// organization at the time have none. projectId is set on keys limited to
+// one project.
 const apiKeyMetadataSchema = z.looseObject({
   organizationId: z.string().optional(),
+  projectId: z.string().optional(),
 });
 
 export function ApiKeySettings() {
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [createdKey, setCreatedKey] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const {
-    hasMultiple: showOrganization,
-    activeOrganizationName,
-    organizationName,
-  } = useOrganizations();
-
-  const mcpUrl =
-    typeof window === "undefined"
-      ? DASHBOARD_MCP_URL
-      : `${window.location.origin}/mcp`;
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  const projectsQuery = useQuery(projectsQueryOptions());
+  const projects = projectsQuery.data ?? [];
+  // Another org's project, or one no longer listed, shows its ID.
+  const projectName = (projectId: string) =>
+    projects.find((project) => project.id === projectId)?.name ?? projectId;
+  const { hasMultiple: showOrganization, organizationName } =
+    useOrganizations();
 
   const apiKeysQuery = useQuery({
     queryKey: ["apiKeys"],
@@ -73,31 +65,19 @@ export function ApiKeySettings() {
       if (result.error) {
         throw new Error(result.error.message ?? "Failed to load API keys");
       }
-      return result.data.apiKeys.map((key) => ({
-        id: key.id,
-        name: key.name,
-        start: key.start,
-        createdAt: new Date(key.createdAt),
-        lastRequest: key.lastRequest ? new Date(key.lastRequest) : null,
-        organizationId:
-          apiKeyMetadataSchema.safeParse(key.metadata).data?.organizationId ??
-          null,
-      }));
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (keyName: string) => {
-      const result = await authClient.apiKey.create({ name: keyName });
-      if (result.error || !result.data?.key) {
-        throw new Error(result.error?.message ?? "Failed to create the key");
-      }
-      return result.data.key;
-    },
-    onSuccess: (key) => {
-      setCreatedKey(key);
-      captureClientEvent("mcp:api_key_created");
-      void queryClient.invalidateQueries({ queryKey: ["apiKeys"] });
+      return result.data.apiKeys.map((key) => {
+        const metadata = apiKeyMetadataSchema.safeParse(key.metadata).data;
+        return {
+          id: key.id,
+          name: key.name,
+          start: key.start,
+          createdAt: new Date(key.createdAt),
+          lastRequest: key.lastRequest ? new Date(key.lastRequest) : null,
+          expiresAt: key.expiresAt ? new Date(key.expiresAt) : null,
+          organizationId: metadata?.organizationId ?? null,
+          projectId: metadata?.projectId ?? null,
+        };
+      });
     },
   });
 
@@ -116,32 +96,17 @@ export function ApiKeySettings() {
     },
   });
 
-  const form = useAppForm({
-    defaultValues: { name: "" },
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: createKeySchema },
-    onSubmit: async ({ value }) => {
-      await createMutation.mutateAsync(value.name.trim());
-    },
-  });
-
-  const closeCreateModal = () => {
-    setIsCreateOpen(false);
-    setCreatedKey(null);
-    form.reset();
-  };
-
   return (
     <section className="space-y-3">
       <SectionHeader title="API keys" />
       <div className="flex items-start justify-between gap-6">
         <div>
           <p className="text-sm">
-            Authenticate MCP clients when OAuth doesn't work
+            Call the API or connect an agent without signing in
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Use this for remote agents like Hermes where the normal login flow
-            doesn't work.
+            For scripts, the REST API at /api/v1, and agents like Hermes that
+            can't use the normal sign-in.
           </p>
         </div>
         <Button size="sm" onClick={() => setIsCreateOpen(true)}>
@@ -166,8 +131,10 @@ export function ApiKeySettings() {
                     {showOrganization ? (
                       <TableHead>Organization</TableHead>
                     ) : null}
+                    <TableHead>Project</TableHead>
                     <TableHead>Created</TableHead>
                     <TableHead>Last used</TableHead>
+                    <TableHead>Expires</TableHead>
                     <TableHead className="w-10" />
                   </TableRow>
                 </TableHeader>
@@ -188,6 +155,11 @@ export function ApiKeySettings() {
                           {organizationName(key.organizationId) ?? "—"}
                         </TableCell>
                       ) : null}
+                      <TableCell className="max-w-[160px] truncate text-xs text-muted-foreground">
+                        {key.projectId
+                          ? projectName(key.projectId)
+                          : "All projects"}
+                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {key.createdAt.toLocaleDateString()}
                       </TableCell>
@@ -196,10 +168,23 @@ export function ApiKeySettings() {
                           ? key.lastRequest.toLocaleDateString()
                           : "Never"}
                       </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {key.expiresAt
+                          ? key.expiresAt.toLocaleDateString()
+                          : "Never"}
+                      </TableCell>
                       <TableCell>
                         <RowActionsMenu
                           label={`Actions for ${key.name || "API key"}`}
                         >
+                          <DropdownMenuItem
+                            onClick={() =>
+                              setRenaming({ id: key.id, name: key.name ?? "" })
+                            }
+                          >
+                            <Pencil />
+                            Rename
+                          </DropdownMenuItem>
                           <DropdownMenuItem
                             variant="destructive"
                             onClick={() =>
@@ -236,85 +221,99 @@ export function ApiKeySettings() {
         </ConfirmDialog>
       ) : null}
 
-      <Dialog
-        open={isCreateOpen}
-        // The key is shown once, so only Done closes the reveal step. Escape
-        // and an outside click close the name step.
-        onOpenChange={(open) => {
-          if (!open && createdKey == null) closeCreateModal();
-        }}
-      >
-        <DialogContent
-          showCloseButton={false}
-          // A minmax(0, 1fr) track, so the long key scrolls in its box and does
-          // not push the Copy and Done buttons out of the dialog.
-          className="grid-cols-1 sm:max-w-md"
-        >
-          {createdKey ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Copy your new API key</DialogTitle>
-                <DialogDescription>
-                  It won't be shown again. Send it as{" "}
-                  <span className="font-mono text-xs">
-                    Authorization: Bearer
-                  </span>{" "}
-                  to{" "}
-                  <span className="font-mono text-xs break-all">{mcpUrl}</span>.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex items-center gap-2">
-                <code
-                  className="min-w-0 flex-1 overflow-x-auto rounded bg-muted px-2.5 py-2 font-mono text-xs"
-                  data-ph-mask
-                >
-                  {createdKey}
-                </code>
-                <CopyButton
-                  value={createdKey}
-                  successMessage="API key copied"
-                  label="Copy API key"
-                  variant="ghost"
-                  size="icon-sm"
-                />
-              </div>
-              <DialogFooter>
-                <Button onClick={closeCreateModal}>Done</Button>
-              </DialogFooter>
-            </>
-          ) : (
-            <form.AppForm>
-              <form.Form className="grid gap-4">
-                <DialogHeader>
-                  <DialogTitle>Create API key</DialogTitle>
-                </DialogHeader>
-                <form.AppField name="name">
-                  {(field) => (
-                    <field.TextField
-                      label="Name"
-                      placeholder="Claude Code on laptop"
-                      maxLength={MAX_KEY_NAME_LENGTH}
-                      required
-                      autoFocus
-                    />
-                  )}
-                </form.AppField>
-                {showOrganization ? (
-                  <p className="text-sm text-muted-foreground">
-                    This key works in {activeOrganizationName}.
-                  </p>
-                ) : null}
-                <DialogFooter>
-                  <Button variant="ghost" onClick={closeCreateModal}>
-                    Cancel
-                  </Button>
-                  <form.SubmitButton>Create</form.SubmitButton>
-                </DialogFooter>
-              </form.Form>
-            </form.AppForm>
-          )}
-        </DialogContent>
-      </Dialog>
+      {renaming ? (
+        <RenameDialog
+          title="Rename API key"
+          name={renaming.name}
+          onRename={async (name) => {
+            const result = await authClient.apiKey.update({
+              keyId: renaming.id,
+              name,
+            });
+            if (result.error) {
+              throw new Error(
+                result.error.message ?? "Failed to rename the key",
+              );
+            }
+            toast.success("API key renamed");
+            void queryClient.invalidateQueries({ queryKey: ["apiKeys"] });
+          }}
+          onClose={() => setRenaming(null)}
+        />
+      ) : null}
+
+      {isCreateOpen ? (
+        <CreateApiKeyDialog
+          projects={projects}
+          onClose={() => setIsCreateOpen(false)}
+        />
+      ) : null}
     </section>
+  );
+}
+
+/** Renames an API key or an agent wallet. */
+export function RenameDialog({
+  title,
+  name,
+  onRename,
+  onClose,
+}: {
+  title: string;
+  name: string;
+  onRename: (name: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const renameMutation = useMutation({
+    mutationFn: onRename,
+    onSuccess: onClose,
+  });
+  const form = useAppForm({
+    defaultValues: { name },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: z.object({ name: nameSchema }) },
+    onSubmit: async ({ value }) => {
+      await renameMutation.mutateAsync(value.name.trim());
+    },
+  });
+
+  return (
+    <FormDialog
+      title={title}
+      onClose={onClose}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            disabled={renameMutation.isPending}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="rename-dialog"
+            pending={renameMutation.isPending}
+          >
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form.AppForm>
+        <form.Form id="rename-dialog">
+          <form.AppField name="name">
+            {(field) => (
+              <field.TextField
+                label="Name"
+                maxLength={MAX_KEY_NAME_LENGTH}
+                required
+                autoFocus
+              />
+            )}
+          </form.AppField>
+        </form.Form>
+      </form.AppForm>
+    </FormDialog>
   );
 }

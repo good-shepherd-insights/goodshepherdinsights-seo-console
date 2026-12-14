@@ -1,20 +1,5 @@
 import { env } from "cloudflare:workers";
-import {
-  insufficientCredits,
-  serviceUnavailable,
-  serviceTaskMissing,
-  urlInvalid,
-  domainInvalid,
-  crawlTargetBlocked,
-  forbidden,
-  notImplemented,
-  jsonRequired,
-  domainRequired,
-  unauthenticated,
-  notFound,
-  rateLimited,
-  authConfigMissing,
-} from "@/shared/errors";
+import { rateLimited } from "@/shared/errors";
 import { AppError } from "@/server/lib/errors";
 
 // Daily caps on invitation *emails*. The org plugin's invitationLimit bounds

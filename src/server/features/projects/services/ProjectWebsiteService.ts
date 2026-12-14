@@ -6,7 +6,7 @@ import { AiVisibilityRepository } from "@/server/features/ai-visibility/reposito
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
 import { saveWebsiteSetup } from "@/server/features/projects/repositories/ProjectWebsiteRepository";
 import { researchWebsite } from "@/server/features/projects/services/websiteResearch";
-import { withResearchAdmission } from "@/server/billing/researchSpend";
+import { ActivationRepository } from "@/server/features/activation/repositories/ActivationRepository";
 import { normalizeBacklinksTarget } from "@/server/lib/dataforseoBacklinksTarget";
 import { AppError } from "@/server/lib/errors";
 import { isDefaultProjectName } from "@/shared/ai-visibility";
@@ -18,6 +18,7 @@ import {
 import {
   saveProjectWebsiteSetupSchema,
   type SaveProjectWebsiteSetup,
+  type UnbilledSetupFlow,
 } from "@/types/schemas/projectWebsite";
 
 async function requireProject(
@@ -31,17 +32,37 @@ async function requireProject(
   if (!project) throw new AppError("NOT_FOUND");
   return project;
 }
+// The flow is client-supplied, so the server confirms the user is really in
+// it: onboarding until the user completes it, Get Started until the project
+// has its business overview.
+async function isUnbilledSetup(
+  flow: UnbilledSetupFlow | undefined,
+  customer: BillingCustomerContext,
+  projectId: string,
+) {
+  if (flow === "onboarding")
+    return !(await ActivationRepository.isOnboardingCompleted(customer.userId));
+  if (flow === "get_started") {
+    const sections = await ProjectContextRepository.listSections(projectId);
+    return !sections.some((section) => section.key === "business_overview");
+  }
+  return false;
+}
 async function research(
   projectId: string,
   website: string,
   customer: BillingCustomerContext,
+  flow?: UnbilledSetupFlow,
 ) {
   const project = await requireProject(customer, projectId);
-  const work = withResearchAdmission(
-    customer,
-    "You need usage credits to research your website.",
-    () => researchWebsite(website, project, { ...customer, projectId }),
-  );
+  if (await isUnbilledSetup(flow, customer, projectId))
+    return researchWebsite(
+      website,
+      project,
+      { ...customer, projectId },
+      { billed: false },
+    );
+  const work = researchWebsite(website, project, { ...customer, projectId });
   // Keep provider work and final settlement alive within the request's
   // background grace period if the client disconnects, as the shared meter does.
   waitUntil(work.catch(() => undefined));

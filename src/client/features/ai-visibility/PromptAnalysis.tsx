@@ -26,6 +26,7 @@ import {
 import { PromptExecutions, type PromptExecution } from "./PromptExecutions";
 import { PromptSummary } from "./PromptSummary";
 import { aiDate } from "./shared";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
 const answered = ({ observation }: PromptExecution) =>
   observation.status === "completed" && observation.answerStatus === "answered";
@@ -64,9 +65,14 @@ export function PromptAnalysis({
   const summaries = summarizeAiBrands(
     executions.map(({ observation }) => observation),
   );
+  const analyze = useAnalyzeWithSam("Prompt answers");
   return (
     <div className="space-y-4">
-      <PromptDateRange value={period} onChange={setPeriod} />
+      <div className="flex items-start justify-between gap-3">
+        <PromptDateRange value={period} onChange={setPeriod} />
+        <div className="shrink-0">{analyze.button}</div>
+      </div>
+      {analyze.insight}
       <PromptSummary summaries={summaries} />
       {selected ? (
         <>

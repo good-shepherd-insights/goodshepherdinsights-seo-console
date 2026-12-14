@@ -97,12 +97,13 @@ export const setAiScheduleSchema = aiProjectSchema.extend({
     ),
 });
 export const runAiCheckSchema = aiProjectSchema.extend({
-  maxCostUsd: z
+  maxCostCredits: z
     .number()
+    .int()
     .positive()
-    .max(100)
+    .max(100_000)
     .describe(
-      "Spending ceiling for this one check: runNowCostUsd from estimate_ai_visibility_cost. The check is refused if its current cost is higher.",
+      "Spending ceiling for this one check, in credits: runNowCostCredits from estimate_ai_visibility_cost. The check is refused if its current cost is higher.",
     ),
   promptIds: z.array(z.string().uuid()).min(1).max(AI_PROMPT_LIMIT).optional(),
 });

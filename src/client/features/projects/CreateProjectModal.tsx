@@ -1,7 +1,8 @@
+import { BASE_PLAN_OFFER } from "@/client/features/billing/plan-offers";
 import { projectsQueryOptions } from "@/client/features/projects/projectQueries";
-import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { revalidateLogic } from "@tanstack/react-form";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useAppForm } from "@/client/components/form/useAppForm";
@@ -18,16 +19,17 @@ import {
   getLastProjectId,
   setLastProjectId,
 } from "@/client/lib/active-project";
-import {
-  getErrorCode,
-  getStandardErrorMessage,
-} from "@/client/lib/error-messages";
+import { getErrorCode } from "@/client/lib/error-messages";
 import {
   DEFAULT_LOCATION_CODE,
   getLanguageCode,
 } from "@/client/features/keywords/locations";
 import { ProjectMarketFields } from "@/client/features/projects/ProjectMarketFields";
 import { createProject } from "@/serverFunctions/projects";
+import { billingAccountQueryOptions } from "@/client/features/billing/billingAccountQuery";
+import { showErrorToast } from "@/client/lib/errorToast";
+import { isHostedClientAuthMode } from "@/lib/auth-mode";
+import { FREE_PLAN_LIMITS, SUBSCRIBE_ROUTE } from "@/shared/billing";
 
 const createProjectSchema = z.object({
   name: z.string().trim().min(1, "Project name is required"),
@@ -48,6 +50,15 @@ export function CreateProjectModal({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   // A new project starts in the market of the project the user is working in.
   const projects = useQuery(projectsQueryOptions());
+  // Free already has its one project: offer the Plan instead of a form the
+  // server would refuse.
+  const account = useQuery({
+    ...billingAccountQueryOptions(),
+    enabled: isHostedClientAuthMode(),
+  });
+  const atFreeLimit =
+    account.data?.planStatus === "free" &&
+    (projects.data?.length ?? 0) >= FREE_PLAN_LIMITS.projects;
   const currentProject = projects.data?.find(
     (project) => project.id === getLastProjectId(),
   );
@@ -102,11 +113,39 @@ export function CreateProjectModal({ onClose }: { onClose: () => void }) {
         if (fields) {
           formApi.setErrorMap({ onSubmit: { fields } });
         } else {
-          toast.error(getStandardErrorMessage(error));
+          showErrorToast(error);
         }
       }
     },
   });
+
+  if (atFreeLimit)
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent showCloseButton={false} className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add more projects with the Plan</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            The Free plan includes one project. The Plan includes unlimited
+            projects and teammates, plus ${BASE_PLAN_OFFER.monthlyCreditsUsd} of
+            credits every month.
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Not now
+            </Button>
+            <Button
+              nativeButton={false}
+              render={<Link to={SUBSCRIBE_ROUTE} search={{ upgrade: true }} />}
+              onClick={onClose}
+            >
+              Upgrade
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
 
   return (
     <Dialog

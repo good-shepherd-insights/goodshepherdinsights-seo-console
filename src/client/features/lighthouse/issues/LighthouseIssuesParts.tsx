@@ -22,6 +22,7 @@ import { LighthouseIssueRow } from "./LighthouseIssueRow";
 import { LighthouseIssuesSummary } from "./LighthouseIssuesSummary";
 import { categoryLabel } from "./utils";
 import { categoryTabs } from "./types";
+import { useAnalyzeWithSam } from "@/client/features/sam/SamInsight";
 
 export function LighthouseIssuesHeader({
   onBack,
@@ -40,6 +41,7 @@ export function LighthouseIssuesHeader({
   metrics?: LighthouseMetrics | null;
   severityCounts: { critical: number; warning: number; info: number };
 }) {
+  const analyze = useAnalyzeWithSam("Lighthouse issues");
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -55,12 +57,16 @@ export function LighthouseIssuesHeader({
 
       <Card>
         <CardContent className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold">Lighthouse Issues</h1>
-            <p className="text-sm text-muted-foreground break-all">
-              {finalUrl ?? (isLoading ? "Loading URL..." : null)}
-            </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-2xl font-semibold">Lighthouse Issues</h1>
+              <p className="text-sm text-muted-foreground break-all">
+                {finalUrl ?? (isLoading ? "Loading URL..." : null)}
+              </p>
+            </div>
+            <div className="shrink-0">{analyze.button}</div>
           </div>
+          {analyze.insight}
           <LighthouseIssuesSummary scores={scores} metrics={metrics} />
           <div className="flex flex-wrap gap-2">
             <SeverityBadge severity="critical">

@@ -156,6 +156,7 @@ function ProseSections({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      <SectionHeader title="Business context" sam="Business context" />
       {missingSections.length === PROJECT_CONTEXT_SECTION_KEYS.length ? (
         <EmptyState
           size="sm"
@@ -237,6 +238,7 @@ function CustomSections({
       <SectionHeader
         title="Custom sections"
         hint="Anything an agent wrote down that didn't fit the sections above."
+        sam="Custom sections"
       />
 
       {customSections.length === 0 ? (
@@ -365,6 +367,7 @@ function ResearchLog({
       <SectionHeader
         title="Research log"
         hint="What's already been looked up, so nobody buys the same data twice."
+        sam="Research log"
       />
 
       {researchLog.length === 0 ? (

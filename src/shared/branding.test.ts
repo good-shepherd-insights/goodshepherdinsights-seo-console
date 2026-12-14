@@ -10,7 +10,12 @@ const authRoutes = [
   "src/routes/accept-invitation.$id.tsx",
 ];
 
+// Every App mode (AUTH_MODE=everyapp) is the upstream product's gateway and
+// never runs as Maryland Insights SEO; its screens keep upstream's name.
+const everyAppOnly = "src/client/features/every-app";
+
 function filesIn(path: string): string[] {
+  if (path === everyAppOnly) return [];
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
     const name = join(path, entry.name);
     if (entry.isDirectory()) return filesIn(name);

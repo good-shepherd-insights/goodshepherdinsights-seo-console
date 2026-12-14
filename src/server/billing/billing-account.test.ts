@@ -66,6 +66,7 @@ describe("getOrganizationBillingAccount", () => {
       autoReload: null,
       // No top-up purchase to price a reload from, so turning it on buys one.
       autoReloadPrimesOnEnable: true,
+      hasSamAddon: false,
     });
     // The organization is the billing identity.
     expect(getOrCreateMock).toHaveBeenCalledWith({

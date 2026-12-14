@@ -1,9 +1,11 @@
 import { NonRetryableError } from "cloudflare:workflows";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
+import { release, reserve } from "@/server/billing/charge";
 import {
   createDataforseoClient,
   fetchAiTrackingTaskResult,
   MAX_TASKS_PER_POST,
+  postAiTrackingTasks,
   type AiTrackingAnswer,
   type PostedAiTrackingTask,
 } from "@/server/lib/dataforseo";
@@ -12,7 +14,9 @@ import { resolveLatestLlmModelName } from "@/server/lib/dataforseo/llm-models";
 import { AppError, asAppError } from "@/server/lib/errors";
 import type { ErrorCode } from "@/shared/error-codes";
 import { getIsoCountryCode } from "@/shared/keyword-locations";
+import { prices } from "@/shared/prices";
 import {
+  AI_ENGINE_LABELS,
   AI_LIVE_ANSWERS_PER_STEP,
   aiEngineUsesModelApi,
   type AiBrand,
@@ -24,7 +28,10 @@ import {
   parseLlmResponseAnswer,
   type ParsedAiAnswer,
 } from "../providers/dataforseoEvidence";
-import type { AiPostedHold } from "./aiVisibilityBilling";
+import {
+  AI_TRACKING_HOLD_TTL_MS,
+  type AiPostedHold,
+} from "./aiVisibilityBilling";
 import { aiBrands } from "./aiVisibilityConfiguration";
 import { AI_ANSWER_FAILURES } from "./aiVisibilityErrors";
 import { matchAiBrand } from "./aiVisibilityMatching";
@@ -136,8 +143,8 @@ function engineBatches(answers: AiLiveTask[], size: number): AiTaskBatch[] {
 }
 
 /**
- * Posts one batch through the metered client, which holds credits for it
- * until settleAiRun charges the answers that arrived. Answers the provider
+ * Holds credits for one batch and posts it. DataForSEO bills at task_post,
+ * but settleAiRun charges only the answers that arrived. Answers the provider
  * did not accept fail now; the rest are collected later.
  */
 export async function postAiBatch(
@@ -151,15 +158,24 @@ export async function postAiBatch(
   // A rejected entry is logged where it is parsed.
   let error: ErrorCode = "INTERNAL_ERROR";
   try {
-    const result = await createDataforseoClient(
-      customer,
-    ).aiSearch.trackingTaskPost({
-      engine: batch.engine,
-      tasks: batch.tasks,
-      ...market,
+    const reservation = await reserve(customer, prices.aiAnswers, batch.tasks, {
+      ttlMs: AI_TRACKING_HOLD_TTL_MS,
+      detail: `${AI_ENGINE_LABELS[batch.engine]} answers to ${batch.tasks.length} tracked prompts`,
     });
-    posted = result.tasks;
-    if (result.hold) hold = { ...result.hold, tasks: posted };
+    try {
+      posted = (
+        await postAiTrackingTasks({
+          engine: batch.engine,
+          tasks: batch.tasks,
+          ...market,
+        })
+      ).data;
+    } catch (cause) {
+      // No task came back, so no answer will arrive to pay for.
+      await release(customer, reservation);
+      throw cause;
+    }
+    hold = { reservation, tasks: posted };
   } catch (cause) {
     error = asAppError(cause)?.code ?? "INTERNAL_ERROR";
     console.warn(`[ai-visibility] ${runId} task_post failed:`, cause);

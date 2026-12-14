@@ -26,11 +26,15 @@ import {
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { queryClient } from "@/client/tanstack-db";
 import { isHostedClientAuthMode } from "@/lib/auth-mode";
-import { useCanManageBilling } from "@/client/features/team/organizationQueries";
+import {
+  useCanManageBilling,
+  useIsLimitedToPickedProjects,
+} from "@/client/features/team/organizationQueries";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { prefetchBillingAccount } from "@/client/features/billing/billingAccountQuery";
 import { AutoReloadSettings } from "@/client/features/billing/AutoReloadSettings";
 import { ChangePlanButton } from "@/client/features/billing/PlanChange";
+import { SamAddonCard } from "@/client/features/billing/SamAddonCard";
 import { BillingTabs } from "@/client/features/billing/BillingTabs";
 import { CreditsCard } from "@/client/features/billing/CreditsCard";
 import { parseTopUpAmount } from "@/client/features/billing/HostedBillingContentUtils";
@@ -103,10 +107,11 @@ function BillingPage() {
   // Subscription changes are owner-only; other members see balances but are
   // pointed at the owner instead of checkout (the server enforces this too).
   const canManageBilling = useCanManageBilling();
+  const isLimitedToPickedProjects = useIsLimitedToPickedProjects();
 
   const { isValid: isValidTopUp, parsed: parsedTopUpAmount } =
     parseTopUpAmount(topUpAmount);
-  const { percentOff, priceUsd } = topUpPrice(parsedTopUpAmount);
+  const { percentOff, priceUsd } = topUpPrice(parsedTopUpAmount, !isFreePlan);
   const showTopUpError = topUpAmount.trim() !== "" && !isValidTopUp;
 
   // Each action ends by sending the browser to Stripe, so the button stays
@@ -262,8 +267,9 @@ function BillingPage() {
                     </p>
                   ) : null}
                   <p className="text-sm text-muted-foreground">
-                    Save 2% from $100, 4% from $500, 6% from $1,000, 8% from
-                    $2,500 and 10% at $5,000.
+                    {isFreePlan
+                      ? "On the Plan, packs are 5% to 12% off."
+                      : "Save 5%, 8% from $100, 10% from $500 and 12% from $1,000."}
                   </p>
                   {showTopUpError ? (
                     <p className="text-sm text-destructive">
@@ -345,26 +351,34 @@ function BillingPage() {
                 </CardContent>
               </Card>
 
+              <SamAddonCard
+                active={account.hasSamAddon}
+                canManage={canManageBilling}
+              />
+
               {canManageBilling ? <AutoReloadSettings /> : null}
             </div>
           </div>
         </>
       )}
 
-      <BillingTabs
-        tab={tab ?? "usage"}
-        onTabChange={(next) =>
-          void navigate({
-            to: BILLING_ROUTE,
-            // Like other tabbed pages, Back leaves the page.
-            replace: true,
-            search: { tab: next === "usage" ? undefined : next },
-          })
-        }
-        invoiceEmailsEnabled={
-          canManageBilling && account ? account.invoiceEmailsEnabled : null
-        }
-      />
+      {/* Usage names every project in the organization. */}
+      {!isLimitedToPickedProjects ? (
+        <BillingTabs
+          tab={tab ?? "usage"}
+          onTabChange={(next) =>
+            void navigate({
+              to: BILLING_ROUTE,
+              // Like other tabbed pages, Back leaves the page.
+              replace: true,
+              search: { tab: next === "usage" ? undefined : next },
+            })
+          }
+          invoiceEmailsEnabled={
+            canManageBilling && account ? account.invoiceEmailsEnabled : null
+          }
+        />
+      ) : null}
 
       <p className="text-xs text-muted-foreground">
         Billing is powered by Stripe.

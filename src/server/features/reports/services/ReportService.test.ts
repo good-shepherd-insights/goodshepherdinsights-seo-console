@@ -100,7 +100,7 @@ describe("saveReport", () => {
     mocks.getReport.mockResolvedValue(null);
 
     await expect(save({ reportId: "report_gone" })).rejects.toThrow(
-      "No report report_gone in this project. Call list_reports, or omit reportId to create a new one.",
+      "No report report_gone in this project. Call list_reports to see what exists.",
     );
     expect(mocks.updateReportContent).not.toHaveBeenCalled();
   });
@@ -274,7 +274,7 @@ describe("sharing", () => {
     vi.mocked(usesBetterAuthServer).mockResolvedValue(false);
 
     await expect(share()).rejects.toThrow(
-      "Sharing is only available on hosted OpenSEO.",
+      "Sharing isn't available on this deployment.",
     );
     expect(mocks.setShareToken).not.toHaveBeenCalled();
     expect(mocks.getReport).not.toHaveBeenCalled();

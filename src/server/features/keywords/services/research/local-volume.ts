@@ -13,7 +13,7 @@ import type { EnrichedKeyword } from "./helpers";
 import { mapAdsKeywordItems } from "./research-data";
 
 /**
- * Reject a location that is not a city, county, or region of the country
+ * Reject a location that is not a state, city, county, or region of the country
  * before any paid call runs. The registry is the same list the location
  * picker searches, so it also keeps postal codes out.
  */
@@ -33,7 +33,7 @@ export async function assertLocalResearchLocation(
   // The app shows a fixed message for this code; MCP callers get this one.
   throw new AppError(
     "UNKNOWN_LOCATION",
-    `"${formatLocationLabel(locationName)}" is not a city, county, or region we can find in ${country}.`,
+    `"${formatLocationLabel(locationName)}" is not a state, city, county, or region we can find in ${country}.`,
   );
 }
 

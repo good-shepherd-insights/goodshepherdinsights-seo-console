@@ -21,7 +21,6 @@ import {
 } from "@/server/lib/dataforseo";
 import { DistanceUnitService } from "@/server/auth/distance-unit";
 import { AppError } from "@/server/lib/errors";
-import { jsonRequired } from "@/shared/errors";
 import {
   buildCacheKey,
   getCached,
@@ -35,6 +34,10 @@ import {
   optionalMetaOutputSchema,
 } from "@/server/mcp/output-schemas";
 import { withMcpProjectAuth } from "@/server/mcp/project-auth";
+import {
+  keepBusinessPosts,
+  keepBusinessReviews,
+} from "@/server/features/history/businessHistory";
 import {
   languageCodeSchema,
   locationCodeSchema,
@@ -323,7 +326,10 @@ function parseReviewsTaskId(taskId: string): {
 } {
   const match = REVIEWS_TASK_ID_PATTERN.exec(taskId);
   if (!match) {
-    throw new AppError(jsonRequired.code, jsonRequired.message);
+    throw new AppError(
+      "VALIDATION_ERROR",
+      'taskId must be the value this tool returned, formatted as "google:<id>" or "extended:<id>".',
+    );
   }
   return {
     endpoint: match[1] === "extended" ? "extended_reviews" : "reviews",
@@ -448,6 +454,13 @@ export const getBusinessReviewsTool = {
         }
       : null;
 
+    // History only: the reviews are paid for, so a failed write must not fail them.
+    await keepBusinessReviews(args.projectId, outcome.result, reviews).catch(
+      (error: unknown) => {
+        console.error("history.write failed:", error);
+      },
+    );
+
     const header = `Collected ${reviews.length} reviews${typeof totals?.reviews_count === "number" ? ` of ${totals.reviews_count} total` : ""}.`;
     return mcpResponse({
       text:
@@ -560,7 +573,10 @@ export const getBusinessUpdatesTool = {
     let taskId: string;
     if (args.taskId) {
       if (args.taskId.includes(":")) {
-        throw new AppError(jsonRequired.code, jsonRequired.message);
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "That looks like a get_business_reviews taskId; pass the bare taskId this tool returned.",
+        );
       }
       taskId = args.taskId;
     } else {
@@ -587,6 +603,12 @@ export const getBusinessUpdatesTool = {
 
     const updates = resultItems(outcome.result).map((row) =>
       pickRowFields(row, BUSINESS_UPDATE_ROW_FIELDS),
+    );
+    // History only: the posts are paid for, so a failed write must not fail them.
+    await keepBusinessPosts(args.projectId, outcome.result, updates).catch(
+      (error: unknown) => {
+        console.error("history.write failed:", error);
+      },
     );
     const header = `Collected ${updates.length} Google Business posts.`;
     return mcpResponse({
@@ -980,7 +1002,10 @@ export const getLocalRankGridTool = {
       args.target.placeId == null &&
       args.target.name == null
     ) {
-      throw new AppError(jsonRequired.code, jsonRequired.message);
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "target needs at least one of cid, placeId, or name.",
+      );
     }
 
     const deadline = Date.now() + RANK_GRID_COLLECT_MS;

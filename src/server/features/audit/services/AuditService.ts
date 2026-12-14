@@ -4,11 +4,8 @@ import {
   auditRenderingUnavailableMessage,
   isAuditRenderingAllowed,
 } from "@/server/lib/audit/rendering-policy";
-import {
-  lockRenderingCredits,
-  releaseRenderingLocks,
-  type RenderingLock,
-} from "@/server/lib/audit/rendering-billing";
+import { release, reserve, type Reservation } from "@/server/billing/charge";
+import { prices } from "@/shared/prices";
 import { env } from "cloudflare:workers";
 import {
   customerHasFeatureAccess,
@@ -27,10 +24,8 @@ import { AppError } from "@/server/lib/errors";
 import {
   auditAlreadyRunning,
   auditCapacityReached,
-  auditConfigInvalid,
   auditNotFound,
   auditPageLimitExceeded,
-  forbidden,
   notFound,
   paymentRequired,
   projectStopAudit,
@@ -47,6 +42,12 @@ import { reconcileRunningAudit } from "@/server/features/audit/services/auditRec
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 import { startWorkflow } from "@/server/lib/startWorkflow";
 import { findExcludingPath } from "@/shared/audit-exclude-paths";
+import {
+  AUDIT_SCOPE_SUBFOLDER_PATH_ERROR,
+  defaultAuditCrawlScope,
+  extractAuditPathPrefix,
+  type AuditCrawlScope,
+} from "@/shared/audit-scope";
 
 // Free accounts keep bounded audit capacity; rendering reserves usage credits.
 async function resolveAuditLimitTier(
@@ -66,6 +67,7 @@ async function startAudit(input: {
   billingCustomer: BillingCustomerContext;
   projectId: string;
   startUrl: string;
+  scope?: AuditCrawlScope;
   maxPages?: number;
   lighthouseStrategy?: LighthouseStrategy;
   limitTier: AuditLimitTier;
@@ -99,6 +101,12 @@ async function startAudit(input: {
   // The site itself is first contacted by the workflow's first step
   // (resolveAuditStart), so starting an audit never waits on a slow site.
   const startUrl = await normalizeAndValidateStartUrl(input.startUrl);
+  const scope = input.scope ?? defaultAuditCrawlScope(startUrl);
+  const pathPrefix =
+    scope === "subfolder" ? extractAuditPathPrefix(startUrl) : null;
+  if (scope === "subfolder" && !pathPrefix) {
+    throw new AppError("VALIDATION_ERROR", AUDIT_SCOPE_SUBFOLDER_PATH_ERROR);
+  }
   const excludePaths = Array.from(new Set(input.excludePaths));
   const excludingPath = findExcludingPath(excludePaths, startUrl);
   if (excludingPath) {
@@ -119,6 +127,7 @@ async function startAudit(input: {
     renderJavaScript,
     crawlerCredentialId: credential?.id,
     ...(excludePaths.length > 0 && { excludePaths }),
+    ...(pathPrefix && { pathPrefix }),
   };
 
   await AuditRepository.createAudit({
@@ -132,7 +141,16 @@ async function startAudit(input: {
     lighthouseTotal: reservation.lighthouseTotal,
   });
 
-  let renderLocks: RenderingLock[] = [];
+  // What the workflow bills as: the agent's cap goes with the audit
+  // (agentWalletCap.ts), and an x402 payer does not, so the org's credits pay.
+  const billingCustomer: BillingCustomerContext = {
+    userId: input.billingCustomer.userId,
+    userEmail: input.billingCustomer.userEmail,
+    organizationId: input.billingCustomer.organizationId,
+    projectId: input.billingCustomer.projectId,
+    agentWalletId: input.billingCustomer.agentWalletId,
+  };
+  let renderReservation: Reservation | undefined;
   try {
     // Concurrency and capacity are enforced after the insert, not before: a
     // pre-insert read is a check-then-act race, so parallel requests would all
@@ -156,11 +174,14 @@ async function startAudit(input: {
     // Holds the worst-case rendering cost for the whole audit. Refused here,
     // the audit never runs; the workflow settles the hold when it ends.
     if (renderJavaScript) {
-      renderLocks = await lockRenderingCredits({
-        customer: input.billingCustomer,
-        auditId,
-        maxPages,
-      });
+      renderReservation = await reserve(
+        billingCustomer,
+        prices.auditRendering,
+        { maxPages },
+        // Autumn allows 24 hours at most; a minute of margin for clock skew.
+        // An audit that dies without settling gets it all back at expiry.
+        { detail: startUrl, ttlMs: 24 * 60 * 60_000 - 60_000 },
+      );
     }
 
     await startWorkflow(
@@ -169,17 +190,12 @@ async function startAudit(input: {
         id: auditId,
         params: {
           auditId,
-          billingCustomer: {
-            userId: input.billingCustomer.userId,
-            userEmail: input.billingCustomer.userEmail,
-            organizationId: input.billingCustomer.organizationId,
-            projectId: input.billingCustomer.projectId,
-          },
+          billingCustomer,
           projectId: input.projectId,
           startUrl,
           config,
           access: credential?.sealed,
-          renderLocks,
+          renderReservation,
         },
       },
       "site audit",
@@ -191,14 +207,14 @@ async function startAudit(input: {
     } catch {
       // The workflow may never have been created, or may already be gone.
     }
-    await releaseRenderingLocks(renderLocks);
+    if (renderReservation) await release(billingCustomer, renderReservation);
 
     await AuditRepository.deleteAuditForProject(auditId, input.projectId);
     throw error;
   }
 
   await markOnboardingMilestone(input.billingCustomer, "auditStarted");
-  return { auditId };
+  return { auditId, pathPrefix };
 }
 
 async function getStatus(auditId: string, projectId: string) {
@@ -216,6 +232,7 @@ async function getStatus(auditId: string, projectId: string) {
     }
   }
 
+  const parsedConfig = parseAuditConfig(audit.config);
   return {
     id: audit.id,
     startUrl: audit.startUrl,
@@ -226,7 +243,8 @@ async function getStatus(auditId: string, projectId: string) {
     lighthouseCompleted: audit.lighthouseCompleted,
     lighthouseFailed: audit.lighthouseFailed,
     currentPhase: audit.currentPhase,
-    excludePaths: parseAuditConfig(audit.config)?.excludePaths ?? [],
+    excludePaths: parsedConfig?.excludePaths ?? [],
+    pathPrefix: parsedConfig?.pathPrefix ?? null,
     errorCode: audit.errorCode,
     startedAt: audit.startedAt,
     completedAt: audit.completedAt,

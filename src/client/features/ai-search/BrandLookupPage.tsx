@@ -1,3 +1,4 @@
+import { paidHeaders, runOnSubmit } from "@/client/components/SavedResult";
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -109,8 +110,9 @@ export function BrandLookupPage({
       competitorKey,
       initialScope ?? "",
     ],
-    queryFn: () =>
+    queryFn: (ctx) =>
       lookupBrand({
+        headers: paidHeaders(ctx),
         data: {
           projectId,
           query: trimmedInitialQuery,
@@ -194,6 +196,7 @@ export function BrandLookupPage({
     const explicitScope = scopeTarget
       ? toScopeSearchParam(trimmed, selectedScope)
       : undefined;
+    runOnSubmit([["brand-lookup", projectId, trimmed]]);
     onSearchChange(trimmed, competitors, explicitScope);
   };
 
@@ -216,6 +219,7 @@ export function BrandLookupPage({
       }}
       form={
         <BrandLookupSearchCard
+          projectId={projectId}
           query={query}
           onQueryChange={(next) => {
             setQuery(next);
@@ -237,6 +241,7 @@ export function BrandLookupPage({
       query={lookupQuery}
       hasActiveQuery={hasActiveQuery}
       errorFallback="Failed to load brand lookup"
+      runKeys={[["brand-lookup", projectId]]}
       // The form resets whenever the URL `q`/`c`/`scope` changes, including
       // browser back and history links. `competitorKey` is a stable string,
       // unlike the fresh-each-render `initialCompetitors` array.
