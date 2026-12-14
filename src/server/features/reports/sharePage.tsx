@@ -22,24 +22,30 @@ import { domainField } from "@/types/schemas/domain";
 
 const MARKETING_URL = `${DASHBOARD_URL}/?utm_source=shared_report`;
 
-// Search results and link previews cut descriptions at about 155 characters.
+// Search results and link previews show about 110 to 155 characters.
+const MIN_DESCRIPTION_CHARS = 110;
 const MAX_DESCRIPTION_CHARS = 155;
 
 /**
- * The link preview's description: the summary's first non-empty line, capped.
- * The summary is markdown, and no attempt is made to render it — a stray `##`
- * in a preview is a smaller problem than a stripper that eats a leading minus
- * sign off a number.
+ * The link preview's description: the summary's first non-empty line, with a
+ * line about the report added when it is short, capped. The summary is
+ * markdown, and no attempt is made to render it — a stray `##` in a preview is
+ * a smaller problem than a stripper that eats a leading minus sign off a number.
  */
-function shareDescription(summary: string): string {
+function shareDescription(summary: string, domain: string | null): string {
   const line = summary
     .split("\n")
     .map((raw) => raw.trim())
     .find((raw) => raw.length > 0);
-  if (!line) return "";
-  return line.length > MAX_DESCRIPTION_CHARS
-    ? `${line.slice(0, MAX_DESCRIPTION_CHARS - 1).trimEnd()}…`
-    : line;
+  let text = line
+    ? line.length >= MIN_DESCRIPTION_CHARS
+      ? line
+      : `${line}${/[.!?]$/.test(line) ? "" : "."} An SEO report made in ${PRODUCT_NAME}, shared by link.`
+    : `An SEO report${domain ? ` for ${domain}` : ""}, made in ${PRODUCT_NAME} and shared by link. Open it to read the whole report, no account needed.`;
+  if (text.length > MAX_DESCRIPTION_CHARS) {
+    text = `${text.slice(0, MAX_DESCRIPTION_CHARS - 1).trimEnd()}…`;
+  }
+  return text;
 }
 
 // The app's own light and dark palettes (app.css), so the bar matches the
@@ -184,9 +190,10 @@ export async function renderSharePage(
 
   const canonical = `${new URL(request.url).origin}${sharePath(token)}`;
   const domain = domainField.safeParse(report.projectDomain);
-  const description =
-    shareDescription(report.summary) ||
-    `An SEO report${domain.success ? ` for ${domain.data}` : ""}, made in ${PRODUCT_NAME} and shared by link.`;
+  const description = shareDescription(
+    report.summary,
+    domain.success ? domain.data : null,
+  );
   // These parameters only version the URL; the image route reads its content
   // from the authorized report, never from query parameters.
   const imageVersion = new URLSearchParams({

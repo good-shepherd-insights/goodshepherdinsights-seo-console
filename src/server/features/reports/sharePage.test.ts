@@ -62,7 +62,7 @@ describe("renderSharePage", () => {
       "<title>badseo.dev &lt;SEO&gt; audit · Waypoint</title>",
     );
     expect(html).toContain(
-      '<meta property="og:description" content="Fix the &quot;titles&quot; first."/>',
+      '<meta property="og:description" content="Fix the &quot;titles&quot; first. An SEO report made in Waypoint, shared by link."/>',
     );
     expect(html).toContain(
       `<meta property="og:url" content="https://app.example.com/s/${TOKEN}"/>`,
