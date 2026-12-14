@@ -1,4 +1,4 @@
-import { env, type WorkflowStep } from "cloudflare:workers";
+import type { WorkflowStep } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import type { RobotsResult } from "@/server/lib/audit/discovery";
 import type { AuditConfig, CrawledPageResult } from "@/server/lib/audit/types";
@@ -18,16 +18,12 @@ import {
   type CrawlThrottleState,
 } from "@/server/lib/audit/crawl-throttle";
 import { crawlPage } from "@/server/workflows/site-audit-workflow-helpers";
-import {
-  estimateRenderingCredits,
-  renderUsageCredits,
-  type RenderUsage,
-} from "@/shared/prices";
+import { creditsForProviderUsd } from "@/shared/billing";
+import { renderUsageCredits, type RenderUsage } from "@/shared/prices";
 import type { CRAWL_STOP_ISSUE_TYPES } from "@/shared/audit-issues";
 import type { CrawlerAccess } from "@/shared/crawler-access";
 import { pgStep } from "@/server/workflows/pgStep";
 import { CRAWL_CHUNK_STEP } from "@/server/workflows/auditStepConfigs";
-import { getContextFetch } from "@/server/lib/provider-access";
 import { isHostedServerAuthMode } from "@/server/lib/runtime-env";
 
 /**
@@ -134,10 +130,8 @@ export async function runCrawlPhase(
     // with up-to-date scratchpad totals) — finalize must not see stale ones.
     attemptedTotal = result.attempted;
     pending = result.pending;
-    params.renderUsage.cloudflareAttempts +=
-      result.renderUsage?.cloudflareAttempts ?? 0;
-    params.renderUsage.contextCredits +=
-      result.renderUsage?.contextCredits ?? 0;
+    // A chunk checkpointed before usage was kept in USD reports none.
+    params.renderUsage.usd += result.renderUsage?.usd ?? 0;
     const issueType = result.rateLimited
       ? "crawl-rate-limited"
       : result.timedOut
@@ -331,49 +325,27 @@ async function runCrawlChunk(
       });
   };
 
-  // This attempt's rendering counts, returned in the step result. The audit's
+  // This attempt's rendering cost, returned in the step result. The audit's
   // credit lock is settled once, when the audit ends.
-  const renderUsage: RenderUsage = { cloudflareAttempts: 0, contextCredits: 0 };
-  // Whether `pending` in-flight pages and one more, each at the Context worst
-  // case, still fit the hold on top of what this audit has rendered so far.
+  const renderUsage: RenderUsage = { usd: 0 };
+  // Imported on use: most audits don't render. Behind an Every App gateway,
+  // Context calls are the audit's organization's, named around the
+  // Workflow's run() and carried into this step by pgStep.
+  const renderer = input.renderJavaScript
+    ? await (
+        await import("@/server/lib/audit/renderers")
+      ).createRenderer({ auditId, usage: renderUsage })
+    : undefined;
+  // Whether `pending` in-flight pages and one more, each at the worst case of
+  // every renderer tried, still fit the hold on top of what this audit has
+  // rendered so far.
   const canAffordRender = (pending: number) =>
     !input.renderHold ||
-    renderUsageCredits({
-      cloudflareAttempts:
-        input.renderUsage.cloudflareAttempts + renderUsage.cloudflareAttempts,
-      contextCredits:
-        input.renderUsage.contextCredits + renderUsage.contextCredits,
-    }) +
-      estimateRenderingCredits(pending + 1).high <=
+    !renderer ||
+    renderUsageCredits({ usd: input.renderUsage.usd + renderUsage.usd }) +
+      creditsForProviderUsd((pending + 1) * renderer.maxUsdPerPage) <=
       input.renderHold.credits;
-  // One render at a time: the crawl window fetches pages in parallel, but
-  // Context runs one request per account at once and turns the rest away
-  // with a 429, which read as 17 unread pages on a real 81-page audit.
-  let renderTurn: Promise<unknown> = Promise.resolve();
-  const renderOne = input.renderJavaScript
-    ? async (url: string) => {
-        const { RenderedPageService } =
-          await import("@/server/lib/audit/rendered-page");
-        const { getBrowserRunApi } =
-          await import("@/server/lib/audit/browser-run");
-        return RenderedPageService.renderPage(url, {
-          browser: env.BROWSER ?? (await getBrowserRunApi()),
-          // Behind an Every App gateway its calls are the audit's
-          // organization's, named around the Workflow's run() and carried
-          // into this step by pgStep.
-          contextFetch: await getContextFetch(),
-          auditId,
-          usage: renderUsage,
-        });
-      }
-    : undefined;
-  const render =
-    renderOne &&
-    ((url: string) => {
-      const turn = renderTurn.then(() => renderOne(url));
-      renderTurn = turn.catch(() => undefined);
-      return turn;
-    });
+  const render = renderer?.render;
 
   const launch = (entry: ClaimedUrl) => {
     const promise = crawlPage(

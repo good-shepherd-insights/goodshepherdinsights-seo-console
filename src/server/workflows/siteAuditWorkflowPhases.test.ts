@@ -247,7 +247,7 @@ async function runPhasesAfterCrawl(
   await runAuditPhases({} as never, {
     ...PHASE_PARAMS,
     config: { maxPages: 50, lighthouseStrategy: "none", ...configOverrides },
-    renderUsage: { cloudflareAttempts: 0, contextCredits: 0 },
+    renderUsage: { usd: 0 },
   });
   return finalize;
 }

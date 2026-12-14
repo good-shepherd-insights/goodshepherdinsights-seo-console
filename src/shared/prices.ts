@@ -138,41 +138,25 @@ export const AI_LIVE_ANSWER_USD = 0.004;
 // fixed price and the low end of the estimate is exact.
 export const CLOUDFLARE_RENDER_TIMEOUT_MS = 20_000;
 const CLOUDFLARE_USD_PER_BROWSER_HOUR = 0.09;
-const CLOUDFLARE_USD_PER_ATTEMPT =
+export const CLOUDFLARE_USD_PER_ATTEMPT =
   (CLOUDFLARE_RENDER_TIMEOUT_MS / 3_600_000) * CLOUDFLARE_USD_PER_BROWSER_HOUR;
 // What one Context.dev credit costs OpenSEO (the Pro plan's included rate).
 // One scrape is one credit.
 export const CONTEXT_USD_PER_CREDIT = 0.0009;
 
-/** Provider units a rendered audit used, counted per crawl chunk. */
-export type RenderUsage = {
-  cloudflareAttempts: number;
-  contextCredits: number;
-};
+/** What a rendered audit's render attempts cost, summed per crawl chunk. */
+export type RenderUsage = { usd: number };
 
 export function renderUsageCredits(usage: RenderUsage): number {
-  return creditsForProviderUsd(
-    usage.cloudflareAttempts * CLOUDFLARE_USD_PER_ATTEMPT +
-      usage.contextCredits * CONTEXT_USD_PER_CREDIT,
-  );
+  return creditsForProviderUsd(usage.usd);
 }
 
 /**
- * Usage-credit range for rendering up to `maxPages` pages. The low end renders
- * every page on Cloudflare, which is what most sites cost. The high end is
- * every page falling back to Context after its Cloudflare attempt.
+ * Usage credits to render up to `maxPages` pages when each renders on its
+ * first try with Cloudflare, which is what most sites cost.
  */
-export function estimateRenderingCredits(maxPages: number) {
-  return {
-    low: renderUsageCredits({
-      cloudflareAttempts: maxPages,
-      contextCredits: 0,
-    }),
-    high: renderUsageCredits({
-      cloudflareAttempts: maxPages,
-      contextCredits: maxPages,
-    }),
-  };
+function estimateRenderingCredits(maxPages: number) {
+  return creditsForProviderUsd(maxPages * CLOUDFLARE_USD_PER_ATTEMPT);
 }
 
 /**
@@ -510,7 +494,7 @@ export const prices = priceTable({
     label: "Rendered audit",
     creditFeature: "site_audit",
     credits: (input: { maxPages: number }) =>
-      estimateRenderingCredits(input.maxPages).low * 2,
+      estimateRenderingCredits(input.maxPages) * 2,
   },
 });
 

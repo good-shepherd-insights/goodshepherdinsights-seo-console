@@ -92,8 +92,7 @@ function run() {
 describe("rendered audit settlement", () => {
   beforeEach(() => {
     mocks.runAuditPhases.mockImplementation(async (_step, params) => {
-      params.renderUsage.cloudflareAttempts += 3;
-      params.renderUsage.contextCredits += 1;
+      params.renderUsage.usd += 0.0024;
     });
   });
 
@@ -101,14 +100,14 @@ describe("rendered audit settlement", () => {
     await run();
     expect(mocks.settle).toHaveBeenCalledTimes(1);
     expect(mocks.settle).toHaveBeenCalledWith(expect.anything(), reservation, {
-      credits: renderUsageCredits({ cloudflareAttempts: 3, contextCredits: 1 }),
+      credits: renderUsageCredits({ usd: 0.0024 }),
     });
     expect(mocks.release).not.toHaveBeenCalled();
   });
 
   it("refunds the whole hold when the audit fails", async () => {
     mocks.runAuditPhases.mockImplementation(async (_step, params) => {
-      params.renderUsage.cloudflareAttempts += 3;
+      params.renderUsage.usd += 0.0015;
       throw new Error("crawl failed");
     });
     vi.spyOn(console, "error").mockImplementation(() => {});

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MAX_HTML_BYTES, readTextUpTo } from "@/server/lib/audit/html-response";
 
 // Every call OpenSEO makes to Context.dev goes through this module: audit
-// rendering (audit/rendered-page.ts) and the web research tools
+// rendering (audit/renderers/context.ts) and the web research tools
 // (web-research.ts).
 
 const CONTEXT_API_URL = "https://api.context.dev/v1";

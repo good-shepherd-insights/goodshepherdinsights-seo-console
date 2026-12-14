@@ -66,10 +66,7 @@ export class SiteAuditWorkflow extends WorkflowEntrypoint<Env, AuditParams> {
   ) {
     const { auditId, billingCustomer, projectId } = event.payload;
     // Summed from checkpointed chunk results, so a replay rebuilds it exactly.
-    const renderUsage: RenderUsage = {
-      cloudflareAttempts: 0,
-      contextCredits: 0,
-    };
+    const renderUsage: RenderUsage = { usd: 0 };
     let failed = false;
 
     try {

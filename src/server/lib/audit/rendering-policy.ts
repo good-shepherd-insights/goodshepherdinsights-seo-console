@@ -1,6 +1,5 @@
 import { isEveryAppAuthMode } from "@/lib/auth-mode";
-import { getBrowserRunApi } from "@/server/lib/audit/browser-run";
-import { hasProviderAccess } from "@/server/lib/provider-access";
+import { hasRenderer } from "@/server/lib/audit/renderers";
 import { getOptionalEnvValue } from "@/server/lib/runtime-env";
 import { GATEWAY_RENDERING_NOT_SET_UP_MESSAGE } from "@/shared/audit-rendering";
 
@@ -13,8 +12,7 @@ import { GATEWAY_RENDERING_NOT_SET_UP_MESSAGE } from "@/shared/audit-rendering";
 // Hosted accounts pay for rendering with usage credits; self-hosted operators
 // pay their own Cloudflare and Context accounts.
 export async function isAuditRenderingAllowed(): Promise<boolean> {
-  if (await hasProviderAccess("context")) return true;
-  if (await getBrowserRunApi()) return true;
+  if (await hasRenderer()) return true;
   return (await getOptionalEnvValue("AUDIT_BROWSER_RENDERING")) === "true";
 }
 
