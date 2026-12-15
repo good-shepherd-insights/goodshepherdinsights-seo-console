@@ -37,7 +37,7 @@ const TOKEN_TIMEOUT_MS = 10_000;
 
 const bingTokenResponseSchema = z.object({
   access_token: z.string().min(1),
-  expires_in: z.number().optional(),
+  expires_in: z.coerce.number().optional(),
   refresh_token: z.string().optional(),
 });
 type BingTokenResponse = z.infer<typeof bingTokenResponseSchema>;

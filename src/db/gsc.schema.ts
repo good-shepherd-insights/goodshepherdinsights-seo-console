@@ -40,6 +40,17 @@ export const gscConnections = sqliteTable(
     // The last day the daily history sync kept (googleHistory.ts); null until
     // its first run, and again when the property changes.
     historySyncedThrough: text("history_synced_through"),
+    // Write permissions given for this project (googleWriteAccess.ts). Kept
+    // here, not on the shared Google grant, so a yes for one project is not
+    // a yes for another that uses the same Google account.
+    sitemapWritesAllowed: integer("sitemap_writes_allowed", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    indexingWritesAllowed: integer("indexing_writes_allowed", {
+      mode: "boolean",
+    })
+      .notNull()
+      .default(false),
     createdAt: text("created_at")
       .notNull()
       .default(sql`(current_timestamp)`),
@@ -151,3 +162,10 @@ export const googleWriteAttempts = sqliteTable(
     ),
   ],
 );
+
+// One row per write window (project + sitemap property or Indexing page).
+// Taken with a single conditional upsert so two requests cannot both send.
+export const googleWriteLocks = sqliteTable("google_write_locks", {
+  key: text("key").primaryKey(),
+  lockedUntil: text("locked_until").notNull(),
+});

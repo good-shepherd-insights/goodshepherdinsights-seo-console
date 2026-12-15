@@ -45,8 +45,9 @@ function toRow(sitemap: GscSitemap) {
   };
 }
 
-async function lastSubmit(siteUrl: string, now: Date) {
+async function lastSubmit(projectId: string, siteUrl: string, now: Date) {
   const row = await GoogleWriteRepository.lastLive({
+    projectId,
     kind: "sitemap",
     siteUrl,
     targetUrl: "",
@@ -70,7 +71,7 @@ async function listSitemaps(ctx: WriteContext) {
     connected: true as const,
     siteUrl: connection.siteUrl,
     sitemaps: sitemaps.map(toRow),
-    lastSubmit: await lastSubmit(connection.siteUrl, new Date()),
+    lastSubmit: await lastSubmit(ctx.projectId, connection.siteUrl, new Date()),
   };
 }
 
@@ -81,7 +82,7 @@ async function getSubmitState(ctx: WriteContext) {
   if (!access.connected) return access;
   return {
     ...access,
-    lastSubmit: await lastSubmit(access.siteUrl, new Date()),
+    lastSubmit: await lastSubmit(ctx.projectId, access.siteUrl, new Date()),
   };
 }
 
@@ -108,7 +109,11 @@ async function preflight(ctx: WriteContext, url: string): Promise<Preflight> {
   if (level !== "siteOwner" && level !== "siteFullUser")
     return { status: "no_access", level };
   const checks = await checkSitemapFile(connection.siteUrl, url);
-  const recent = await lastSubmit(connection.siteUrl, new Date());
+  const recent = await lastSubmit(
+    ctx.projectId,
+    connection.siteUrl,
+    new Date(),
+  );
   // The client words this one from lastSubmit, in the viewer's time zone.
   checks.push({
     name: "Not sent in the last 24 hours",
@@ -156,7 +161,6 @@ async function submit(
       ...record,
       id,
       now,
-      since: windowStart(now),
     }))
   )
     return { status: "recently_sent" as const };

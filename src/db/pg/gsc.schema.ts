@@ -44,6 +44,15 @@ export const gscConnections = pgTable(
     // The last day the daily history sync kept (googleHistory.ts); null until
     // its first run, and again when the property changes.
     historySyncedThrough: text("history_synced_through"),
+    // Write permissions given for this project (googleWriteAccess.ts). Kept
+    // here, not on the shared Google grant, so a yes for one project is not
+    // a yes for another that uses the same Google account.
+    sitemapWritesAllowed: boolean("sitemap_writes_allowed")
+      .notNull()
+      .default(false),
+    indexingWritesAllowed: boolean("indexing_writes_allowed")
+      .notNull()
+      .default(false),
     createdAt: text("created_at").notNull().default(isoNow),
     updatedAt: text("updated_at").notNull().default(isoNow),
   },
@@ -147,3 +156,10 @@ export const googleWriteAttempts = pgTable(
     ),
   ],
 );
+
+// One row per write window (project + sitemap property or Indexing page).
+// Taken with a single conditional upsert so two requests cannot both send.
+export const googleWriteLocks = pgTable("google_write_locks", {
+  key: text("key").primaryKey(),
+  lockedUntil: text("locked_until").notNull(),
+});

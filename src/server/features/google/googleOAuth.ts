@@ -34,6 +34,8 @@ import {
   getCodeVerifier,
 } from "./googleOAuthState";
 import { ownGoogleCallbackDisabled } from "./googleAccess";
+import { allowGrantedWrite } from "@/server/features/gsc/services/allowGrantedWrite";
+import { GOOGLE_WRITE_SCOPES, type GoogleWriteKind } from "@/shared/gsc";
 
 /**
  * Google data grants (Search Console, Analytics) are linked here rather than
@@ -198,10 +200,9 @@ export async function createGoogleAuthorizationUrl(input: {
   userId: string;
   callbackURL: string;
   publicOrigin: string;
-  /** Incremental authorization: one more permission on an existing grant,
-   *  for the Google account `loginHint` names. Google returns a token that
-   *  carries every scope granted so far, which upsertGrant stores. */
-  addScope?: { scope: string; loginHint?: string };
+  /** Incremental authorization: one Google write permission for one project,
+   *  on the grant of the account `loginHint` names (googleWriteAccess.ts). */
+  addScope?: { kind: GoogleWriteKind; projectId: string; loginHint?: string };
 }) {
   const config = await getGoogleOAuthClientConfig();
   if (!config || !(await hasGoogleOAuthConfig(config))) {
@@ -214,6 +215,8 @@ export async function createGoogleAuthorizationUrl(input: {
     provider: input.integration.provider,
     userId: input.userId,
     callbackPath: getSafeCallbackPath(input.callbackURL, input.publicOrigin),
+    projectId: input.addScope?.projectId,
+    writeKind: input.addScope?.kind,
   });
   const url = new URL(GOOGLE_AUTH_URL);
   url.searchParams.set("client_id", config.clientId);
@@ -222,14 +225,10 @@ export async function createGoogleAuthorizationUrl(input: {
     getRedirectUri(input.publicOrigin, input.integration),
   );
   url.searchParams.set("response_type", "code");
-  url.searchParams.set(
-    "scope",
-    [...input.integration.scopes, input.addScope?.scope]
-      .filter(Boolean)
-      .join(" "),
-  );
+  const scopes = [...input.integration.scopes];
   url.searchParams.set("access_type", "offline");
   if (input.addScope) {
+    scopes.push(GOOGLE_WRITE_SCOPES[input.addScope.kind]);
     url.searchParams.set("include_granted_scopes", "true");
     if (input.addScope.loginHint)
       url.searchParams.set("login_hint", input.addScope.loginHint);
@@ -237,6 +236,7 @@ export async function createGoogleAuthorizationUrl(input: {
   } else {
     url.searchParams.set("prompt", "select_account consent");
   }
+  url.searchParams.set("scope", scopes.join(" "));
   url.searchParams.set("state", state);
   url.searchParams.set(
     "code_challenge",
@@ -347,6 +347,8 @@ async function handleGoogleOAuthCallback(input: {
     });
     return fail("connection_save_failed");
   }
+  if (!(await allowGrantedWrite(state, input.userId, tokens.scope)))
+    return fail("scope_not_granted");
   return redirect(state.callbackPath);
 }
 

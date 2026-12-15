@@ -6,7 +6,7 @@ import { SitemapService } from "./SitemapService";
 
 // Nothing here reaches Google or the network: the Search Console client and
 // the site fetch are mocked; the attempt records run on real SQLite.
-const { testDb, mocks } = await vi.hoisted(async () => {
+const { testDb, mocks, allowed } = await vi.hoisted(async () => {
   const { createAiVisibilityTestDb } =
     await import("@/server/features/ai-visibility/aiVisibilityTestDb");
   return {
@@ -19,6 +19,7 @@ const { testDb, mocks } = await vi.hoisted(async () => {
       getUrlNotificationMetadata: vi.fn(),
       publicFetch: vi.fn(),
     },
+    allowed: new Set<string>(),
   };
 });
 vi.mock("cloudflare:workers", () => ({ env: { DATABASE_PROVIDER: "d1" } }));
@@ -37,6 +38,8 @@ vi.mock("@/server/features/gsc/repositories/GscConnectionRepository", () => ({
       connectedByUserId: "user",
       gscAccountId: "google-sub",
       connectedAccountEmail: null,
+      sitemapWritesAllowed: allowed.has("sitemap"),
+      indexingWritesAllowed: allowed.has("indexing"),
     }),
   },
 }));
@@ -62,7 +65,9 @@ const send = (url: string, kind: "sitemap" | "indexing") => ({
   attestationVersion: GOOGLE_WRITE_ATTESTATIONS[kind].version,
 });
 
+/** Google holds the scopes and this project allowed them. */
 async function grant(...kinds: Array<"sitemap" | "indexing">) {
+  for (const kind of kinds) allowed.add(kind);
   const scope = [
     "https://www.googleapis.com/auth/webmasters.readonly",
     ...kinds.map((kind) => GOOGLE_WRITE_SCOPES[kind]),
@@ -83,15 +88,10 @@ const attempts = async () =>
 
 beforeEach(async () => {
   await testDb.seedProject();
-  // shortcut: the integrator generates this table's migration; until then
-  // the test creates it with the schema's columns.
+  allowed.clear();
   await testDb.client.executeMultiple(`
-    CREATE TABLE IF NOT EXISTS google_write_attempts (
-      id text PRIMARY KEY NOT NULL, project_id text NOT NULL, user_id text NOT NULL,
-      kind text NOT NULL, site_url text NOT NULL, target_url text NOT NULL,
-      attestation_version text NOT NULL, attested integer NOT NULL,
-      result text NOT NULL, error text, created_at text NOT NULL);
     DELETE FROM google_write_attempts;
+    DELETE FROM google_write_locks;
     DELETE FROM account;
     DELETE FROM user;
     INSERT INTO user (id, name, email) VALUES ('user', 'User', 'user@example.com');
@@ -129,6 +129,18 @@ describe("sitemap submit", () => {
         result: "refused",
       },
     ]);
+  });
+
+  it("sends once when two submits race", async () => {
+    await grant("sitemap");
+    const results = await Promise.all([
+      SitemapService.submit(owner, send(SITEMAP, "sitemap")),
+      SitemapService.submit(owner, send(SITEMAP, "sitemap")),
+    ]);
+    expect(mocks.submitSitemap).toHaveBeenCalledTimes(1);
+    expect(new Set(results.map((result) => result.status))).toEqual(
+      new Set(["submitted", "recently_sent"]),
+    );
   });
 
   it("refuses a sitemap that lists another site's pages", async () => {

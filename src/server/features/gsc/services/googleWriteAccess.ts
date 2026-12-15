@@ -19,7 +19,8 @@ import {
 /**
  * What both Google writes (sitemap submit, Indexing API) share: the owner or
  * admin gate, the project's Search Console connection, the write permission
- * stored on its grant, and the attempt record. Writes use the grant of the
+ * allowed on that connection (and held by its Google grant), and the attempt
+ * record. Writes use the grant of the
  * member who connected Search Console, so only that member can add a
  * permission to it.
  */
@@ -53,16 +54,21 @@ async function writesAvailable() {
   return (await getGoogleAccessMode()) !== "gateway";
 }
 
+/** Allowed for this project and still held at Google. */
 export async function hasWriteGrant(
   connection: Connection,
   kind: GoogleWriteKind,
 ) {
-  if (!(await writesAvailable())) return false;
-  const grant = await GoogleWriteRepository.getGrantScopes(
+  const allowed =
+    kind === "sitemap"
+      ? connection.sitemapWritesAllowed
+      : connection.indexingWritesAllowed;
+  if (!allowed || !(await writesAvailable())) return false;
+  const scopes = await GoogleWriteRepository.getGrantScopes(
     connection.connectedByUserId,
     connection.gscAccountId,
   );
-  return Boolean(grant?.scopes.includes(GOOGLE_WRITE_SCOPES[kind]));
+  return scopes.includes(GOOGLE_WRITE_SCOPES[kind]);
 }
 
 /** The Search Console permission level of the connected account on the
@@ -155,17 +161,18 @@ export async function startWriteGrant(
     callbackURL: input.callbackURL,
     publicOrigin: input.publicOrigin,
     addScope: {
-      scope: GOOGLE_WRITE_SCOPES[input.kind],
       loginHint: connection.gscAccountId ?? undefined,
+      projectId: ctx.projectId,
+      kind: input.kind,
     },
   });
   return { status: "redirect" as const, url };
 }
 
 /**
- * "Take this back": the app forgets the write permission and refuses that
- * write until it is given again. Google revokes per grant, not per scope, so
- * revoking at Google would also end the read connection.
+ * "Take this back": this project stops allowing that write until it is given
+ * again. Google revokes per grant, not per scope, so revoking at Google would
+ * also end the read connection.
  */
 export async function forgetWriteGrant(
   ctx: WriteContext,
@@ -174,14 +181,11 @@ export async function forgetWriteGrant(
   requireWriter(ctx);
   const connection = await loadConnection(ctx.projectId);
   if (!connection) return { forgotten: false };
-  const grant = await GoogleWriteRepository.getGrantScopes(
-    connection.connectedByUserId,
-    connection.gscAccountId,
-  );
-  if (!grant) return { forgotten: false };
-  await GoogleWriteRepository.setGrantScopes(
-    grant.id,
-    grant.scopes.filter((scope) => scope !== GOOGLE_WRITE_SCOPES[kind]),
-  );
+  await GoogleWriteRepository.setWriteAllowed({
+    projectId: ctx.projectId,
+    connectedByUserId: connection.connectedByUserId,
+    kind,
+    allowed: false,
+  });
   return { forgotten: true };
 }

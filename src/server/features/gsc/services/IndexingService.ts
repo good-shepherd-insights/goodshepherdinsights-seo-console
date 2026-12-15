@@ -15,7 +15,6 @@ import {
   nextAllowed,
   permissionLevel,
   requireWriter,
-  windowStart,
   type WriteContext,
 } from "./googleWriteAccess";
 
@@ -28,8 +27,9 @@ import {
  * getUrlSubmissionStatus).
  */
 
-async function lastSent(siteUrl: string, url: string) {
+async function lastSent(projectId: string, siteUrl: string, url: string) {
   const row = await GoogleWriteRepository.lastLive({
+    projectId,
     kind: "indexing",
     siteUrl,
     targetUrl: url,
@@ -57,7 +57,7 @@ async function getPageState(ctx: WriteContext, url: string) {
     markup: found.markup,
     canManage: canWrite(ctx),
     granted: await hasWriteGrant(connection, "indexing"),
-    lastSent: await lastSent(connection.siteUrl, url),
+    lastSent: await lastSent(ctx.projectId, connection.siteUrl, url),
   };
 }
 
@@ -83,7 +83,7 @@ async function preflight(ctx: WriteContext, url: string): Promise<Preflight> {
   if ("problem" in found)
     return { status: "unreadable", problem: found.problem };
   if (!found.markup) return { status: "markup_removed" };
-  const recent = await lastSent(connection.siteUrl, url);
+  const recent = await lastSent(ctx.projectId, connection.siteUrl, url);
   if (recent && new Date(recent.nextAt) > new Date())
     return { status: "recently_sent", ...recent };
   return { status: "ready", markup: found.markup };
@@ -123,10 +123,9 @@ async function publish(
       ...record,
       id,
       now,
-      since: windowStart(now),
     }))
   ) {
-    const recent = await lastSent(connection.siteUrl, input.url);
+    const recent = await lastSent(ctx.projectId, connection.siteUrl, input.url);
     return {
       status: "recently_sent" as const,
       sentAt: recent?.sentAt ?? now.toISOString(),

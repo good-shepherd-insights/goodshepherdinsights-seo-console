@@ -38,6 +38,8 @@ beforeEach(() => {
     gscAccountId: "account",
     connectedAccountEmail: null,
     historySyncedThrough: null,
+    sitemapWritesAllowed: false,
+    indexingWritesAllowed: false,
     createdAt: "2026-10-01",
     updatedAt: "2026-10-01",
   });

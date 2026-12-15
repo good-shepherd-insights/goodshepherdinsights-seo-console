@@ -21,6 +21,8 @@ const oauthStateSchema = z.object({
   // Bing grants belong to one project (bingOAuth.ts); Google's are per user.
   projectId: z.string().min(1).optional(),
   organizationId: z.string().min(1).optional(),
+  // Set when the consent adds a Google write permission for projectId.
+  writeKind: z.enum(["sitemap", "indexing"]).optional(),
 });
 
 function bytesToBase64Url(bytes: Uint8Array) {
@@ -73,6 +75,7 @@ export async function createState(input: {
   callbackPath: string;
   projectId?: string;
   organizationId?: string;
+  writeKind?: "sitemap" | "indexing";
 }) {
   const state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const now = new Date();
@@ -94,6 +97,7 @@ export async function createState(input: {
       callbackPath: input.callbackPath,
       projectId: input.projectId,
       organizationId: input.organizationId,
+      writeKind: input.writeKind,
     }),
     expiresAt: new Date(now.getTime() + STATE_TTL_MS),
   });
