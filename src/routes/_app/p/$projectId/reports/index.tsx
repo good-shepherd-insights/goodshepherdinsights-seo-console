@@ -51,18 +51,32 @@ function ReportsPage() {
           sam="Reports"
           description="Reports SAM and your agents saved to this project."
           actions={
-            <Button
-              variant="ghost"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/p/$projectId/reports/templates"
-                  params={{ projectId }}
-                />
-              }
-            >
-              Templates
-            </Button>
+            <>
+              <Button
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/p/$projectId/reports/analyses"
+                    params={{ projectId }}
+                  />
+                }
+              >
+                Ready-made analyses
+              </Button>
+              <Button
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/p/$projectId/reports/templates"
+                    params={{ projectId }}
+                  />
+                }
+              >
+                Templates
+              </Button>
+            </>
           }
         />
 

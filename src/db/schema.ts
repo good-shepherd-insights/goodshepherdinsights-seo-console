@@ -133,6 +133,7 @@ export const {
   organizationActivationState,
   projectActivationState,
   dashboardCardPositions,
+  dashboardAnalysisCards,
   dashboardStepDismissals,
   dashboardSetupProgress,
   actionPlanSteps,

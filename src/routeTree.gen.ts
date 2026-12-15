@@ -88,6 +88,7 @@ import { Route as AppPProjectIdRankTrackingConfigIdRouteImport } from './routes/
 import { Route as AppPProjectIdReportsIndexRouteImport } from './routes/_app/p/$projectId/reports/index'
 import { Route as AppPProjectIdReportsReportIdRouteImport } from './routes/_app/p/$projectId/reports/$reportId'
 import { Route as AppPProjectIdReportsActionPlanRouteImport } from './routes/_app/p/$projectId/reports/action-plan'
+import { Route as AppPProjectIdReportsAnalysesRouteImport } from './routes/_app/p/$projectId/reports/analyses'
 import { Route as AppPProjectIdReportsTemplatesRouteImport } from './routes/_app/p/$projectId/reports/templates'
 import { Route as AppPProjectIdSearchPerformanceVisitorsRouteImport } from './routes/_app/p/$projectId/search-performance_.visitors'
 import { Route as AppPProjectIdSettingsIndexRouteImport } from './routes/_app/p/$projectId/settings/index'
@@ -512,6 +513,12 @@ const AppPProjectIdReportsActionPlanRoute =
     path: '/reports/action-plan',
     getParentRoute: () => AppPProjectIdRouteRoute,
   } as any)
+const AppPProjectIdReportsAnalysesRoute =
+  AppPProjectIdReportsAnalysesRouteImport.update({
+    id: '/reports/analyses',
+    path: '/reports/analyses',
+    getParentRoute: () => AppPProjectIdRouteRoute,
+  } as any)
 const AppPProjectIdReportsTemplatesRoute =
   AppPProjectIdReportsTemplatesRouteImport.update({
     id: '/reports/templates',
@@ -650,6 +657,7 @@ export interface FileRoutesByFullPath {
   '/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
   '/p/$projectId/reports/action-plan': typeof AppPProjectIdReportsActionPlanRoute
+  '/p/$projectId/reports/analyses': typeof AppPProjectIdReportsAnalysesRoute
   '/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/p/$projectId/search-performance/visitors': typeof AppPProjectIdSearchPerformanceVisitorsRoute
   '/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
@@ -733,6 +741,7 @@ export interface FileRoutesByTo {
   '/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
   '/p/$projectId/reports/action-plan': typeof AppPProjectIdReportsActionPlanRoute
+  '/p/$projectId/reports/analyses': typeof AppPProjectIdReportsAnalysesRoute
   '/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/p/$projectId/search-performance/visitors': typeof AppPProjectIdSearchPerformanceVisitorsRoute
   '/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
@@ -826,6 +835,7 @@ export interface FileRoutesById {
   '/_app/p/$projectId/rank-tracking/$configId': typeof AppPProjectIdRankTrackingConfigIdRoute
   '/_app/p/$projectId/reports/$reportId': typeof AppPProjectIdReportsReportIdRoute
   '/_app/p/$projectId/reports/action-plan': typeof AppPProjectIdReportsActionPlanRoute
+  '/_app/p/$projectId/reports/analyses': typeof AppPProjectIdReportsAnalysesRoute
   '/_app/p/$projectId/reports/templates': typeof AppPProjectIdReportsTemplatesRoute
   '/_app/p/$projectId/search-performance_/visitors': typeof AppPProjectIdSearchPerformanceVisitorsRoute
   '/_app/p/$projectId/settings/context': typeof AppPProjectIdSettingsContextRoute
@@ -917,6 +927,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/rank-tracking/$configId'
     | '/p/$projectId/reports/$reportId'
     | '/p/$projectId/reports/action-plan'
+    | '/p/$projectId/reports/analyses'
     | '/p/$projectId/reports/templates'
     | '/p/$projectId/search-performance/visitors'
     | '/p/$projectId/settings/context'
@@ -1000,6 +1011,7 @@ export interface FileRouteTypes {
     | '/p/$projectId/rank-tracking/$configId'
     | '/p/$projectId/reports/$reportId'
     | '/p/$projectId/reports/action-plan'
+    | '/p/$projectId/reports/analyses'
     | '/p/$projectId/reports/templates'
     | '/p/$projectId/search-performance/visitors'
     | '/p/$projectId/settings/context'
@@ -1092,6 +1104,7 @@ export interface FileRouteTypes {
     | '/_app/p/$projectId/rank-tracking/$configId'
     | '/_app/p/$projectId/reports/$reportId'
     | '/_app/p/$projectId/reports/action-plan'
+    | '/_app/p/$projectId/reports/analyses'
     | '/_app/p/$projectId/reports/templates'
     | '/_app/p/$projectId/search-performance_/visitors'
     | '/_app/p/$projectId/settings/context'
@@ -1706,6 +1719,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPProjectIdReportsActionPlanRouteImport
       parentRoute: typeof AppPProjectIdRouteRoute
     }
+    '/_app/p/$projectId/reports/analyses': {
+      id: '/_app/p/$projectId/reports/analyses'
+      path: '/reports/analyses'
+      fullPath: '/p/$projectId/reports/analyses'
+      preLoaderRoute: typeof AppPProjectIdReportsAnalysesRouteImport
+      parentRoute: typeof AppPProjectIdRouteRoute
+    }
     '/_app/p/$projectId/reports/templates': {
       id: '/_app/p/$projectId/reports/templates'
       path: '/reports/templates'
@@ -1890,6 +1910,7 @@ interface AppPProjectIdRouteRouteChildren {
   AppPProjectIdDomainReportRoute: typeof AppPProjectIdDomainReportRoute
   AppPProjectIdReportsReportIdRoute: typeof AppPProjectIdReportsReportIdRoute
   AppPProjectIdReportsActionPlanRoute: typeof AppPProjectIdReportsActionPlanRoute
+  AppPProjectIdReportsAnalysesRoute: typeof AppPProjectIdReportsAnalysesRoute
   AppPProjectIdReportsTemplatesRoute: typeof AppPProjectIdReportsTemplatesRoute
   AppPProjectIdSearchPerformanceVisitorsRoute: typeof AppPProjectIdSearchPerformanceVisitorsRoute
   AppPProjectIdAuditIndexRoute: typeof AppPProjectIdAuditIndexRoute
@@ -1918,6 +1939,7 @@ const AppPProjectIdRouteRouteChildren: AppPProjectIdRouteRouteChildren = {
   AppPProjectIdDomainReportRoute: AppPProjectIdDomainReportRoute,
   AppPProjectIdReportsReportIdRoute: AppPProjectIdReportsReportIdRoute,
   AppPProjectIdReportsActionPlanRoute: AppPProjectIdReportsActionPlanRoute,
+  AppPProjectIdReportsAnalysesRoute: AppPProjectIdReportsAnalysesRoute,
   AppPProjectIdReportsTemplatesRoute: AppPProjectIdReportsTemplatesRoute,
   AppPProjectIdSearchPerformanceVisitorsRoute:
     AppPProjectIdSearchPerformanceVisitorsRoute,

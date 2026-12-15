@@ -641,6 +641,26 @@ export const dashboardCardPositions = pgTable(
   ],
 );
 
+// Ready-made analyses a person added to one project's dashboard, shown after
+// the fixed cards. Each is computed from stored Google history on Read now.
+export const dashboardAnalysisCards = pgTable(
+  "dashboard_analysis_cards",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    analysisId: text("analysis_id").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.projectId, table.analysisId] }),
+    index("dashboard_analysis_cards_project_idx").on(table.projectId),
+  ],
+);
+
 // Personal checklist preferences; completion remains derived from product state.
 export const dashboardStepDismissals = pgTable(
   "dashboard_step_dismissals",
