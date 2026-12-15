@@ -148,7 +148,7 @@ export function BingConnectionCard({ projectId }: { projectId: string }) {
                 />
               }
             >
-              See Bing in GSC Insights
+              See Bing in Search Insights
             </Button>
             {canManage ? (
               <>

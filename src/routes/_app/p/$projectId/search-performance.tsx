@@ -17,7 +17,7 @@ import { queryClient } from "@/client/tanstack-db/queryClient";
 export const Route = createFileRoute("/_app/p/$projectId/search-performance")({
   head: () =>
     pageHead(
-      "GSC Insights",
+      "Search Insights",
       "Your site's clicks, impressions, CTR and position from Google Search Console.",
     ),
   validateSearch: searchPerformanceSearchSchema,
