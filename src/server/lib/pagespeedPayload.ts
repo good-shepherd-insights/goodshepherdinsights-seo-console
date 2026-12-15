@@ -6,6 +6,7 @@ import {
   buildStoredLighthouseMetrics,
   type RawLighthouseAudit,
   type RawLighthouseCategory,
+  type RealVisitorTimings,
   scoreToPercent,
   type StoredLighthousePayload,
   storedLighthousePayloadSchema,
@@ -26,10 +27,52 @@ const lighthouseResponseSchema = z.object({
   audits: z.record(z.string(), z.custom<RawLighthouseAudit>()).optional(),
 });
 
+const fieldMetricSchema = z
+  .object({ percentile: z.number() })
+  .optional()
+  .catch(undefined);
+
+// Chrome's real-visitor data for the page or its whole site. Google leaves out
+// `metrics` when too few people visited.
+const loadingExperienceSchema = z
+  .object({
+    metrics: z
+      .object({
+        LARGEST_CONTENTFUL_PAINT_MS: fieldMetricSchema,
+        INTERACTION_TO_NEXT_PAINT: fieldMetricSchema,
+        CUMULATIVE_LAYOUT_SHIFT_SCORE: fieldMetricSchema,
+      })
+      .optional(),
+  })
+  .optional()
+  .catch(undefined);
+
 // A PageSpeed Insights v5 answer: its report is `lighthouseResult`.
 const pagespeedResponseSchema = z.object({
   lighthouseResult: lighthouseResponseSchema.optional(),
+  loadingExperience: loadingExperienceSchema,
+  originLoadingExperience: loadingExperienceSchema,
 });
+
+function realVisitorTimings(
+  experience: z.infer<typeof loadingExperienceSchema>,
+): RealVisitorTimings | null {
+  const metrics = experience?.metrics;
+  if (!metrics) return null;
+  const timings = {
+    lcpMs: metrics.LARGEST_CONTENTFUL_PAINT_MS?.percentile ?? null,
+    inpMs: metrics.INTERACTION_TO_NEXT_PAINT?.percentile ?? null,
+    // PageSpeed Insights reports layout shift times 100 (11 is rated
+    // AVERAGE, 9 FAST: the 0.1 line).
+    cls:
+      metrics.CUMULATIVE_LAYOUT_SHIFT_SCORE == null
+        ? null
+        : metrics.CUMULATIVE_LAYOUT_SHIFT_SCORE.percentile / 100,
+  };
+  return Object.values(timings).every((value) => value === null)
+    ? null
+    : timings;
+}
 
 export function parsePagespeedPayload(
   payload: unknown,
@@ -71,6 +114,10 @@ export function parsePagespeedPayload(
     },
     metrics,
     issues: issueReport.issues,
+    realVisitors: {
+      page: realVisitorTimings(parsed.data?.loadingExperience),
+      origin: realVisitorTimings(parsed.data?.originLoadingExperience),
+    },
   };
 
   const allScoresMissing = Object.values(storedPayload.scores).every(

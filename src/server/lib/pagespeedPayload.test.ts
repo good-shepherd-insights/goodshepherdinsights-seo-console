@@ -104,6 +104,35 @@ describe("parsePagespeedPayload", () => {
     ]);
   });
 
+  it("keeps Google's real-visitor timings, with layout shift back on its own scale", () => {
+    const parsed = parsePagespeedPayload(
+      {
+        lighthouseResult: {
+          categories: { performance: { score: 0.9, auditRefs: [] } },
+          audits: {},
+        },
+        // Shapes as PageSpeed Insights returns them: a page without enough
+        // visits has no metrics; the site as a whole does.
+        loadingExperience: { initial_url: "https://everyapp.dev/" },
+        originLoadingExperience: {
+          metrics: {
+            LARGEST_CONTENTFUL_PAINT_MS: { percentile: 1255, category: "FAST" },
+            INTERACTION_TO_NEXT_PAINT: { percentile: 97, category: "FAST" },
+            CUMULATIVE_LAYOUT_SHIFT_SCORE: {
+              percentile: 12,
+              category: "AVERAGE",
+            },
+          },
+        },
+      },
+      { url: "https://everyapp.dev/", strategy: "mobile" },
+    );
+    expect(parsed.realVisitors).toEqual({
+      page: null,
+      origin: { lcpMs: 1255, inpMs: 97, cls: 0.12 },
+    });
+  });
+
   it("throws when the lighthouse response has no category scores", () => {
     expect(() =>
       parsePagespeedPayload(

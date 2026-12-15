@@ -16,6 +16,7 @@ import {
   type ReportOverview,
 } from "./auditReportFormat";
 import { LighthousePicker } from "./LighthousePicker";
+import { RealVisitors } from "./RealVisitors";
 import { speedScope } from "./OverviewView";
 import { Section, SpeedGrid, type SpeedCell } from "./parts";
 import {
@@ -133,6 +134,7 @@ export function SpeedTab({
           />
         </div>
       </Section>
+      <RealVisitors auditRef={auditRef} canonicalHost={data.canonicalHost} />
       <Section
         title="What slows your pages down"
         note="From the mobile tests, the ones on the most pages first."

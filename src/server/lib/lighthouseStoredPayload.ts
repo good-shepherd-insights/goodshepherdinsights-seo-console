@@ -54,6 +54,15 @@ const storedLighthouseIssueSchema = z.object({
   items: z.array(z.string()),
 });
 
+// Real visitors' 75th-percentile timings from Google's Chrome data (CrUX), as
+// PageSpeed Insights returns them next to the lab test. Null when Google has
+// too few visits to publish a value.
+const realVisitorsSchema = z.object({
+  lcpMs: z.number().nullable(),
+  inpMs: z.number().nullable(),
+  cls: z.number().nullable(),
+});
+
 export const storedLighthousePayloadSchema = z.object({
   version: z.literal(2),
   // Checks before the move to PageSpeed Insights came from DataForSEO.
@@ -77,10 +86,18 @@ export const storedLighthousePayloadSchema = z.object({
   }),
   metrics: storedLighthouseMetricsSchema,
   issues: z.array(storedLighthouseIssueSchema),
+  // Absent on checks stored before it was read; null parts had no data.
+  realVisitors: z
+    .object({
+      page: realVisitorsSchema.nullable(),
+      origin: realVisitorsSchema.nullable(),
+    })
+    .optional(),
 });
 
 type StoredLighthouseMetric = z.infer<typeof storedLighthouseMetricSchema>;
 type StoredLighthouseMetrics = z.infer<typeof storedLighthouseMetricsSchema>;
+export type RealVisitorTimings = z.infer<typeof realVisitorsSchema>;
 export type StoredLighthouseIssue = z.infer<typeof storedLighthouseIssueSchema>;
 export type StoredLighthousePayload = z.infer<
   typeof storedLighthousePayloadSchema
