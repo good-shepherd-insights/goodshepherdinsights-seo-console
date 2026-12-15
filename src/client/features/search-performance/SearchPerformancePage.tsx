@@ -19,7 +19,6 @@ import {
 } from "@/client/components/table/DataTableToolbar";
 import { TabsTrigger } from "@/client/components/ui/tabs";
 import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConnectionCard";
-import { SitemapsSection } from "@/client/features/search-performance/SitemapsSection";
 import { SearchPerformanceDetailSheet } from "@/client/features/search-performance/SearchPerformanceDetailSheet";
 import { DimensionSection } from "@/client/features/search-performance/SearchPerformanceDimensionSection";
 import { SearchPerformanceOverview } from "@/client/features/search-performance/SearchPerformanceOverview";
@@ -459,7 +458,6 @@ export function SearchPerformancePage({
                 />
               )}
             </div>
-            <SitemapsSection projectId={projectId} />
             <SearchPerformanceDetailSheet
               projectId={projectId}
               selection={selection}

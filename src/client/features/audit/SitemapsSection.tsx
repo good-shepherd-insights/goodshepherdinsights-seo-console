@@ -14,7 +14,7 @@ import {
   formatWhen,
   useWriteGrant,
 } from "@/client/features/google-writes/useWriteGrant";
-import { SitemapsTable } from "@/client/features/search-performance/SitemapsTable";
+import { SitemapsTable } from "@/client/features/audit/SitemapsTable";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
   checkSitemap,

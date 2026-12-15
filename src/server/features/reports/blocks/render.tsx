@@ -14,7 +14,6 @@ import type {
 } from "@/server/features/reports/blocks/types";
 import {
   COMPANY_NAME,
-  LOGO_ALT,
   LOGO_PATH,
   PRODUCT_NAME,
   SECONDARY_DOMAIN,
@@ -451,7 +450,7 @@ export function renderReportHtml(input: {
       <div className="page">
         <header className="hd" data-block="header">
           <div className="lk">
-            <img src={LOGO_PATH} alt={LOGO_ALT} />
+            <img src={LOGO_PATH} alt={PRODUCT_NAME} />
             <span>
               <b>{PRODUCT_NAME}</b>
               <small>by {COMPANY_NAME}</small>
