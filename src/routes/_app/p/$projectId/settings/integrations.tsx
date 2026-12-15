@@ -6,6 +6,7 @@ import { GoogleConnectionCard } from "@/client/features/integrations/GoogleConne
 import { BingConnectionCard } from "@/client/features/bing/BingConnectionCard";
 import { CrawlerAccessSettings } from "@/client/features/settings/CrawlerAccessSettings";
 import { EmbedSettings } from "@/client/features/embeds/EmbedSettings";
+import { GoogleWritePermissions } from "@/client/features/settings/GoogleWritePermissions";
 import { IndexNowSettings } from "@/client/features/settings/IndexNowSettings";
 
 export const Route = createFileRoute(
@@ -39,6 +40,8 @@ function ProjectIntegrationsRoute() {
       <section id="search-console" className="scroll-mt-6">
         <GoogleConnectionCard provider="gsc" projectId={projectId} />
       </section>
+
+      <GoogleWritePermissions projectId={projectId} />
 
       <section id="google-analytics" className="scroll-mt-6">
         <GoogleConnectionCard provider="ga4" projectId={projectId} />

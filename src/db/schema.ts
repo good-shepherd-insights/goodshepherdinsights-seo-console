@@ -181,6 +181,7 @@ export const {
   everyAppTransfers,
   everyAppTransferUsers,
   gscDaily,
+  googleWriteAttempts,
   ga4Daily,
   businessReviews,
   domainSnapshots,

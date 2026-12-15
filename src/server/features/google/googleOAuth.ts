@@ -198,6 +198,10 @@ export async function createGoogleAuthorizationUrl(input: {
   userId: string;
   callbackURL: string;
   publicOrigin: string;
+  /** Incremental authorization: one more permission on an existing grant,
+   *  for the Google account `loginHint` names. Google returns a token that
+   *  carries every scope granted so far, which upsertGrant stores. */
+  addScope?: { scope: string; loginHint?: string };
 }) {
   const config = await getGoogleOAuthClientConfig();
   if (!config || !(await hasGoogleOAuthConfig(config))) {
@@ -218,9 +222,21 @@ export async function createGoogleAuthorizationUrl(input: {
     getRedirectUri(input.publicOrigin, input.integration),
   );
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", input.integration.scopes.join(" "));
+  url.searchParams.set(
+    "scope",
+    [...input.integration.scopes, input.addScope?.scope]
+      .filter(Boolean)
+      .join(" "),
+  );
   url.searchParams.set("access_type", "offline");
-  url.searchParams.set("prompt", "select_account consent");
+  if (input.addScope) {
+    url.searchParams.set("include_granted_scopes", "true");
+    if (input.addScope.loginHint)
+      url.searchParams.set("login_hint", input.addScope.loginHint);
+    url.searchParams.set("prompt", "consent");
+  } else {
+    url.searchParams.set("prompt", "select_account consent");
+  }
   url.searchParams.set("state", state);
   url.searchParams.set(
     "code_challenge",

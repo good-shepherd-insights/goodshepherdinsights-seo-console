@@ -112,3 +112,42 @@ export const bingConnections = sqliteTable(
     index("bing_connections_organization_idx").on(table.organizationId),
   ],
 );
+
+// Every attested sitemap submit and Indexing API notification sent through
+// the app, kept as the audit record and as the 24-hour repeat guard. A row is
+// written as "submitting" before Google is called; only a definite refusal
+// from Google ("failed") or a guard ("refused") frees the window.
+export const googleWriteAttempts = sqliteTable(
+  "google_write_attempts",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    // "sitemap" or "indexing" (GoogleWriteKind).
+    kind: text("kind").notNull(),
+    // The Search Console property, verbatim.
+    siteUrl: text("site_url").notNull(),
+    // The sitemap address, or the page sent to the Indexing API.
+    targetUrl: text("target_url").notNull(),
+    attestationVersion: text("attestation_version").notNull(),
+    attested: integer("attested", { mode: "boolean" }).notNull(),
+    // submitting | submitted | failed | uncertain | refused
+    result: text("result").notNull(),
+    error: text("error"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    index("google_write_attempts_site_idx").on(
+      table.kind,
+      table.siteUrl,
+      table.createdAt,
+    ),
+    index("google_write_attempts_target_idx").on(
+      table.kind,
+      table.targetUrl,
+      table.createdAt,
+    ),
+  ],
+);
