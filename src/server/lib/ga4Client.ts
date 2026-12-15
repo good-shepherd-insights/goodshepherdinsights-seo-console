@@ -428,6 +428,16 @@ export type Ga4RunReportRequest = {
   returnPropertyQuota: true;
 };
 
+/** properties.runRealtimeReport: the last minutes, before GA4 processing. */
+export type Ga4RealtimeRequest = {
+  dimensions: Array<{ name: string }>;
+  metrics: Array<{ name: string }>;
+  // Standard properties read at most the last 30 minutes (startMinutesAgo 29).
+  minuteRanges: Array<{ startMinutesAgo: number; endMinutesAgo: number }>;
+  limit: string;
+  returnPropertyQuota: true;
+};
+
 function safeRetryAfter(response: Response): number | null {
   const value = response.headers.get("retry-after");
   if (!value || !/^\d+$/.test(value)) return null;
@@ -486,49 +496,51 @@ export function createGa4DataClient(opts: {
   const propertyId = propertyIdSchema.parse(opts.propertyId);
   const access = memoizedGa4Access(opts);
 
-  return {
-    async runReport(
-      request: Ga4RunReportRequest,
-    ): Promise<Ga4RunReportResponse> {
-      const { fetch: send, headers } = await access();
-      for (let attempt = 0; ; attempt += 1) {
-        let response: Response;
-        try {
-          response = await send(
-            `${GA4_DATA_API_BASE}/${propertyId}:runReport`,
-            {
-              method: "POST",
-              headers: {
-                ...headers,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify(request),
-              signal: AbortSignal.timeout(GA4_TIMEOUT_MS),
-            },
-          );
-        } catch {
-          throw new Ga4DataApiError(
-            0,
-            "Google Analytics reporting is temporarily unavailable.",
-          );
-        }
-        if (response.ok) {
-          try {
-            return runReportResponseSchema.parse(await response.json());
-          } catch {
-            throw new Ga4MalformedResponseError();
-          }
-        }
-
-        const error = await readDataApiError(response);
-        if (error.status !== 429 || attempt === MAX_RATE_LIMIT_RETRIES) {
-          throw error;
-        }
-        // 1–2 s, then 2–4 s. The jitter spreads out the retries of reports
-        // that were refused together.
-        const delayMs = 1000 * 2 ** attempt * (1 + Math.random());
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
+  async function post(
+    method: "runReport" | "runRealtimeReport",
+    request: Ga4RunReportRequest | Ga4RealtimeRequest,
+  ): Promise<Ga4RunReportResponse> {
+    const { fetch: send, headers } = await access();
+    for (let attempt = 0; ; attempt += 1) {
+      let response: Response;
+      try {
+        response = await send(`${GA4_DATA_API_BASE}/${propertyId}:${method}`, {
+          method: "POST",
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(request),
+          signal: AbortSignal.timeout(GA4_TIMEOUT_MS),
+        });
+      } catch {
+        throw new Ga4DataApiError(
+          0,
+          "Google Analytics reporting is temporarily unavailable.",
+        );
       }
-    },
+      if (response.ok) {
+        try {
+          return runReportResponseSchema.parse(await response.json());
+        } catch {
+          throw new Ga4MalformedResponseError();
+        }
+      }
+
+      const error = await readDataApiError(response);
+      if (error.status !== 429 || attempt === MAX_RATE_LIMIT_RETRIES) {
+        throw error;
+      }
+      // 1–2 s, then 2–4 s. The jitter spreads out the retries of reports
+      // that were refused together.
+      const delayMs = 1000 * 2 ** attempt * (1 + Math.random());
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
+  return {
+    runReport: (request: Ga4RunReportRequest) => post("runReport", request),
+    runRealtimeReport: (request: Ga4RealtimeRequest) =>
+      post("runRealtimeReport", request),
   };
 }
