@@ -2,7 +2,7 @@ import { and, eq, gt, like, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { verification } from "@/db/schema";
-import type { GoogleLinkProvider } from "@/shared/google-link";
+import type { DataLinkProvider } from "@/shared/google-link";
 
 /**
  * Single-use OAuth state and PKCE for the Google data-grant flow
@@ -18,6 +18,9 @@ const STATE_IDENTIFIER_PREFIX = "google-link:";
 const oauthStateSchema = z.object({
   userId: z.string().min(1),
   callbackPath: z.string().min(1),
+  // Bing grants belong to one project (bingOAuth.ts); Google's are per user.
+  projectId: z.string().min(1).optional(),
+  organizationId: z.string().min(1).optional(),
 });
 
 function bytesToBase64Url(bytes: Uint8Array) {
@@ -29,14 +32,14 @@ function bytesToBase64Url(bytes: Uint8Array) {
     .replaceAll("=", "");
 }
 
-function stateIdentifier(provider: GoogleLinkProvider, state: string) {
+function stateIdentifier(provider: DataLinkProvider, state: string) {
   return `${STATE_IDENTIFIER_PREFIX}${provider}:${state}`;
 }
 
 export async function getCodeVerifier(input: {
   state: string;
   clientSecret: string;
-  provider: GoogleLinkProvider;
+  provider: DataLinkProvider;
 }) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -65,9 +68,11 @@ export async function getCodeChallenge(verifier: string) {
 
 /** Persist a fresh state and return the nonce to send to Google. */
 export async function createState(input: {
-  provider: GoogleLinkProvider;
+  provider: DataLinkProvider;
   userId: string;
   callbackPath: string;
+  projectId?: string;
+  organizationId?: string;
 }) {
   const state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const now = new Date();
@@ -87,6 +92,8 @@ export async function createState(input: {
     value: JSON.stringify({
       userId: input.userId,
       callbackPath: input.callbackPath,
+      projectId: input.projectId,
+      organizationId: input.organizationId,
     }),
     expiresAt: new Date(now.getTime() + STATE_TTL_MS),
   });
@@ -100,7 +107,7 @@ export async function createState(input: {
  */
 export async function consumeState(input: {
   state: string | null;
-  provider: GoogleLinkProvider;
+  provider: DataLinkProvider;
 }) {
   if (!input.state) return null;
   const [row] = await db

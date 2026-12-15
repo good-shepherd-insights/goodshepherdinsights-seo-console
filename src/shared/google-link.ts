@@ -7,3 +7,7 @@
 export const GOOGLE_LINK_ERROR_PARAM = "google_link_error";
 
 export type GoogleLinkProvider = "gsc" | "ga4";
+
+/** Every OAuth data link this app makes: the Google ones plus Bing. They share
+ *  the state store and the error marker above. */
+export type DataLinkProvider = GoogleLinkProvider | "bing";

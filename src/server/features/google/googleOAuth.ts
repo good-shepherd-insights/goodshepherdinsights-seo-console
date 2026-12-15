@@ -98,7 +98,7 @@ type GoogleTokenResponse = z.infer<typeof googleTokenResponseSchema>;
 /** Same-origin path to return to after consent. A pathname can start with
  *  `//host`, which browsers treat as protocol-relative, so the reduced path is
  *  re-parsed to prove it still resolves to our origin. */
-function getSafeCallbackPath(callbackURL: string, publicOrigin: string) {
+export function getSafeCallbackPath(callbackURL: string, publicOrigin: string) {
   try {
     const url = new URL(callbackURL, publicOrigin);
     const path = `${url.pathname}${url.search}${url.hash}`;
@@ -119,7 +119,7 @@ function getRedirectUri(
 
 /** Token encryption matches Better Auth's own `account` rows so grants
  *  written before this module (and google social-login rows) stay readable. */
-async function tokenCrypto() {
+export async function tokenCrypto() {
   const ctx = await getAuth().$context;
   const enabled = Boolean(ctx.options.account?.encryptOAuthTokens);
   return {
@@ -236,7 +236,7 @@ export async function createGoogleAuthorizationUrl(input: {
   return url.toString();
 }
 
-function redirect(location: string) {
+export function redirect(location: string) {
   return new Response(null, { status: 303, headers: { Location: location } });
 }
 

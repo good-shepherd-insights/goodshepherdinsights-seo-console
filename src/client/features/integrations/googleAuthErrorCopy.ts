@@ -17,9 +17,10 @@ import { SIGN_UP_EMAIL_REFUSED_CODE } from "@/shared/sign-up-email";
 export function googleAuthErrorCopy(
   code: string,
   providerLabel?: string,
+  host = "Google",
 ): { title: string; description: string } {
   const what = providerLabel ? `${providerLabel} connection` : "Sign-in";
-  const provider = providerLabel ? "Google" : "the sign-in provider";
+  const provider = providerLabel ? host : "the sign-in provider";
 
   switch (code) {
     case ACCOUNT_DELETION_SCHEDULED_ERROR:

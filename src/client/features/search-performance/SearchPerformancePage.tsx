@@ -1,5 +1,5 @@
 /* eslint-disable max-lines, max-lines-per-function -- page-only orchestration stays colocated, as in DomainOverviewPage */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   keepPreviousData,
@@ -90,10 +90,13 @@ function buildFilterInput({
 export function SearchPerformancePage({
   projectId,
   search,
+  engineSwitch,
   onSearchChange,
 }: {
   projectId: string;
   search: SearchPerformanceSearch;
+  /** The Google / Bing / Both switch. */
+  engineSwitch: ReactNode;
   onSearchChange: (update: Partial<SearchPerformanceSearch>) => void;
 }) {
   const queryClient = useQueryClient();
@@ -340,6 +343,7 @@ export function SearchPerformancePage({
             </>
           }
         />
+        {engineSwitch}
 
         {reportQuery.isPending ? (
           <SearchPerformanceLoadingState />

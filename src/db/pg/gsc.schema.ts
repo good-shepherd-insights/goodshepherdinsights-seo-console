@@ -78,3 +78,32 @@ export const gscDaily = pgTable(
     }),
   ],
 );
+
+// Connected Bing Webmaster Tools site per project. Unlike Google, the Bing
+// OAuth grant is stored on this row (encrypted like the `account` rows, see
+// bingOAuth.ts): it is made for this project, read-only (webmaster.read).
+// siteUrl is null between the consent and the site pick.
+export const bingConnections = pgTable(
+  "bing_connections",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // Stored verbatim from GetUserSites; Bing matches it as given.
+    siteUrl: text("site_url"),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    accessToken: text("access_token").notNull(),
+    refreshToken: text("refresh_token"),
+    accessTokenExpiresAt: text("access_token_expires_at").notNull(),
+    createdAt: text("created_at").notNull().default(isoNow),
+    updatedAt: text("updated_at").notNull().default(isoNow),
+  },
+  (table) => [
+    uniqueIndex("bing_connections_project_idx").on(table.projectId),
+    index("bing_connections_organization_idx").on(table.organizationId),
+  ],
+);

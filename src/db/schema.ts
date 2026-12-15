@@ -162,6 +162,7 @@ export const {
   billingCustomerStatus,
   ga4Connections,
   gscConnections,
+  bingConnections,
   telemetryState,
   aiTrackers,
   aiPrompts,

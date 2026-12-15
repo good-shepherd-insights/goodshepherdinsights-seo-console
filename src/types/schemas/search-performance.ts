@@ -160,7 +160,12 @@ const textMatchParam = z
   .catch(undefined);
 
 /** /p/$projectId/search-performance query params. */
+/** Which search engine the page shows: Search Console, Bing, or both. */
+const SEARCH_ENGINES = ["google", "bing", "both"] as const;
+export type SearchEngine = (typeof SEARCH_ENGINES)[number];
+
 export const searchPerformanceSearchSchema = z.object({
+  engine: z.enum(SEARCH_ENGINES).optional().catch(undefined),
   tab: z.enum(SEARCH_PERFORMANCE_TABS).optional().catch(undefined),
   type: z.enum(SEARCH_PERFORMANCE_TYPES).optional().catch(undefined),
   scope: z.enum(SEARCH_PERFORMANCE_SCOPES).optional().catch(undefined),

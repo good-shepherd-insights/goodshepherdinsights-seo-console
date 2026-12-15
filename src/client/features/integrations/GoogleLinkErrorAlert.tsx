@@ -13,11 +13,12 @@ import {
   getGoogleLinkError,
   reportGoogleLinkErrorOnce,
 } from "./googleLinkError";
-import type { GoogleLinkProvider } from "@/shared/google-link";
+import type { DataLinkProvider } from "@/shared/google-link";
 
-const PROVIDER_LABELS: Record<GoogleLinkProvider, string> = {
+const PROVIDER_LABELS: Record<DataLinkProvider, string> = {
   gsc: "Search Console",
   ga4: "Google Analytics",
+  bing: "Bing Webmaster Tools",
 };
 
 /**
@@ -32,7 +33,7 @@ export function GoogleLinkErrorAlert({
   provider,
   className,
 }: {
-  provider: GoogleLinkProvider;
+  provider: DataLinkProvider;
   className?: string;
 }) {
   const [error] = React.useState(() => getGoogleLinkError(provider));
@@ -43,7 +44,11 @@ export function GoogleLinkErrorAlert({
   }, [error]);
 
   if (!error || dismissed) return null;
-  const copy = googleAuthErrorCopy(error.code, PROVIDER_LABELS[provider]);
+  const copy = googleAuthErrorCopy(
+    error.code,
+    PROVIDER_LABELS[provider],
+    provider === "bing" ? "Bing" : "Google",
+  );
 
   return (
     <Alert variant="destructive" className={className}>
