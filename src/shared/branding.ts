@@ -37,7 +37,7 @@ export const LOCAL_ADMIN_EMAIL = "admin@localhost";
 // ── Logos ───────────────────────────────────────────────────────────────────
 
 export const LOGO_PATH = "/images/logo.svg";
-export const LOGO_ALT = "Maryland Insights";
+export const LOGO_ALT = PRODUCT_NAME;
 export const LOGO_HEIGHT_MOBILE = 40;
 export const LOGO_HEIGHT_DESKTOP = 64;
 // Two successive 15% reductions of the complete lockup.

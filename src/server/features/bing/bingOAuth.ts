@@ -1,3 +1,4 @@
+import { setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { resolveUserContextFromHeaders } from "@/middleware/ensure-user/resolve";
 import { AppError } from "@/server/lib/errors";
@@ -24,13 +25,15 @@ import {
  * (learn.microsoft.com/bingwebmaster/oauth2): consent at /authorize, then a
  * form POST to /token for the code and for every refresh. Bing documents no
  * PKCE, so the single-use state nonce (googleOAuthState.ts) is the CSRF
- * check. The grant is read-only and belongs to the project it was made for.
+ * check. Bing does not send `state` back (its page documents only code and
+ * error), so the nonce rides in a short-lived cookie scoped to the callback. The grant is read-only and belongs to the project it was made for.
  */
 
 const BING_AUTH_URL = "https://www.bing.com/webmasters/oauth/authorize";
 const BING_TOKEN_URL = "https://www.bing.com/webmasters/oauth/token";
 const BING_SCOPE = "webmaster.read";
 const BING_CALLBACK_PATH = "/api/bing/oauth/callback";
+const STATE_COOKIE = "bing_oauth_state";
 // Refresh when the stored access token is within this many ms of expiry.
 const ACCESS_TOKEN_SKEW_MS = 60_000;
 const TOKEN_TIMEOUT_MS = 10_000;
@@ -107,6 +110,13 @@ export async function createBingAuthorizationUrl(input: {
   );
   url.searchParams.set("scope", BING_SCOPE);
   url.searchParams.set("state", state);
+  setCookie(STATE_COOKIE, state, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: BING_CALLBACK_PATH,
+    maxAge: 600,
+  });
   return url.toString();
 }
 
@@ -122,8 +132,16 @@ async function handleBingOAuthCallback(input: {
   const url = new URL(input.request.url);
   // Consumed before the user check so a state presented by the wrong session
   // is burned rather than left for a second attempt.
+  const cookieState =
+    input.request.headers
+      .get("cookie")
+      ?.split(/;\s*/)
+      .find((part) => part.startsWith(`${STATE_COOKIE}=`))
+      ?.slice(STATE_COOKIE.length + 1) ?? null;
+  // If Bing ever does echo state, it has to be the same nonce.
+  const echoed = url.searchParams.get("state");
   const state = await consumeState({
-    state: url.searchParams.get("state"),
+    state: echoed && echoed !== cookieState ? null : cookieState,
     provider: "bing",
   });
   if (

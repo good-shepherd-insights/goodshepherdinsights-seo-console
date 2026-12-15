@@ -18,9 +18,13 @@ import type * as RepositoryModule from "./BingConnectionRepository";
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn<typeof fetch>(),
   resolveUserContextFromHeaders: vi.fn(),
+  setCookie: vi.fn(),
 }));
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("@tanstack/react-start/server", () => ({
+  setCookie: mocks.setCookie,
+}));
 vi.mock("@/lib/auth", () => ({
   getAuth: () => ({
     $context: Promise.resolve({
@@ -101,15 +105,26 @@ async function startState() {
       publicOrigin: origin,
     }),
   );
-  return url.searchParams.get("state")!;
+  const state = url.searchParams.get("state")!;
+  expect(mocks.setCookie).toHaveBeenCalledWith(
+    "bing_oauth_state",
+    state,
+    expect.objectContaining({
+      httpOnly: true,
+      path: "/api/bing/oauth/callback",
+    }),
+  );
+  return state;
 }
 
 function callback(state: string, asUserId: string) {
   mocks.resolveUserContextFromHeaders.mockResolvedValue({ userId: asUserId });
   const url = new URL("/api/bing/oauth/callback", origin);
-  url.searchParams.set("state", state);
+  // Bing returns only the code; the state comes back in our cookie.
   url.searchParams.set("code", "code-1");
-  return oauth.handleBingOAuthCallbackRequest(new Request(url));
+  return oauth.handleBingOAuthCallbackRequest(
+    new Request(url, { headers: { cookie: `bing_oauth_state=${state}` } }),
+  );
 }
 
 const json = (body: object) =>
