@@ -49,7 +49,7 @@ const projectNavItems = [
   },
   {
     to: "/p/$projectId/search-performance" as const,
-    label: "GSC Insights",
+    label: "Search Insights",
     icon: GoogleGlyphMuted,
   },
   {

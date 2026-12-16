@@ -5,7 +5,11 @@ import { pageHead } from "@/client/lib/pageHead";
 export const Route = createFileRoute(
   "/_app/p/$projectId/audit/report/$auditId",
 )({
-  head: () => pageHead("Site audit report"),
+  head: () =>
+    pageHead(
+      "Site audit report",
+      "A printable report of one site audit: issues, pages and speed results.",
+    ),
   component: SiteAuditReportRoute,
 });
 

@@ -1,4 +1,5 @@
 import { chart } from "@/server/features/reports/blocks/chart";
+import { analysisBlock } from "@/server/features/reports/blocks/sources/analyses";
 import {
   aiAnswer,
   aiKpis,
@@ -125,6 +126,13 @@ export const LOADERS: Partial<Record<ReportBlockType, BlockLoader>> = {
   gsc_queries: gscQueries,
   gsc_striking: gscStriking,
   index_status: indexStatus,
+  analysis_traffic_drop: analysisBlock,
+  analysis_weekly: analysisBlock,
+  analysis_losing_pages: analysisBlock,
+  analysis_competing_pages: analysisBlock,
+  analysis_sudden_changes: analysisBlock,
+  analysis_lost_searches: analysisBlock,
+  analysis_clicks_vs_visits: analysisBlock,
   ga4_kpis: ga4Kpis,
   ga4_setup: ga4Setup,
 

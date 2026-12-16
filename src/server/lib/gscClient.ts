@@ -11,6 +11,7 @@ import { GscApiError, GscTokenError } from "./gscErrors";
 export { GscApiError, GscTokenError } from "./gscErrors";
 
 const GSC_API_BASE = "https://www.googleapis.com/webmasters/v3";
+const INDEXING_API_BASE = "https://indexing.googleapis.com/v3";
 const GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 // URL inspection takes ~6 s and slow searchAnalytics queries ~30 s; past this
 // Google is stuck, and the call would hold one of the Worker's 6 connections.
@@ -21,6 +22,25 @@ export type GscSite = {
   siteUrl: string;
   permissionLevel: string;
   platformProperty?: GscPlatformProperty;
+};
+
+/** Webmasters API `sitemaps` resource, the fields we show. */
+export type GscSitemap = {
+  path: string;
+  lastSubmitted?: string;
+  lastDownloaded?: string;
+  isPending?: boolean;
+  isSitemapsIndex?: boolean;
+  warnings?: string;
+  errors?: string;
+  contents?: Array<{ type?: string; submitted?: string; indexed?: string }>;
+};
+
+/** Indexing API `urlNotifications.getMetadata`. */
+type UrlNotificationMetadata = {
+  url?: string;
+  latestUpdate?: { notifyTime?: string };
+  latestRemove?: { notifyTime?: string };
 };
 
 export type GscSearchAnalyticsRow = {
@@ -175,7 +195,9 @@ export function createGscClient(opts: {
         body,
       );
     }
-    return (await response.json()) as T;
+    // sitemaps.submit answers with an empty body.
+    const text = await response.text();
+    return (await new Response(text || "{}").json()) as T;
   }
 
   return {
@@ -202,6 +224,45 @@ export function createGscClient(opts: {
         { method: "POST", body },
       );
       return data.rows ?? [];
+    },
+
+    /** `sitemaps.list`: works with the read-only scope. */
+    async listSitemaps(siteUrl: string): Promise<GscSitemap[]> {
+      const data = await request<{ sitemap?: GscSitemap[] }>(
+        `${GSC_API_BASE}/sites/${encodeURIComponent(siteUrl)}/sitemaps`,
+      );
+      return data.sitemap ?? [];
+    },
+
+    async getSitemap(siteUrl: string, feedpath: string): Promise<GscSitemap> {
+      return request<GscSitemap>(
+        `${GSC_API_BASE}/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(feedpath)}`,
+      );
+    },
+
+    /** `sitemaps.submit`: needs the full `webmasters` scope. */
+    async submitSitemap(siteUrl: string, feedpath: string): Promise<void> {
+      await request(
+        `${GSC_API_BASE}/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(feedpath)}`,
+        { method: "PUT" },
+      );
+    },
+
+    /** Indexing API `urlNotifications.publish` (URL_UPDATED): needs the
+     *  `indexing` scope and an Owner on the property. */
+    async publishUrlUpdated(url: string): Promise<void> {
+      await request(`${INDEXING_API_BASE}/urlNotifications:publish`, {
+        method: "POST",
+        body: { url, type: "URL_UPDATED" },
+      });
+    },
+
+    async getUrlNotificationMetadata(
+      url: string,
+    ): Promise<UrlNotificationMetadata> {
+      return request<UrlNotificationMetadata>(
+        `${INDEXING_API_BASE}/urlNotifications/metadata?url=${encodeURIComponent(url)}`,
+      );
     },
 
     /** URL Inspection API `urlInspection.index.inspect`. This lives on a

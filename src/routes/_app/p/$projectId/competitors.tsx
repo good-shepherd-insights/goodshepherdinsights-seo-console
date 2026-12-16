@@ -3,7 +3,11 @@ import { CompetitorsPage } from "@/client/features/competitors/CompetitorsPage";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/competitors")({
-  head: () => pageHead("Competitors"),
+  head: () =>
+    pageHead(
+      "Competitors",
+      "Compare your site with the competitors you added, side by side.",
+    ),
   component: CompetitorsRoute,
 });
 

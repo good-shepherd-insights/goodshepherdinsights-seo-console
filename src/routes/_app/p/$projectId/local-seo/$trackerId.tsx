@@ -1,9 +1,18 @@
+import { pageHead } from "@/client/lib/pageHead";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { LocalTrackerDetail } from "@/client/features/local-seo/LocalTrackerDetail";
 import { localSeoSearchSchema } from "@/types/schemas/local-seo-search";
 
 export const Route = createFileRoute("/_app/p/$projectId/local-seo/$trackerId")(
-  { validateSearch: localSeoSearchSchema, component: LocalSeoDetailRoute },
+  {
+    head: () =>
+      pageHead(
+        "Local rank tracker",
+        "Google Maps rankings for one business across its area, check by check.",
+      ),
+    validateSearch: localSeoSearchSchema,
+    component: LocalSeoDetailRoute,
+  },
 );
 function LocalSeoDetailRoute() {
   const { projectId, trackerId } = Route.useParams();

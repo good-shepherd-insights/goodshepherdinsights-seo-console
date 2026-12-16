@@ -12,7 +12,11 @@ const samSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/_app/p/$projectId/sam")({
-  head: () => pageHead("SAM"),
+  head: () =>
+    pageHead(
+      "SAM",
+      "Ask SAM about this project's search results and what to do next.",
+    ),
   validateSearch: samSearchSchema,
   component: SamRoute,
 });

@@ -4,7 +4,11 @@ import { ProjectContextPage } from "@/client/features/projects/project-context/P
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/context")({
-  head: () => pageHead("Context"),
+  head: () =>
+    pageHead(
+      "Context",
+      "What your agents know about this business: services, area, customers and competitors.",
+    ),
   component: ProjectContextRoute,
 });
 

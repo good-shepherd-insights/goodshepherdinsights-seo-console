@@ -4,7 +4,11 @@ import { brandLookupSearchSchema } from "@/types/schemas/ai-search";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/brand-lookup")({
-  head: () => pageHead("Brand Lookup"),
+  head: () =>
+    pageHead(
+      "Brand Lookup",
+      "See how AI search mentions and cites any brand name or domain.",
+    ),
   validateSearch: brandLookupSearchSchema,
   // The project switcher keeps this page; filter drafts must not follow.
   remountDeps: ({ params }) => params.projectId,

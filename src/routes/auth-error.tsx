@@ -11,7 +11,11 @@ const authErrorSearchSchema = z.object({
 });
 
 export const Route = createFileRoute("/auth-error")({
-  head: () => pageHead("Connection error"),
+  head: () =>
+    pageHead(
+      "Connection error",
+      "Sign-in could not finish. Try again or contact support.",
+    ),
   validateSearch: authErrorSearchSchema,
   component: AuthErrorPage,
 });

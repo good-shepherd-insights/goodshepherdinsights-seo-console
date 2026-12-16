@@ -659,6 +659,13 @@
       "when": 1797276150063,
       "tag": "0093_report_share_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "6",
+      "when": 1797297778934,
+      "tag": "0094_lonely_santa_claus",
+      "breakpoints": true
     }
   ]
 }

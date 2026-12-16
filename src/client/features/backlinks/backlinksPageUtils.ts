@@ -32,7 +32,7 @@ export function buildSummaryStats(data: BacklinksOverviewData | undefined) {
     {
       label: "Rank",
       value: formatNumber(data.summary.rank),
-      description: "DataForSEO's 0-100 authority score.",
+      description: "An authority score from 0 to 100, based on backlinks.",
     },
     {
       label: "Backlink Spam Score",

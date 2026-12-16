@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   doublePrecision,
   index,
   integer,
@@ -43,6 +44,15 @@ export const gscConnections = pgTable(
     // The last day the daily history sync kept (googleHistory.ts); null until
     // its first run, and again when the property changes.
     historySyncedThrough: text("history_synced_through"),
+    // Write permissions given for this project (googleWriteAccess.ts). Kept
+    // here, not on the shared Google grant, so a yes for one project is not
+    // a yes for another that uses the same Google account.
+    sitemapWritesAllowed: boolean("sitemap_writes_allowed")
+      .notNull()
+      .default(false),
+    indexingWritesAllowed: boolean("indexing_writes_allowed")
+      .notNull()
+      .default(false),
     createdAt: text("created_at").notNull().default(isoNow),
     updatedAt: text("updated_at").notNull().default(isoNow),
   },
@@ -78,3 +88,78 @@ export const gscDaily = pgTable(
     }),
   ],
 );
+
+// Connected Bing Webmaster Tools site per project. Unlike Google, the Bing
+// OAuth grant is stored on this row (encrypted like the `account` rows, see
+// bingOAuth.ts): it is made for this project, read-only (webmaster.read).
+// siteUrl is null between the consent and the site pick.
+export const bingConnections = pgTable(
+  "bing_connections",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    // Stored verbatim from GetUserSites; Bing matches it as given.
+    siteUrl: text("site_url"),
+    connectedByUserId: text("connected_by_user_id").notNull(),
+    accessToken: text("access_token").notNull(),
+    refreshToken: text("refresh_token"),
+    accessTokenExpiresAt: text("access_token_expires_at").notNull(),
+    createdAt: text("created_at").notNull().default(isoNow),
+    updatedAt: text("updated_at").notNull().default(isoNow),
+  },
+  (table) => [
+    uniqueIndex("bing_connections_project_idx").on(table.projectId),
+    index("bing_connections_organization_idx").on(table.organizationId),
+  ],
+);
+
+// Every attested sitemap submit and Indexing API notification sent through
+// the app, kept as the audit record and as the 24-hour repeat guard. A row is
+// written as "submitting" before Google is called; only a definite refusal
+// from Google ("failed") or a guard ("refused") frees the window.
+export const googleWriteAttempts = pgTable(
+  "google_write_attempts",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    // "sitemap" or "indexing" (GoogleWriteKind).
+    kind: text("kind").notNull(),
+    // The Search Console property, verbatim.
+    siteUrl: text("site_url").notNull(),
+    // The sitemap address, or the page sent to the Indexing API.
+    targetUrl: text("target_url").notNull(),
+    attestationVersion: text("attestation_version").notNull(),
+    attested: boolean("attested").notNull(),
+    // submitting | submitted | failed | uncertain | refused
+    result: text("result").notNull(),
+    error: text("error"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    index("google_write_attempts_site_idx").on(
+      table.kind,
+      table.siteUrl,
+      table.createdAt,
+    ),
+    index("google_write_attempts_target_idx").on(
+      table.kind,
+      table.targetUrl,
+      table.createdAt,
+    ),
+  ],
+);
+
+// One row per write window (project + sitemap property or Indexing page).
+// Taken with a single conditional upsert so two requests cannot both send.
+export const googleWriteLocks = pgTable("google_write_locks", {
+  key: text("key").primaryKey(),
+  lockedUntil: text("locked_until").notNull(),
+});

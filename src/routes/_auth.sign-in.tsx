@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/shared/branding";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -34,7 +35,12 @@ const signInSchema = z.object({
 const CHATGPT_AUTO_STARTED_KEY = "chatgpt-sign-in-auto-started";
 
 export const Route = createFileRoute("/_auth/sign-in")({
-  head: () => pageHead("Sign in"),
+  head: () =>
+    pageHead(
+      "Sign in",
+      `Sign in to ${PRODUCT_NAME} to see your website's Google rankings, site audit results, keyword research and what to fix next.`,
+      { publicPath: "/sign-in" },
+    ),
   validateSearch: authRedirectSearchSchema,
   component: SignInPage,
 });

@@ -16,7 +16,11 @@ import { REPORT_APP_LIST_LIMIT } from "@/types/schemas/reports";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/reports/")({
-  head: () => pageHead("Reports"),
+  head: () =>
+    pageHead(
+      "Reports",
+      "Reports saved from your results and by your agents, ready to share or print.",
+    ),
   component: ReportsPage,
 });
 
@@ -47,18 +51,32 @@ function ReportsPage() {
           sam="Reports"
           description="Reports SAM and your agents saved to this project."
           actions={
-            <Button
-              variant="ghost"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/p/$projectId/reports/templates"
-                  params={{ projectId }}
-                />
-              }
-            >
-              Templates
-            </Button>
+            <>
+              <Button
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/p/$projectId/reports/analyses"
+                    params={{ projectId }}
+                  />
+                }
+              >
+                Ready-made analyses
+              </Button>
+              <Button
+                variant="ghost"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/p/$projectId/reports/templates"
+                    params={{ projectId }}
+                  />
+                }
+              >
+                Templates
+              </Button>
+            </>
           }
         />
 

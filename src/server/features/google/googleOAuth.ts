@@ -34,6 +34,8 @@ import {
   getCodeVerifier,
 } from "./googleOAuthState";
 import { ownGoogleCallbackDisabled } from "./googleAccess";
+import { allowGrantedWrite } from "@/server/features/gsc/services/allowGrantedWrite";
+import { GOOGLE_WRITE_SCOPES, type GoogleWriteKind } from "@/shared/gsc";
 
 /**
  * Google data grants (Search Console, Analytics) are linked here rather than
@@ -98,7 +100,7 @@ type GoogleTokenResponse = z.infer<typeof googleTokenResponseSchema>;
 /** Same-origin path to return to after consent. A pathname can start with
  *  `//host`, which browsers treat as protocol-relative, so the reduced path is
  *  re-parsed to prove it still resolves to our origin. */
-function getSafeCallbackPath(callbackURL: string, publicOrigin: string) {
+export function getSafeCallbackPath(callbackURL: string, publicOrigin: string) {
   try {
     const url = new URL(callbackURL, publicOrigin);
     const path = `${url.pathname}${url.search}${url.hash}`;
@@ -119,7 +121,7 @@ function getRedirectUri(
 
 /** Token encryption matches Better Auth's own `account` rows so grants
  *  written before this module (and google social-login rows) stay readable. */
-async function tokenCrypto() {
+export async function tokenCrypto() {
   const ctx = await getAuth().$context;
   const enabled = Boolean(ctx.options.account?.encryptOAuthTokens);
   return {
@@ -198,6 +200,9 @@ export async function createGoogleAuthorizationUrl(input: {
   userId: string;
   callbackURL: string;
   publicOrigin: string;
+  /** Incremental authorization: one Google write permission for one project,
+   *  on the grant of the account `loginHint` names (googleWriteAccess.ts). */
+  addScope?: { kind: GoogleWriteKind; projectId: string; loginHint?: string };
 }) {
   const config = await getGoogleOAuthClientConfig();
   if (!config || !(await hasGoogleOAuthConfig(config))) {
@@ -210,6 +215,8 @@ export async function createGoogleAuthorizationUrl(input: {
     provider: input.integration.provider,
     userId: input.userId,
     callbackPath: getSafeCallbackPath(input.callbackURL, input.publicOrigin),
+    projectId: input.addScope?.projectId,
+    writeKind: input.addScope?.kind,
   });
   const url = new URL(GOOGLE_AUTH_URL);
   url.searchParams.set("client_id", config.clientId);
@@ -218,9 +225,18 @@ export async function createGoogleAuthorizationUrl(input: {
     getRedirectUri(input.publicOrigin, input.integration),
   );
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", input.integration.scopes.join(" "));
+  const scopes = [...input.integration.scopes];
   url.searchParams.set("access_type", "offline");
-  url.searchParams.set("prompt", "select_account consent");
+  if (input.addScope) {
+    scopes.push(GOOGLE_WRITE_SCOPES[input.addScope.kind]);
+    url.searchParams.set("include_granted_scopes", "true");
+    if (input.addScope.loginHint)
+      url.searchParams.set("login_hint", input.addScope.loginHint);
+    url.searchParams.set("prompt", "consent");
+  } else {
+    url.searchParams.set("prompt", "select_account consent");
+  }
+  url.searchParams.set("scope", scopes.join(" "));
   url.searchParams.set("state", state);
   url.searchParams.set(
     "code_challenge",
@@ -236,7 +252,7 @@ export async function createGoogleAuthorizationUrl(input: {
   return url.toString();
 }
 
-function redirect(location: string) {
+export function redirect(location: string) {
   return new Response(null, { status: 303, headers: { Location: location } });
 }
 
@@ -331,6 +347,8 @@ async function handleGoogleOAuthCallback(input: {
     });
     return fail("connection_save_failed");
   }
+  if (!(await allowGrantedWrite(state, input.userId, tokens.scope)))
+    return fail("scope_not_granted");
   return redirect(state.callbackPath);
 }
 

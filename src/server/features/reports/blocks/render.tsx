@@ -14,9 +14,8 @@ import type {
 } from "@/server/features/reports/blocks/types";
 import {
   COMPANY_NAME,
-  LOGO_ALT,
   LOGO_PATH,
-  PRODUCT_WORDMARK,
+  PRODUCT_NAME,
   SECONDARY_DOMAIN,
 } from "@/shared/branding";
 import { REPORT_BLOCKS, type ReportBlock } from "@/shared/report-blocks";
@@ -257,7 +256,7 @@ function BrandCard({ name }: { name: string }) {
       <span>
         <b>{name}</b>
         <small>
-          Prepared by {PRODUCT_WORDMARK}, by {COMPANY_NAME}
+          Prepared by {PRODUCT_NAME}, by {COMPANY_NAME}
         </small>
       </span>
     </div>
@@ -451,9 +450,9 @@ export function renderReportHtml(input: {
       <div className="page">
         <header className="hd" data-block="header">
           <div className="lk">
-            <img src={LOGO_PATH} alt={LOGO_ALT} />
+            <img src={LOGO_PATH} alt={PRODUCT_NAME} />
             <span>
-              <b>{PRODUCT_WORDMARK}</b>
+              <b>{PRODUCT_NAME}</b>
               <small>by {COMPANY_NAME}</small>
             </span>
           </div>
@@ -518,7 +517,7 @@ export function renderReportHtml(input: {
       )
     : numbered;
 
-  const printCss = `@page{@top-left{content:${cssString(`${PRODUCT_WORDMARK} by ${COMPANY_NAME}`)};font:11px Onest,system-ui,sans-serif;color:#666}@top-right{content:${cssString(`${input.title} · ${fullDay(ctx.now)}`)};font:11px Onest,system-ui,sans-serif;color:#666}@bottom-left{content:${cssString(footerLeft)};font:11px Onest,system-ui,sans-serif;color:#666}@bottom-right{content:${cssString(`${footerRight ? `${footerRight} · ` : ""}Page `)} counter(page) " of " counter(pages);font:11px Onest,system-ui,sans-serif;color:#666}}@page:first{@top-left{content:none}@top-right{content:none}}@media print{.wr .ft{display:none}}`;
+  const printCss = `@page{@top-left{content:${cssString(`${PRODUCT_NAME} by ${COMPANY_NAME}`)};font:11px Onest,system-ui,sans-serif;color:#666}@top-right{content:${cssString(`${input.title} · ${fullDay(ctx.now)}`)};font:11px Onest,system-ui,sans-serif;color:#666}@bottom-left{content:${cssString(footerLeft)};font:11px Onest,system-ui,sans-serif;color:#666}@bottom-right{content:${cssString(`${footerRight ? `${footerRight} · ` : ""}Page `)} counter(page) " of " counter(pages);font:11px Onest,system-ui,sans-serif;color:#666}}@page:first{@top-left{content:none}@top-right{content:none}}@media print{.wr .ft{display:none}}`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escapeText(input.title)}</title><style>${REPORT_CSS}${printCss}</style></head><body>${withSelection}</body></html>`;
 }
 

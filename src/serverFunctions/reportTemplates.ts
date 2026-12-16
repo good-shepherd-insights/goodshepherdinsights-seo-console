@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/shared/branding";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { BlockReportService } from "@/server/features/reports/services/BlockReportService";
@@ -51,7 +52,7 @@ export const saveReportTemplate = createServerFn({ method: "POST" })
           branding: data.branding,
           schedule: data.schedule,
           // The client label for a template made in the app, not through MCP.
-          createdBy: "Maryland Insights SEO app",
+          createdBy: `${PRODUCT_NAME} app`,
           createdByUserId: context.userId,
         });
       return { ok: true as const, templateId, created };
@@ -83,7 +84,7 @@ export const addStarterReportTemplate = createServerFn({ method: "POST" })
   .handler(async ({ context }) =>
     ReportTemplateService.addStarterTemplate({
       projectId: context.projectId,
-      createdBy: "Maryland Insights SEO app",
+      createdBy: `${PRODUCT_NAME} app`,
       createdByUserId: context.userId,
     }),
   );
@@ -133,7 +134,7 @@ export const makeBlockReport = createServerFn({ method: "POST" })
         templateId: data.templateId,
         title: data.title,
         texts: [],
-        createdBy: "Maryland Insights SEO app",
+        createdBy: `${PRODUCT_NAME} app`,
         createdByUserId: context.userId,
       });
       return { ok: true as const, reportId: made.reportId, title: made.title };

@@ -17,6 +17,12 @@ import {
 } from "@/server/features/ga4/services/Ga4ReportingService";
 import { Ga4ReportError } from "@/server/lib/ga4Errors";
 import { SearchOpportunityService } from "@/server/features/ga4/services/SearchOpportunityService";
+import {
+  Ga4VisitorsService,
+  type Ga4BuilderResult,
+  type Ga4LiveVisitors,
+} from "@/server/features/ga4/services/Ga4VisitorsService";
+import { ga4BuilderReportSchema } from "@/shared/ga4";
 import { buildProjectMeta } from "@/server/mcp/context";
 import { mcpResponse } from "@/server/mcp/formatters";
 import { looseObjectOutputSchema } from "@/server/mcp/output-schemas";
@@ -858,6 +864,118 @@ export const getGoogleAnalyticsMeasurementHealthTool = {
         text: measurementHealthText(result),
         meta: buildProjectMeta(context, args.projectId),
         structuredContent: result,
+      });
+    } catch (error) {
+      return errorResponse(args, context, error);
+    }
+  }),
+};
+
+const realtimeInputSchema = z.strictObject({ projectId: projectIdSchema });
+type RealtimeArgs = z.infer<typeof realtimeInputSchema>;
+
+const peopleColumns: McpTableColumn<{ name: string; people: number }>[] = [
+  { header: "name", value: (row) => row.name },
+  { header: "activeUsers", value: (row) => row.people },
+];
+
+function realtimeText(result: Ga4LiveVisitors) {
+  return [
+    `Live visitors on ${result.propertyDisplayName}, last ${result.minutes} minutes.`,
+    result.methodNote,
+    section("By page title", result.pages, peopleColumns),
+    section("By device", result.devices, peopleColumns),
+  ].join("");
+}
+
+export const getGoogleAnalyticsRealtimeTool = {
+  name: "get_google_analytics_realtime",
+  config: {
+    title: "Get Google Analytics realtime visitors",
+    description:
+      "Get the people active on the site in the last 30 minutes, by page title and by device, from the GA4 Realtime API. Realtime numbers are unprocessed and will not match standard reports exactly. Reads only the project's connected GA4 property. Uses no credits. For past days, use run_google_analytics_report.",
+    inputSchema: realtimeInputSchema,
+    outputSchema: analyticsEnvelopeSchema({
+      pages: z.array(looseObjectOutputSchema),
+      devices: z.array(looseObjectOutputSchema),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      openWorldHint: true,
+      destructiveHint: false,
+    },
+  },
+  handler: withMcpProjectAuth(async (args: RealtimeArgs, context) => {
+    try {
+      const result = await Ga4VisitorsService.getLiveVisitors(args);
+      return mcpResponse({
+        text: realtimeText(result),
+        meta: buildProjectMeta(context, args.projectId),
+        structuredContent: { status: "ok", ...result },
+      });
+    } catch (error) {
+      return errorResponse(args, context, error);
+    }
+  }),
+};
+
+const builderInputSchema = z.strictObject({
+  projectId: projectIdSchema,
+  metrics: ga4BuilderReportSchema.shape.metrics.describe(
+    "One or more of: totalUsers (visitors), sessions (visits), engagedSessions, keyEvents, screenPageViews.",
+  ),
+  splitBy: ga4BuilderReportSchema.shape.splitBy.describe(
+    "One row per value of: date (day), pagePath (page), sessionDefaultChannelGroup (traffic source), deviceCategory, or city.",
+  ),
+  days: ga4BuilderReportSchema.shape.days.describe(
+    "The last 7, 28 or 90 complete days, in the property's time zone.",
+  ),
+});
+type BuilderArgs = z.infer<typeof builderInputSchema>;
+
+function builderText(result: Ga4BuilderResult) {
+  const columns: McpTableColumn<Ga4BuilderResult["rows"][number]>[] = [
+    { header: result.splitBy, value: (row) => row.value },
+    ...result.metrics.map((metric) => ({
+      header: metric,
+      value: (row: Ga4BuilderResult["rows"][number]) => row.metrics[metric],
+    })),
+  ];
+  return [
+    `${result.metrics.join(", ")} by ${result.splitBy} on ${result.propertyDisplayName}, ${result.dateRange.startDate} to ${result.dateRange.endDate} (${result.propertyTimeZone}).`,
+    ...result.warnings.map((warning) => `\n${warning}`),
+    result.rows.length === 0
+      ? "\nGoogle Analytics returned no rows for these dates."
+      : section("Rows", result.rows, columns),
+  ].join("");
+}
+
+export const runGoogleAnalyticsReportTool = {
+  name: "run_google_analytics_report",
+  config: {
+    title: "Run a Google Analytics report",
+    description:
+      "Count visitors, visits, engaged visits, key events or page views on any channel, split by day, page, traffic source, device or city, over the last 7, 28 or 90 complete days. Reports GA4 sampling, thresholding and truncation as warnings. Reads only the project's connected GA4 property. Uses no credits. For organic search alone, use get_google_analytics_organic_overview.",
+    inputSchema: builderInputSchema,
+    outputSchema: analyticsEnvelopeSchema({
+      dateRange: looseObjectOutputSchema,
+      rows: z.array(looseObjectOutputSchema),
+      totalRowCount: z.number(),
+      warnings: z.array(z.string()),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      openWorldHint: true,
+      destructiveHint: false,
+    },
+  },
+  handler: withMcpProjectAuth(async (args: BuilderArgs, context) => {
+    try {
+      const result = await Ga4VisitorsService.runBuilderReport(args);
+      return mcpResponse({
+        text: builderText(result),
+        meta: buildProjectMeta(context, args.projectId),
+        structuredContent: { status: "ok", ...result },
       });
     } catch (error) {
       return errorResponse(args, context, error);

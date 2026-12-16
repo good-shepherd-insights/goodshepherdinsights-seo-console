@@ -9,7 +9,11 @@ import { pageHead } from "@/client/lib/pageHead";
 export const Route = createFileRoute(
   "/_app/p/$projectId/ai-visibility/research",
 )({
-  head: () => pageHead("Prompt Research"),
+  head: () =>
+    pageHead(
+      "Prompt Research",
+      "Find the questions people ask AI about your market, and the sites the answers cite.",
+    ),
   validateSearch: z.object({ q: z.string().trim().max(100).optional() }),
   component: AiResearchRoute,
 });

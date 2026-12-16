@@ -31,7 +31,8 @@ const resetPasswordSearchSchema = authRedirectSearchSchema.extend({
 });
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => pageHead("Reset password"),
+  head: () =>
+    pageHead("Reset password", "Choose a new password for your account."),
   validateSearch: resetPasswordSearchSchema,
   component: ResetPasswordPage,
 });

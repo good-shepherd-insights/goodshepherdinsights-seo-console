@@ -11,7 +11,7 @@ const authRoutes = [
 ];
 
 // Every App mode (AUTH_MODE=everyapp) is the upstream product's gateway and
-// never runs as Maryland Insights SEO; its screens keep upstream's name.
+// never runs as Waypoint; its screens keep upstream's name.
 const everyAppOnly = "src/client/features/every-app";
 
 function filesIn(path: string): string[] {

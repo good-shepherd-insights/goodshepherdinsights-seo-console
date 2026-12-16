@@ -44,7 +44,7 @@ import { pageHead } from "@/client/lib/pageHead";
 const reportDetailSearchSchema = z.object({ full: z.boolean().optional() });
 
 export const Route = createFileRoute("/_app/p/$projectId/reports/$reportId")({
-  head: () => pageHead("Reports"),
+  head: () => pageHead("Report", "One saved report, to read, share or print."),
   validateSearch: reportDetailSearchSchema,
   component: ReportDetailPage,
 });

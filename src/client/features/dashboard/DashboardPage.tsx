@@ -26,6 +26,7 @@ import {
   GscCard,
 } from "@/client/features/dashboard/DashboardCards";
 import { Ga4Card } from "@/client/features/dashboard/Ga4Card";
+import { DashboardAnalyses } from "@/client/features/analyses/DashboardAnalyses";
 import { WorkspaceMergeBanner } from "@/client/features/dashboard/WorkspaceMergeBanner";
 import { QueryError } from "@/client/components/QueryState";
 import {
@@ -247,6 +248,11 @@ export function DashboardPage({ projectId }: { projectId: string }) {
         </p>
 
         <OverviewCardGrid projectId={projectId} cards={cards} />
+
+        <DashboardAnalyses
+          projectId={projectId}
+          gscSiteUrl={activation.gsc.siteUrl}
+        />
       </div>
     </div>
   );

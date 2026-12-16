@@ -6,6 +6,8 @@ import { z } from "zod";
 import { shiftGa4Date } from "@/server/features/ga4/services/Ga4Dates";
 import { Ga4OrganicOverviewService } from "@/server/features/ga4/services/Ga4OrganicOverviewService";
 import { Ga4Service } from "@/server/features/ga4/services/Ga4Service";
+import { Ga4VisitorsService } from "@/server/features/ga4/services/Ga4VisitorsService";
+import { ga4BuilderReportSchema } from "@/shared/ga4";
 import { AppError } from "@/server/lib/errors";
 import { Ga4ReportError } from "@/server/lib/ga4Errors";
 import { hasGoogleOAuthConfig } from "@/server/features/google/oauth-config";
@@ -24,6 +26,7 @@ import {
   requireProjectContext,
 } from "@/serverFunctions/middleware";
 import { rateLimited } from "@/shared/errors";
+import type { ErrorCode } from "@/shared/error-codes";
 
 const projectScopedSchema = z.object({ projectId: z.string().min(1) });
 const setPropertySchema = projectScopedSchema.extend({
@@ -235,3 +238,41 @@ export const startGa4Link = createServerFn({ method: "POST" })
             publicOrigin: getPublicOrigin(getRequest()),
           }),
   }));
+
+/** The client only sees an error's code: a lost connection reads FORBIDDEN,
+ *  which the Visitors page answers with a link to the connection settings. */
+function ga4ClientError(error: unknown): never {
+  if (!(error instanceof Ga4ReportError)) throw error;
+  const code: ErrorCode =
+    error.code === "ga4_quota_exhausted"
+      ? "RATE_LIMITED"
+      : error.code === "ga4_not_connected" ||
+          error.code === "ga4_reconnect_required" ||
+          error.code === "ga4_property_inaccessible"
+        ? "FORBIDDEN"
+        : "UPSTREAM_UNAVAILABLE";
+  throw new AppError(code, error.message);
+}
+
+/** Live visitors: free, read only while the card is open. */
+export const getGa4LiveVisitors = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(projectScopedSchema)
+  .handler(({ context }) =>
+    Ga4VisitorsService.getLiveVisitors({
+      projectId: context.projectId,
+    }).catch(ga4ClientError),
+  );
+
+/** "Build a report": only the metrics and splits GA4_BUILDER_* allow. */
+export const runGa4BuilderReport = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(projectScopedSchema.extend(ga4BuilderReportSchema.shape))
+  .handler(({ data, context }) =>
+    Ga4VisitorsService.runBuilderReport({
+      projectId: context.projectId,
+      metrics: data.metrics,
+      splitBy: data.splitBy,
+      days: data.days,
+    }).catch(ga4ClientError),
+  );

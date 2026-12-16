@@ -99,7 +99,7 @@ async function gatewayRefusalError(response: Response) {
  * The first two bytes decide, not Content-Encoding: runtimes that already
  * decoded the body keep that header, so trusting it would inflate twice.
  */
-export async function readDataforseoText(response: Response): Promise<string> {
+async function readDataforseoText(response: Response): Promise<string> {
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
     return new TextDecoder().decode(bytes);
@@ -255,7 +255,7 @@ type DataforseoRequestOptions = {
   /** Maps a recognised access / billing HTTP failure to a product error. */
   classify?: DataforseoErrorClassifier;
   /**
-   * Set 0 for billed, non-idempotent calls (business task_post, Lighthouse):
+   * Set 0 for billed, non-idempotent calls (business task_post, AI live calls):
    * a 5xx does not prove the provider skipped the charge, so those must never
    * be replayed. Defaults to retrying idempotent reads on a stalled attempt,
    * a transient 5xx or a 429.
@@ -324,31 +324,6 @@ export function dataforseoPost<
   options: DataforseoRequestOptions = {},
 ): Promise<DataforseoResponseLike<TTask> | null> {
   return requestDataforseo("POST", path, tasks, options);
-}
-
-/**
- * POST like {@link dataforseoPost} but return the UN-CONSUMED Response
- * (headers only) — the same auth, retry policy, and HTTP-error ladder apply.
- * For the one endpoint whose body is too big to read eagerly: Lighthouse
- * gates its multi-MB body reads behind a parse lock in the audit worker, and
- * passes its own `signal` so the timeout can be cleared once headers arrive.
- */
-export function dataforseoPostResponse(
-  path: string,
-  tasks: unknown[],
-  options: DataforseoRequestOptions & { signal?: AbortSignal } = {},
-): Promise<Response> {
-  const doFetch = createAuthenticatedFetch(
-    options.classify,
-    options.maxServerErrorRetries,
-    options.attemptTimeoutMs,
-  );
-  return doFetch(`${API_BASE}${path}`, {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(tasks),
-    signal: options.signal,
-  });
 }
 
 /** GET a DataForSEO endpoint (task_get collection, appendix/locations data). */

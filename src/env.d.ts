@@ -11,6 +11,13 @@ declare namespace Cloudflare {
     // Context.dev key: the rendering fallback when Browser Run fails or is
     // blocked.
     CONTEXT_API_KEY?: string;
+    // Google PageSpeed Insights key for site audit Lighthouse checks. They
+    // run without one too, at a small shared quota.
+    GOOGLE_PAGESPEED_API_KEY?: string;
+    // Bing Webmaster Tools OAuth client (Settings > API access > OAuth
+    // client). Without both, Connect Bing says it is not available.
+    BING_CLIENT_ID?: string;
+    BING_CLIENT_SECRET?: string;
     // Browser Run over its REST API, where there is no binding (Docker).
     BROWSER_RUN_ACCOUNT_ID?: string;
     BROWSER_RUN_API_TOKEN?: string;

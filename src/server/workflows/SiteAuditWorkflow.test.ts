@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   settle: vi.fn(),
   release: vi.fn(),
   failAudit: vi.fn(),
+  runLighthousePages: vi.fn(),
 }));
 
 vi.mock("cloudflare:workers", () => ({ WorkflowEntrypoint: vi.fn() }));
@@ -21,6 +22,9 @@ vi.mock("@/server/workflows/pgStep", () => ({
 }));
 vi.mock("@/server/workflows/siteAuditWorkflowPhases", () => ({
   runAuditPhases: mocks.runAuditPhases,
+}));
+vi.mock("@/server/workflows/lighthousePagesRun", () => ({
+  runLighthousePages: mocks.runLighthousePages,
 }));
 vi.mock("@/server/billing/charge", () => ({
   settle: mocks.settle,
@@ -123,4 +127,27 @@ describe("rendered audit settlement", () => {
     expect(mocks.settle).toHaveBeenCalledTimes(1);
     expect(mocks.failAudit).not.toHaveBeenCalled();
   });
+});
+
+it("runs chosen Lighthouse pages without the crawl or any charge", async () => {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the mocked base class does not inspect Worker constructor context
+  const workflow = new SiteAuditWorkflow({} as ExecutionContext, {} as Env);
+  const payload = {
+    kind: "lighthouse-pages" as const,
+    auditId: "audit",
+    projectId: "project",
+    pageIds: ["page"],
+    base: { completed: 20, failed: 0 },
+  };
+  await workflow.run(
+    { instanceId: "audit-lighthouse-22", timestamp: new Date(), payload },
+    step,
+  );
+  expect(mocks.runLighthousePages).toHaveBeenCalledWith(
+    expect.anything(),
+    payload,
+  );
+  expect(mocks.runAuditPhases).not.toHaveBeenCalled();
+  expect(mocks.settle).not.toHaveBeenCalled();
+  expect(mocks.release).not.toHaveBeenCalled();
 });

@@ -126,8 +126,8 @@ export function GscCard({
             params={{ projectId }}
             search={{ range: dateRange }}
             className={openToolClass}
-            aria-label="Open GSC Insights"
-            title="Open GSC Insights"
+            aria-label="Open Search Insights"
+            title="Open Search Insights"
           >
             <ArrowUpRight />
           </Link>

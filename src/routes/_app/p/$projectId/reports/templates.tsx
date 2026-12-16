@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { z } from "zod";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/client/components/ConfirmDialog";
@@ -24,15 +25,24 @@ import type { ReportTemplate } from "@/types/schemas/report-templates";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/reports/templates")({
-  head: () => pageHead("Report templates"),
+  head: () =>
+    pageHead(
+      "Report templates",
+      "Report layouts made of blocks: numbers, charts, tables and the words SAM writes.",
+    ),
+  // `edit` opens that template's editor, as after Add to report.
+  validateSearch: z.object({ edit: z.string().min(1).optional() }),
   component: ReportTemplatesPage,
 });
 
 function ReportTemplatesPage() {
   const { projectId } = Route.useParams();
+  const { edit } = Route.useSearch();
   const queryClient = useQueryClient();
   // `{}` opens the editor for a new template; `{ templateId }` for an edit.
-  const [form, setForm] = useState<{ templateId?: string } | null>(null);
+  const [form, setForm] = useState<{ templateId?: string } | null>(
+    edit ? { templateId: edit } : null,
+  );
   const [pendingDelete, setPendingDelete] = useState<ReportTemplate | null>(
     null,
   );

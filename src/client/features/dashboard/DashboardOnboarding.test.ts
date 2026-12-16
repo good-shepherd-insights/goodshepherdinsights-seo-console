@@ -63,7 +63,7 @@ describe("dashboard onboarding visibility", () => {
     };
 
     expect(renderChecklist(allOtherStepsComplete)).toContain(
-      "Try Maryland Insights SEO skills",
+      "Try Waypoint skills",
     );
     expect(
       renderChecklist({

@@ -35,6 +35,17 @@ beforeEach(() => {
 });
 
 describe("renderSharePage", () => {
+  it("names the site in the title when the report name doesn't", async () => {
+    mocks.getSharedReportByToken.mockResolvedValue({
+      ...SHARED_REPORT,
+      title: "Monthly rankings",
+    });
+    const html = await (await renderSharePage(TOKEN, request(), NONCE)).text();
+    expect(html).toContain(
+      "<title>Monthly rankings · badseo.dev · Waypoint</title>",
+    );
+  });
+
   it("puts the framed document, the escaped title and the preview tags in the first response", async () => {
     const response = await renderSharePage(TOKEN, request(), NONCE);
     const html = await response.text();
@@ -48,10 +59,10 @@ describe("renderSharePage", () => {
       `<iframe src="/s/${TOKEN}/raw" sandbox="${REPORT_IFRAME_SANDBOX}"`,
     );
     expect(html).toContain(
-      "<title>badseo.dev &lt;SEO&gt; audit - Maryland Insights SEO</title>",
+      "<title>badseo.dev &lt;SEO&gt; audit · Waypoint</title>",
     );
     expect(html).toContain(
-      '<meta property="og:description" content="Fix the &quot;titles&quot; first."/>',
+      '<meta property="og:description" content="Fix the &quot;titles&quot; first. An SEO report made in Waypoint, shared by link."/>',
     );
     expect(html).toContain(
       `<meta property="og:url" content="https://app.example.com/s/${TOKEN}"/>`,
@@ -62,10 +73,10 @@ describe("renderSharePage", () => {
     expect($('meta[property="og:image"]').attr("content")).toBe(imageUrl);
     expect($('meta[name="twitter:image"]').attr("content")).toBe(imageUrl);
     expect($('meta[property="og:image:alt"]').attr("content")).toBe(
-      `${SHARED_REPORT.title} - Maryland Insights SEO`,
+      `${SHARED_REPORT.title} · Waypoint`,
     );
     expect($('meta[name="twitter:image:alt"]').attr("content")).toBe(
-      `${SHARED_REPORT.title} - Maryland Insights SEO`,
+      `${SHARED_REPORT.title} · Waypoint`,
     );
     // The Share button's script is inline, so the policy only runs it by nonce.
     expect($("script").attr("nonce")).toBe(NONCE);

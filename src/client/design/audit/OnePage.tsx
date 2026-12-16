@@ -20,6 +20,7 @@ import {
   type ReportPageIssue,
 } from "./auditReportFormat";
 import { hasCanonicalConflict } from "./pageColumns";
+import { SubmitToGoogle } from "./SubmitToGoogle";
 import {
   Facts,
   Section,
@@ -73,6 +74,13 @@ export function OnePage({
               {page.isAnalyzed ? <InGoogle page={page} /> : null}
               <PageSpeed auditRef={auditRef} data={data} page={page} />
               <Access page={page} />
+              {page.isAnalyzed ? (
+                <SubmitToGoogle
+                  projectId={auditRef.projectId}
+                  url={page.url}
+                  hasStructuredData={page.hasStructuredData}
+                />
+              ) : null}
               <Content page={page} />
               <Share page={page} />
             </TwoColumns>

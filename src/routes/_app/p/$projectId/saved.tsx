@@ -62,7 +62,8 @@ import {
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/saved")({
-  head: () => pageHead("Saved Keywords"),
+  head: () =>
+    pageHead("Saved Keywords", "Keyword ideas you saved, organized with tags."),
   validateSearch: savedKeywordsSearchSchema,
   // The project switcher keeps this page; filter drafts must not follow.
   remountDeps: ({ params }) => params.projectId,

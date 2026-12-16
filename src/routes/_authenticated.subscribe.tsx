@@ -53,7 +53,11 @@ const PERIOD_ITEM_CLASS =
   "h-8 gap-2 rounded-md! px-3 text-muted-foreground hover:bg-transparent aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm";
 
 export const Route = createFileRoute("/_authenticated/subscribe")({
-  head: () => pageHead("Choose a plan"),
+  head: () =>
+    pageHead(
+      "Choose a plan",
+      "Pick a plan to start auditing, researching and tracking your site.",
+    ),
   // The loader fills the module-scoped query client, so keep it out of server
   // requests: one worker isolate must not cache another account's billing.
   ssr: false,

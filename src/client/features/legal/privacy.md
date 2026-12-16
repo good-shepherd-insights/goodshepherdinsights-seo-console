@@ -1,6 +1,6 @@
 Last updated and effective: November 24, 2026
 
-This policy explains what Maryland Insights ("we", "us") collects when you use Maryland Insights SEO at seo.marylandinsights.com (the "Service"), why we collect it, and the choices you have.
+This policy explains what Maryland Insights ("we", "us") collects when you use Waypoint at seo.marylandinsights.com (the "Service"), why we collect it, and the choices you have.
 
 ## 1. Who this covers
 

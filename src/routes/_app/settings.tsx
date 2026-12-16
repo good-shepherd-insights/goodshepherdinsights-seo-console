@@ -5,7 +5,7 @@ import { usesBetterAuthClient } from "@/lib/auth-mode";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/settings")({
-  head: () => pageHead("Settings"),
+  head: () => pageHead("Settings", "Your account, your team and your keys."),
   component: SettingsLayout,
 });
 

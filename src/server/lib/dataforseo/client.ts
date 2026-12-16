@@ -38,7 +38,6 @@ import {
   postSerpTask,
   postRankCheckTasks,
 } from "@/server/lib/dataforseo/serp";
-import { fetchLighthouseResult } from "@/server/lib/dataforseo/lighthouse";
 import { resolveGotoUrls } from "@/server/lib/dataforseo/appendix";
 import {
   fetchLlmAggregatedMetrics,
@@ -286,9 +285,6 @@ export function createDataforseoClient(customer: BillingCustomerContext) {
         prices.serpCompetitors,
         keepSerpCompetitors,
       ),
-    },
-    lighthouse: {
-      live: meter(customer, fetchLighthouseResult, prices.lighthouse),
     },
     aiSearch: {
       mentionsSearch: meter(

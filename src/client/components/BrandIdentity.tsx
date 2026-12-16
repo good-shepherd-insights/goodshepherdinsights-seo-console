@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import {
   COMPANY_NAME,
-  LOGO_ALT,
   LOGO_HEIGHT_DESKTOP,
   LOGO_HEIGHT_MOBILE,
   LOGO_PATH,
@@ -22,7 +21,7 @@ export function BrandIcon({
   return (
     <img
       src={LOGO_PATH}
-      alt={LOGO_ALT}
+      alt={PRODUCT_NAME}
       className={className}
       style={markStyle}
       draggable={false}

@@ -5,6 +5,7 @@ import { waitUntil } from "cloudflare:workers";
 import { requireOrgPermission } from "@/server/auth/org-gate";
 import { AuditService } from "@/server/features/audit/services/AuditService";
 import { AuditResultsService } from "@/server/features/audit/services/AuditResultsService";
+import { LighthousePagesService } from "@/server/features/audit/services/LighthousePagesService";
 import { captureServerEvent } from "@/server/lib/posthog";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
@@ -15,6 +16,7 @@ import {
   getAuditSummarySchema,
   getAuditStatusSchema,
   getCrawlProgressSchema,
+  runLighthousePagesSchema,
   startAuditSchema,
 } from "@/types/schemas/audit";
 
@@ -123,3 +125,23 @@ export const getAuditCapabilities = createServerFn({ method: "POST" })
     // CRAWLER_ACCESS_SECRET.
     canStoreCrawlerAccess: await CrawlerCredentialService.hasEncryptionKey(),
   }));
+
+export const getLighthouseChoices = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getAuditStatusSchema)
+  .handler(async ({ data, context }) => {
+    return LighthousePagesService.getChoices(data.auditId, context.projectId);
+  });
+
+export const runLighthousePages = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(runLighthousePagesSchema)
+  .handler(async ({ data, context }) => {
+    // The same plan gate as starting an audit.
+    await AuditService.resolveAuditLimitTier(context);
+    return LighthousePagesService.start({
+      auditId: data.auditId,
+      projectId: context.projectId,
+      pageIds: data.pageIds,
+    });
+  });

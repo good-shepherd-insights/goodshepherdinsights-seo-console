@@ -44,7 +44,7 @@ function parseFiniteMetric(value: string): number {
 
 export function normalizeGa4Response(
   response: Ga4RunReportResponse,
-  request: Ga4RunReportRequest,
+  request: Pick<Ga4RunReportRequest, "dimensions" | "metrics">,
 ): NormalizedGa4Report {
   const expectedDimensions = request.dimensions.map(({ name }) => name);
   const expectedMetrics = request.metrics.map(({ name }) => name);

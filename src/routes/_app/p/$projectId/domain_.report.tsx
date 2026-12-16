@@ -4,7 +4,11 @@ import { pageHead } from "@/client/lib/pageHead";
 import { domainSearchSchema } from "@/types/schemas/domain";
 
 export const Route = createFileRoute("/_app/p/$projectId/domain_/report")({
-  head: () => pageHead("Domain Overview report"),
+  head: () =>
+    pageHead(
+      "Domain Overview report",
+      "A printable report of a domain's search traffic and top keywords.",
+    ),
   validateSearch: domainSearchSchema.pick({ domain: true, loc: true }),
   component: DomainOverviewReportRoute,
 });

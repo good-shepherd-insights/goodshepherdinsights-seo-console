@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@/shared/branding";
 import { encodePaymentRequiredHeader } from "@x402/core/http";
 import type { PaymentRequirements } from "@x402/core/types";
 import {
@@ -57,7 +58,7 @@ export function signInChallenge(
           nonce,
           issuedAt: new Date().toISOString(),
           resources: [resource],
-          statement: "Sign in to OpenSEO as an approved agent wallet.",
+          statement: `Sign in to ${PRODUCT_NAME} as an approved agent wallet.`,
         },
         supportedChains: [{ chainId: X402_NETWORK, type: "eip191" }],
         schema: buildSIWxSchema(),

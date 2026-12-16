@@ -1,5 +1,5 @@
 // Public surface of the DataForSEO integration. Internals live in the
-// per-section files (labs / serp / business / backlinks / ai / lighthouse);
+// per-section files (labs / serp / business / backlinks / ai);
 // everything funnels through envelope.ts (status + billing) and is metered in
 // client.ts.
 

@@ -3,7 +3,7 @@ import { Sheet, SheetBrand } from "@/client/components/PrintDocument";
 import {
   SECONDARY_DOMAIN,
   COMPANY_NAME,
-  PRODUCT_WORDMARK,
+  PRODUCT_NAME,
 } from "@/shared/branding";
 import type { ActionPlan, ActionPlanStatus } from "@/shared/action-plan";
 
@@ -92,7 +92,7 @@ export function ActionPlanPdf({
   const foot = (
     <div className="ft">
       <span>
-        Made with {PRODUCT_WORDMARK} by {COMPANY_NAME}
+        Made with {PRODUCT_NAME} by {COMPANY_NAME}
       </span>
       <span>{SECONDARY_DOMAIN}</span>
     </div>

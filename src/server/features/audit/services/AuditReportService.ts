@@ -17,6 +17,7 @@ import { getIssueTypePageCountsForAudit } from "@/server/features/audit/reposito
 import { parseAuditConfig } from "@/server/lib/audit/types";
 import { AppError } from "@/server/lib/errors";
 import { readStoredLighthousePayload } from "@/server/lib/lighthousePayload";
+import type { RealVisitorTimings } from "@/server/lib/lighthouseStoredPayload";
 import { getJsonFromR2 } from "@/server/lib/r2";
 import { AuditStatus } from "@/shared/audit-status";
 import type { getAuditReportPagesSchema } from "@/types/schemas/auditReport";
@@ -107,11 +108,26 @@ async function getSpeedCauses(auditId: string, projectId: string) {
     { key: string; title: string; description: string; pages: number }
   >();
   let testedPages = 0;
+  // Phone tests only: Google's real-visitor data matches the test's device.
+  let realVisitorsRead = 0;
+  let origin: RealVisitorTimings | null = null;
+  const realVisitorPages: Array<RealVisitorTimings & { url: string }> = [];
   await Promise.all(
-    results.map(async ({ strategy, r2Key }) => {
+    results.map(async ({ strategy, r2Key, pageUrl }) => {
       if (strategy !== "mobile" || !r2Key) return;
       const payload = await getJsonFromR2(r2Key);
-      const { report } = readStoredLighthousePayload(payload, "performance");
+      const { report, storedPayload } = readStoredLighthousePayload(
+        payload,
+        "performance",
+      );
+      const realVisitors = storedPayload?.realVisitors;
+      if (realVisitors) {
+        realVisitorsRead += 1;
+        origin ??= realVisitors.origin;
+        if (realVisitors.page && pageUrl) {
+          realVisitorPages.push({ url: pageUrl, ...realVisitors.page });
+        }
+      }
       if (!report.hasIssueDetails) return;
       testedPages += 1;
       for (const { auditKey, title, description } of report.issues) {
@@ -126,6 +142,12 @@ async function getSpeedCauses(auditId: string, projectId: string) {
   return {
     testedPages,
     causes: sortBy([...causes.values()], [(cause) => cause.pages, "desc"]),
+    realVisitors: {
+      // 0 when every test predates reading Google's real-visitor data.
+      read: realVisitorsRead,
+      origin,
+      pages: sortBy(realVisitorPages, [(page) => page.url, "asc"]),
+    },
   };
 }
 

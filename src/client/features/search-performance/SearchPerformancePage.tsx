@@ -1,12 +1,12 @@
 /* eslint-disable max-lines, max-lines-per-function -- page-only orchestration stays colocated, as in DomainOverviewPage */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   keepPreviousData,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Users } from "lucide-react";
 import { toast } from "sonner";
 import { QueryError } from "@/client/components/QueryState";
 import { ExportMenu } from "@/client/components/ExportMenu";
@@ -90,10 +90,13 @@ function buildFilterInput({
 export function SearchPerformancePage({
   projectId,
   search,
+  engineSwitch,
   onSearchChange,
 }: {
   projectId: string;
   search: SearchPerformanceSearch;
+  /** The Google / Bing / Both switch. */
+  engineSwitch: ReactNode;
   onSearchChange: (update: Partial<SearchPerformanceSearch>) => void;
 }) {
   const queryClient = useQueryClient();
@@ -295,35 +298,52 @@ export function SearchPerformancePage({
           title="Search Performance"
           description="See your site's clicks, impressions, CTR, and position from Google Search Console."
           actions={
-            report?.connected ? (
-              <>
-                <SavedStamp
-                  savedAt={report.savedAt}
-                  queryKeys={[
-                    ["searchPerformance", projectId],
-                    ["searchPerformanceTable", projectId],
-                    ["searchPerformanceChanges", projectId],
-                    ["searchPerformanceDetail", projectId],
-                  ]}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  nativeButton={false}
-                  render={
-                    <Link
-                      to="/p/$projectId/settings/integrations"
-                      params={{ projectId }}
-                    />
-                  }
-                >
-                  <ArrowLeftRight data-icon="inline-start" />
-                  Change property
-                </Button>
-              </>
-            ) : null
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/p/$projectId/search-performance/visitors"
+                    params={{ projectId }}
+                  />
+                }
+              >
+                <Users data-icon="inline-start" />
+                Visitors
+              </Button>
+              {report?.connected ? (
+                <>
+                  <SavedStamp
+                    savedAt={report.savedAt}
+                    queryKeys={[
+                      ["searchPerformance", projectId],
+                      ["searchPerformanceTable", projectId],
+                      ["searchPerformanceChanges", projectId],
+                      ["searchPerformanceDetail", projectId],
+                    ]}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    nativeButton={false}
+                    render={
+                      <Link
+                        to="/p/$projectId/settings/integrations"
+                        params={{ projectId }}
+                      />
+                    }
+                  >
+                    <ArrowLeftRight data-icon="inline-start" />
+                    Change property
+                  </Button>
+                </>
+              ) : null}
+            </>
           }
         />
+        {engineSwitch}
 
         {reportQuery.isPending ? (
           <SearchPerformanceLoadingState />

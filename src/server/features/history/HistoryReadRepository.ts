@@ -184,7 +184,47 @@ async function analyticsTotals(
     .limit(input.limit);
 }
 
+/** Search Console totals per search and page, most clicks first. */
+async function searchConsoleQueryPages(input: DailyRange) {
+  const t = gscDaily;
+  const clicks = sum(t.clicks);
+  return db
+    .select({
+      query: t.query,
+      page: t.page,
+      clicks,
+      impressions: sum(t.impressions),
+      positionTimesImpressions: sum(sql`${t.position} * ${t.impressions}`),
+    })
+    .from(t)
+    .where(
+      and(
+        eq(t.projectId, input.projectId),
+        gte(t.date, input.startDate),
+        lte(t.date, input.endDate),
+      ),
+    )
+    .groupBy(t.query, t.page)
+    .orderBy(desc(clicks))
+    .limit(input.limit);
+}
+
+/** The last day saved for a project, per source; null before its first sync. */
+async function lastSavedDays(projectId: string) {
+  const [gsc] = await db
+    .select({ day: sql<string | null>`max(${gscDaily.date})` })
+    .from(gscDaily)
+    .where(eq(gscDaily.projectId, projectId));
+  const [ga4] = await db
+    .select({ day: sql<string | null>`max(${ga4Daily.date})` })
+    .from(ga4Daily)
+    .where(eq(ga4Daily.projectId, projectId));
+  return { gsc: gsc?.day ?? null, ga4: ga4?.day ?? null };
+}
+
 export const HistoryReadRepository = {
+  searchConsoleQueryPages,
+  lastSavedDays,
   keywordVolumes,
   keywordRankings,
   backlinkMonths,

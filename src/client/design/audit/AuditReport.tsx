@@ -22,6 +22,7 @@ import {
   getAuditReportPages,
 } from "@/serverFunctions/auditReport";
 import type { AuditReportShow } from "@/types/schemas/auditReport";
+import { AuditStatus } from "@/shared/audit-status";
 import { plural, toFixes } from "./auditReportFormat";
 import { FixesTab } from "./FixesTab";
 import { OnePage } from "./OnePage";
@@ -86,10 +87,10 @@ export function AuditReport({
   }
 
   const testedCount = new Set(lighthouse.map((row) => row.pageId)).size;
+  // A finished audit offers Lighthouse on chosen pages, tested or not yet.
+  const hasSpeed = testedCount > 0 || audit.status === AuditStatus.Completed;
   const tab =
-    requestedTab === "performance" && testedCount === 0
-      ? "overview"
-      : requestedTab;
+    requestedTab === "performance" && !hasSpeed ? "overview" : requestedTab;
   const showPages = (show: AuditReportShow) => {
     setFilters({ ...EMPTY_FILTERS, show });
     onTabChange("pages");
@@ -157,11 +158,13 @@ export function AuditReport({
             ["overview", "Overview"],
             ["issues", `Fixes (${fixes.length})`],
             ["pages", `Pages (${data.pageCount.toLocaleString()})`],
-            ...(testedCount > 0
+            ...(hasSpeed
               ? [
                   [
                     "performance",
-                    `Speed (${plural(testedCount, "page")})`,
+                    testedCount > 0
+                      ? `Speed (${plural(testedCount, "page")})`
+                      : "Speed",
                   ] satisfies [AuditReportTab, string],
                 ]
               : []),

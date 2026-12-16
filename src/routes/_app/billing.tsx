@@ -55,7 +55,11 @@ import {
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/billing")({
-  head: () => pageHead("Billing"),
+  head: () =>
+    pageHead(
+      "Billing",
+      "Your plan, credits, usage over the last 30 days and invoices.",
+    ),
   validateSearch: z.object({
     tab: z
       .enum(BILLING_TABS.map((item) => item.value))

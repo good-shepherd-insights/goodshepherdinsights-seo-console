@@ -4,7 +4,11 @@ import { SettingsTabs } from "@/client/features/projects/SettingsTabs";
 import { pageHead } from "@/client/lib/pageHead";
 
 export const Route = createFileRoute("/_app/p/$projectId/settings")({
-  head: () => pageHead("Project settings"),
+  head: () =>
+    pageHead(
+      "Project settings",
+      "This project's domain, team access and connected accounts.",
+    ),
   component: ProjectSettingsLayout,
 });
 

@@ -19,7 +19,9 @@ const forgotPasswordSchema = z.object({
 });
 
 export const Route = createFileRoute("/forgot-password")({
-  head: () => pageHead("Forgot password"),
+  head: () =>
+    // A form with nothing to find in search: left noindex.
+    pageHead("Forgot password", "Get a link to reset your password."),
   validateSearch: authRedirectSearchSchema,
   component: ForgotPasswordPage,
 });

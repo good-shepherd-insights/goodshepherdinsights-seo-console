@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PAGE_FETCH_CLASSES } from "@/shared/audit-fetch-class";
 import {
   DEFAULT_AUDIT_PAGES,
+  LIGHTHOUSE_MAX_PAGES,
   MIN_AUDIT_PAGES,
   PAID_MAX_AUDIT_PAGES,
 } from "@/shared/audit-limits";
@@ -34,6 +35,12 @@ export const getAuditStatusSchema = z.object({
 export const getAuditSummarySchema = z.object({
   projectId: z.string().min(1),
   auditId: z.string().min(1),
+});
+
+export const runLighthousePagesSchema = z.object({
+  projectId: z.string().min(1),
+  auditId: z.string().min(1),
+  pageIds: z.array(z.string().min(1)).min(1).max(LIGHTHOUSE_MAX_PAGES),
 });
 
 export const auditPagesSortFields = [

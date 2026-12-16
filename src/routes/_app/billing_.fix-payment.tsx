@@ -30,7 +30,11 @@ const CHECKING_POLL_MS = 1000;
 // one problem, one fix. The Stripe portal both saves the new card as the
 // default and lets the customer pay the open invoice, so it is the only action.
 export const Route = createFileRoute("/_app/billing_/fix-payment")({
-  head: () => pageHead("Billing"),
+  head: () =>
+    pageHead(
+      "Fix payment",
+      "Update your card so your plan and credits keep working.",
+    ),
   // The loader fills the module-scoped query client, so keep it out of server
   // requests: one worker isolate must not cache another account's billing.
   ssr: false,

@@ -9,7 +9,10 @@ import { queryClient } from "@/client/tanstack-db/queryClient";
 export const Route = createFileRoute("/_app/p/$projectId/get-started")({
   // The Local SEO step embeds the tracker's maps and distances.
   head: () => ({
-    ...pageHead("Get started"),
+    ...pageHead(
+      "Get started",
+      "The first steps to set up this project: audit, keywords, tracking and connections.",
+    ),
     links: [
       { rel: "stylesheet", href: leafletCss },
       { rel: "stylesheet", href: localRankMapCss },

@@ -1,11 +1,11 @@
 import { captureClientEvent } from "@/client/lib/posthog";
 import {
   GOOGLE_LINK_ERROR_PARAM,
-  type GoogleLinkProvider,
+  type DataLinkProvider,
 } from "@/shared/google-link";
 
 type CapturedLinkError = {
-  provider: GoogleLinkProvider;
+  provider: DataLinkProvider;
   code: string;
 };
 
@@ -22,7 +22,8 @@ function captureLinkErrorFromLocation(): CapturedLinkError | null {
   if (typeof window === "undefined") return null;
   const url = new URL(window.location.href);
   const provider = url.searchParams.get(GOOGLE_LINK_ERROR_PARAM);
-  if (provider !== "gsc" && provider !== "ga4") return null;
+  if (provider !== "gsc" && provider !== "ga4" && provider !== "bing")
+    return null;
   const code = url.searchParams.get("error") ?? "unknown";
   url.searchParams.delete(GOOGLE_LINK_ERROR_PARAM);
   url.searchParams.delete("error");
@@ -47,7 +48,7 @@ export function captureGoogleLinkError() {
 
 /** The captured link failure for this provider, if any survived the redirect. */
 export function getGoogleLinkError(
-  provider: GoogleLinkProvider,
+  provider: DataLinkProvider,
 ): { code: string } | null {
   captureGoogleLinkError();
   return captured?.provider === provider ? { code: captured.code } : null;

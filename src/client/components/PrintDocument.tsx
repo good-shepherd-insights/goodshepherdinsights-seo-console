@@ -1,11 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import {
-  COMPANY_NAME,
-  LOGO_ALT,
-  LOGO_PATH,
-  PRODUCT_WORDMARK,
-} from "@/shared/branding";
+import { COMPANY_NAME, LOGO_PATH, PRODUCT_NAME } from "@/shared/branding";
 
 /*
  * US Letter documents the app prints to PDF: the Site audit report and the
@@ -72,9 +67,9 @@ export function Sheet({ children }: { children: ReactNode }) {
 export function SheetBrand() {
   return (
     <div className="lk">
-      <img src={LOGO_PATH} alt={LOGO_ALT} />
+      <img src={LOGO_PATH} alt={PRODUCT_NAME} />
       <span>
-        <b>{PRODUCT_WORDMARK}</b>
+        <b>{PRODUCT_NAME}</b>
         <small>by {COMPANY_NAME}</small>
       </span>
     </div>
