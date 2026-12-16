@@ -184,3 +184,16 @@ html[data-theme="mi-light"] [data-slot="card"] {
   height: auto;
   padding: 2rem 1.25rem 4.5rem;
 }
+
+/* Tailwind v4 draws a bare `border` in currentColor. Give every border the
+   theme's border colour, as Tailwind's v4 upgrade guide does. Inside the
+   shared `base` layer, so border-* utilities still win. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border, currentColor);
+  }
+}

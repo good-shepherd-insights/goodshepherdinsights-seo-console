@@ -44,7 +44,15 @@ export function overviewRequestKey(params: {
   locationCode: number;
   languageCode: string;
 }) {
-  return buildCacheKey("domain:overview", params);
+  // Named fields only: callers pass wider objects (the share path adds userId),
+  // and any extra field would change the hash and miss the saved overview.
+  return buildCacheKey("domain:overview", {
+    organizationId: params.organizationId,
+    projectId: params.projectId,
+    domain: params.domain,
+    locationCode: params.locationCode,
+    languageCode: params.languageCode,
+  });
 }
 
 /**
